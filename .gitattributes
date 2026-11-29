@@ -1,0 +1,7 @@
+# Windows 批处理必须用 CRLF，否则 cmd 解析会出错。
+# 显式钉死，避免依赖各台机器的 core.autocrlf 设置。
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
