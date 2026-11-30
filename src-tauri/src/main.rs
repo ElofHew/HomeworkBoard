@@ -1,3 +1,7 @@
+// release 构建走 GUI 子系统：双击 exe 不会弹出控制台黑框，也不会被误关。
+// debug 构建保留控制台，方便接调试输出。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
