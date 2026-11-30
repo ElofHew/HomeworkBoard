@@ -325,7 +325,7 @@ export function render(root) {
     const btn = root.querySelector('#autostart');
     if (btn) btn.classList.toggle('on', !!info.autostart);
     const title = root.querySelector('#about-title');
-    if (title) title.textContent = `班级作业板 v${info.version}`;
+    if (title) title.textContent = `班级作业板 ${prettyVersion(info.version)}`;
   });
   snapshots().then((list) => {
     const el = root.querySelector('#snap-info');
@@ -687,6 +687,12 @@ export function onClick(e) {
 }
 
 /* ---------- 其它 ---------- */
+
+/** 1.0.0-alpha.1 → 「Alpha 1.0」；正式版则显示 vX.Y.Z */
+function prettyVersion(v) {
+  const m = /^(\d+)\.(\d+)\.\d+-alpha\.(\d+)$/.exec(String(v || ''));
+  return m ? `Alpha ${m[1]}.${m[2]}` : `v${v}`;
+}
 
 async function copyText(text) {
   try {
