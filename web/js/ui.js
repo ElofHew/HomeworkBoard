@@ -86,16 +86,18 @@ export function askPin(expected) {
   });
 }
 
-/** 全屏请求（需要在用户点击回调里调用） */
+const core = window.__TAURI__.core;
+
+/** 全屏 / 退出全屏，交给原生窗口处理 */
 export function goFullscreen() {
-  const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) {
-    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  }
+  core.invoke('set_fullscreen', { on: true }).catch(() => {});
 }
 
 export function exitFullscreen() {
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
-  }
+  core.invoke('set_fullscreen', { on: false }).catch(() => {});
+}
+
+/** 展示期间阻止屏幕休眠 */
+export function setAwake(on) {
+  core.invoke('set_awake', { on }).catch(() => {});
 }

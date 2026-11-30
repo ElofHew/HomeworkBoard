@@ -616,6 +616,9 @@ button {
 }
 .board.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .board.cols-1 { grid-template-columns: minmax(0, 1fr); }
+/* 作业少的时候不要把卡片拉满整屏，居中按内容高度排 */
+.board.sparse { align-content: center; }
+.board.sparse .card { min-height: 0; }
 
 .card {
   background: var(--c-bg);

@@ -149,25 +149,7 @@ export function lastAssignments(subjectId, before) {
   return null;
 }
 
-/* ---------- 备份 ---------- */
-
-export function exportJSON() {
-  return JSON.stringify(state(), null, 2);
-}
-
-export function importJSON(text) {
-  const obj = JSON.parse(text);
-  if (!obj || obj.schemaVersion !== SCHEMA || typeof obj.days !== 'object') {
-    throw new Error('文件格式不对');
-  }
-  S = obj;
-  const d = defaults();
-  S.settings = { ...d.settings, ...(S.settings || {}) };
-  S.recent = Array.isArray(S.recent) ? S.recent : [];
-  save();
-  applyTheme();
-  return true;
-}
+/* ---------- 历史 ---------- */
 
 function prune() {
   const keys = Object.keys(S.days).sort();

@@ -1,5 +1,6 @@
 import { load, applyTheme } from './state.js';
 import { goFullscreen } from './ui.js';
+import { init as initStorage, flush } from './storage.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
 import * as display from './views/display.js';
@@ -8,10 +9,6 @@ import * as settings from './views/settings.js';
 
 const root = document.getElementById('app');
 let current = null;
-
-load();
-applyTheme();
-
 function parseRoute() {
   const raw = location.hash.replace(/^#/, '');
   if (!raw || raw === '/') return { name: 'home' };
@@ -67,15 +64,14 @@ document.addEventListener('click', (e) => {
   else location.hash = target;
 });
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => {
+  render();
+  flush();
+});
 
-window.addEventListener('storage', (e) => {
-  if (e.key !== 'homework-board') return;
-  const a = document.activeElement;
-  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
+(async () => {
+  await initStorage();
   load();
   applyTheme();
   render();
-});
-
-render();
+})();

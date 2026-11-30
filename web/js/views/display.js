@@ -1,30 +1,11 @@
 import { getDay, tonightItems, daySummary, state, setSetting } from '../state.js';
 import { RAMPS, SUBJECT_MAP, TYPES, TYPE_MAP } from '../palette.js';
 import { todayStr, dateLabel, weekday, dueLabel, esc } from '../util.js';
-import { askPin, exitFullscreen } from '../ui.js';
+import { askPin, exitFullscreen, setAwake } from '../ui.js';
 
 let timer = null;
 let boardEl = null;
 let currentDate = '';
-let wakeLock = null;
-
-/** 尽量让屏幕不休眠；仅在 localhost/https 这类安全上下文有效 */
-async function keepAwake() {
-  try {
-    if ('wakeLock' in navigator && !wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    }
-  } catch (e) {
-    /* 浏览器不支持或被系统拒绝时静默失败 */
-  }
-}
-
-async function releaseWake() {
-  try {
-    if (wakeLock) { await wakeLock.release(); wakeLock = null; }
-  } catch (e) { /* ignore */ }
-}
 
 function cardVars(ramp) {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -90,6 +71,7 @@ export function render(root) {
     .filter((x) => x.a && x.a.items.length);
 
   const n = subjects.length;
+  const sparse = sum.items <= 6;
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
 
   const tonightHTML = tonight.length
@@ -125,7 +107,7 @@ export function render(root) {
       </header>
       ${noticeHTML}
       ${tonightHTML}
-      ${n ? `<main class="board ${cols}" id="board">${subjects.map((x) => cardHTML(x.subj, x.a.items, date)).join('')}</main>`
+      ${n ? `<main class="board ${cols}${sparse ? ' sparse' : ''}" id="board">${subjects.map((x) => cardHTML(x.subj, x.a.items, date)).join('')}</main>`
         : '<div class="empty-board">今天还没有布置作业</div>'}
       <footer class="dsp-foot">
         <span>共 ${sum.subjects} 科 · ${sum.items} 项</span>
@@ -138,21 +120,15 @@ export function render(root) {
   clearInterval(timer);
   timer = setInterval(tick, 1000);
   fit();
-  keepAwake();
+  setAwake(true);
   window.addEventListener('resize', fit);
-  document.addEventListener('visibilitychange', onVisible);
-}
-
-function onVisible() {
-  if (document.visibilityState === 'visible' && document.getElementById('clock')) keepAwake();
 }
 
 export function destroy() {
   clearInterval(timer);
   timer = null;
   window.removeEventListener('resize', fit);
-  document.removeEventListener('visibilitychange', onVisible);
-  releaseWake();
+  setAwake(false);
 }
 
 function tick() {

@@ -13,12 +13,12 @@
 <div id="modal-root"></div>
 
 <script>
-  if (location.protocol === 'file:') {
+  if (!window.__TAURI__) {
     document.getElementById('app').innerHTML =
       '<div class="file-notice">' +
-      '<h1>请通过启动脚本打开</h1>' +
-      '<p>本工具需要本地服务才能运行（双击 <b>start.bat</b>）。</p>' +
-      '<p class="dim">直接双击 index.html 时浏览器会拦截模块脚本，这是浏览器安全策略，不是程序错误。</p>' +
+      '<h1>请从桌面应用启动</h1>' +
+      '<p>本程序需要 Tauri 运行时，直接打开网页文件是不行的。</p>' +
+      '<p class="dim">请运行 HomeworkBoard.exe。</p>' +
       '</div>';
   }
 </script>

@@ -14,3 +14,7 @@ desktop.ini
 
 # 备份文件（数据在浏览器里，导出的 json 不要进仓库）
 作业备份-*.json
+
+# Rust / Tauri 构建产物
+/src-tauri/target/
+/src-tauri/gen/
