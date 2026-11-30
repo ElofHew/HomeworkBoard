@@ -1,7 +1,56 @@
-# Windows 批处理必须用 CRLF，否则 cmd 解析会出错。
-# 显式钉死，避免依赖各台机器的 core.autocrlf 设置。
-* text=auto
-*.bat text eol=crlf
-*.cmd text eol=crlf
-*.ps1 text eol=crlf
-*.sh  text eol=lf
+# ---------------------------------------------------------------------------
+# 行尾策略
+#   仓库内存放 LF，检出也用 LF；全部显式声明，不依赖各台机器的 core.autocrlf。
+#   唯一例外是 Windows 脚本：cmd / PowerShell 拿到 LF 会解析出错，必须 CRLF。
+# ---------------------------------------------------------------------------
+
+* text=auto eol=lf
+
+# Windows 脚本：必须 CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# 跨平台脚本：保持 LF（含 WSL / Git Bash 里跑的构建脚本）
+*.sh   text eol=lf
+
+# ---------------------------------------------------------------------------
+# 文本文件：显式列出，方便一眼看出哪些参与行尾归一化
+# ---------------------------------------------------------------------------
+
+# 文档与配置
+*.md            text eol=lf
+*.json          text eol=lf
+*.toml          text eol=lf
+*.lock          text eol=lf
+.gitattributes  text eol=lf
+.gitignore      text eol=lf
+
+# 前端（零构建，纯静态）
+*.html          text eol=lf
+*.css           text eol=lf
+*.js            text eol=lf
+
+# Rust
+*.rs            text eol=lf
+
+# ---------------------------------------------------------------------------
+# 二进制：禁止行尾转换，也不做文本 diff / merge
+# ---------------------------------------------------------------------------
+
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+
+*.exe   binary
+*.dll   binary
+*.pdb   binary
+*.zip   binary
