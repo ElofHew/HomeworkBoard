@@ -2,13 +2,14 @@ import {
   getItems, putAssignment, lastAssignments, pushRecent,
 } from '../state.js';
 import {
-  ACTIONS, MATERIALS, EXTRAS, PREFIXES, TYPES, TYPE_MAP, SUBJECT_MAP, RAMPS,
+  ACTIONS, MATERIALS, EXTRAS, PREFIXES, TYPES, TYPE_MAP, SUBJECT_MAP, RAMPS, MARKS, SLOTS,
 } from '../palette.js';
 import {
-  todayStr, addDays, diffDays, dateLabel, weekday, dueLabel, uid, esc,
+  todayStr, addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
 } from '../util.js';
 import {
-  emptyDraft, buildText, rangeToken, pressKey, splitRange, buildSplitItems, isDraftReady, guessType,
+  emptyDraft, buildText, buildParts, rangeToken, pressKey, isDraftReady,
+  guessType, estimateMinutes,
 } from '../compose.js';
 import { toast, openModal, confirmDialog } from '../ui.js';
 
@@ -45,15 +46,21 @@ function sortedItems() {
 
 function previewHTML() {
   if (manual) return '<span class="ph">直接把作业写下来</span>';
-  const token = rangeToken(draft);
-  const text = buildText(draft);
-  if (!text) return '<span class="ph">点下面的词，拼出今天的作业</span>';
-  if (!token) return esc(text) + ' <span class="ph">← 用数字键补页码</span>';
-  const i = text.lastIndexOf(token);
-  return esc(text.slice(0, i)) + '<mark>' + esc(token) + '</mark>' + esc(text.slice(i + token.length));
+  const parts = buildParts(draft).filter((p) => String(p.text).trim());
+  if (!parts.length) return '<span class="ph">点下面的积木，拼出今天的作业</span>';
+  let out = '';
+  let prev = '';
+  for (const p of parts) {
+    const t = String(p.text).trim();
+    if (prev && needsSpace(prev, t)) out += ' ';
+    out += `<span class="tok" data-blk="${p.kind}">${esc(t)}</span>`;
+    prev = t;
+  }
+  if (!rangeToken(draft)) out += ' <span class="ph">← 用数字键补数字</span>';
+  return out;
 }
 
-function chipRow(label, list, kind) {
+function chipRow(label, blk, list, kind) {
   const on = (v) => (
     kind === 'action' ? draft.action === v
       : kind === 'material' ? draft.material === v
@@ -62,18 +69,50 @@ function chipRow(label, list, kind) {
   const chips = list.map(
     (v) => `<button class="chip ${on(v) ? 'on' : ''}" data-chip="${kind}" data-v="${esc(v)}">${esc(v)}</button>`
   ).join('');
-  return `<div class="chiprow"><span class="row-label">${label}</span><div class="chiprow-scroll">${chips}</div></div>`;
+  return `<div class="chiprow" data-blk="${blk}">
+    <span class="row-label">${label}</span>
+    <div class="chiprow-scroll">${chips}</div>
+  </div>`;
+}
+
+function rangeRow() {
+  const chips = PREFIXES.map(
+    (p) => `<button class="chip ${draft.prefix === p.id ? 'on' : ''}" data-prefix="${p.id}">${esc(p.label)}</button>`
+  ).join('');
+  const now = rangeToken(draft);
+  return `<div class="chiprow" data-blk="range" id="range-row">
+    <span class="row-label">范围</span>
+    <div class="chiprow-scroll">
+      ${chips}
+      ${now ? `<span class="range-now">${esc(now)}</span>` : '<span class="range-tip">用下方数字键填数字</span>'}
+    </div>
+  </div>`;
+}
+
+function customRow() {
+  const toks = draft.custom.map((t, i) => `<span class="chip custom-token">${esc(t)}<button
+      class="tok-x" data-custom-del="${i}" title="删掉这一块">×</button></span>`).join('');
+  return `<div class="chiprow" data-blk="custom" id="custom-row">
+    <span class="row-label">自定义</span>
+    <div class="chiprow-scroll">
+      <button class="chip custom-add" data-act="custom">＋ 新块</button>
+      ${toks}
+    </div>
+  </div>`;
 }
 
 function itemRow(it) {
   const t = TYPE_MAP[it.type] || TYPE_MAP.written;
+  const mk = it.mark || (it.needSubmit ? 'submit' : it.needCheck ? 'selfcheck' : 'none');
+  const mark = MARKS.find((m) => m.id === mk);
+  const mins = it.minutes || estimateMinutes(it.text, it.type);
   return `<div class="item-row" data-id="${it.id}">
     <span class="badge" data-type="${it.type}">${t.short}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
-      <span class="pill due">${esc(dueLabel(it.due, date()))}</span>
-      ${it.needSubmit ? '<span class="pill sub">交</span>' : ''}
-      ${it.needCheck ? '<span class="pill">答案</span>' : ''}
+      <span class="pill due">${esc(dueText(it.due, it.slot, date()))}</span>
+      ${mark && mark.id !== 'none' ? `<span class="pill ${mark.id === 'submit' ? 'sub' : ''}">${mark.name}</span>` : ''}
+      <span class="pill">${mins}′</span>
     </span>
     <button class="icon-btn" data-del="${it.id}" title="删除">×</button>
   </div>`;
@@ -91,9 +130,12 @@ function flagsHTML() {
   const t = date();
   const dueChips = [0, 1, 2].map((n) => {
     const d = addDays(t, n);
-    const label = dueLabel(d, t).replace('交', '');
-    return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${label}</button>`;
+    return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${['今天', '明天', '后天'][n]}</button>`;
   }).join('');
+  const slotChips = SLOTS.map(
+    (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
+  ).join('');
+  const est = estimateMinutes(buildText(draft), draft.type);
   return `
     <div class="flag-line">
       <span class="flag-label">类型</span>
@@ -102,30 +144,36 @@ function flagsHTML() {
       </div>
     </div>
     <div class="flag-line">
-      <span class="flag-label">标记</span>
-      <button class="toggle ${draft.needSubmit ? 'on' : ''}" data-flag="needSubmit">需上交</button>
-      <button class="toggle ${draft.needCheck ? 'on' : ''}" data-flag="needCheck">需对答案</button>
+      <span class="flag-label">处置</span>
+      <div class="seg" data-seg="mark">
+        ${MARKS.map((m) => `<button data-mark="${m.id}" class="${draft.mark === m.id ? 'on' : ''}">${m.name}</button>`).join('')}
+      </div>
     </div>
     <div class="flag-line">
       <span class="flag-label">截止</span>
       ${dueChips}
+      ${slotChips}
       <input type="date" class="due-date" id="due-pick" value="${draft.due}">
+    </div>
+    <div class="flag-line">
+      <span class="flag-label">用时</span>
+      <input class="minute-input" id="minutes" type="number" inputmode="numeric"
+             min="0" max="180" step="5" value="${esc(draft.minutes)}"
+             placeholder="${est ? `≈${est}` : '—'}">
+      <span class="dim">分钟，留空自动估算</span>
     </div>`;
 }
 
 function numpadHTML() {
-  const prefixes = PREFIXES.map(
-    (p) => `<button class="key prefix ${draft.prefix === p.id ? 'on' : ''}" data-prefix="${p.id}">${p.label}</button>`
-  ).join('');
   const keys = [
-    ['1', 'num', '1'], ['2', 'num', '2'], ['3', 'num', '3'], ['⌫', '', 'back'],
-    ['4', 'num', '4'], ['5', 'num', '5'], ['6', 'num', '6'], ['-', 'num', '-'],
-    ['7', 'num', '7'], ['8', 'num', '8'], ['9', 'num', '9'], ['、', 'num', '、'],
-    ['0', 'num wide', '0'], ['清空', 'wide', 'clear'],
+    ['退格', 'fn', 'back'],
+    ['1', 'num', '1'], ['2', 'num', '2'], ['3', 'num', '3'], ['4', 'num', '4'], ['5', 'num', '5'],
+    ['、', 'sym', '、'],
+    ['清空', 'fn', 'clear'],
+    ['6', 'num', '6'], ['7', 'num', '7'], ['8', 'num', '8'], ['9', 'num', '9'], ['0', 'num', '0'],
+    ['-', 'sym', '-'],
   ].map(([label, cls, val]) => `<button class="key ${cls}" data-key="${esc(val)}">${esc(label)}</button>`).join('');
-  return `<div class="np-prefix">${prefixes}</div>
-    <div class="numpad">${keys}<button class="key split-key" data-act="split">分天布置</button></div>
-    <p class="np-hint">写成 <b>45-60</b> 可拆到连续几天，各自带交作业日期。</p>`;
+  return `<div class="numpad">${keys}</div>`;
 }
 
 /* ---------- 渲染 ---------- */
@@ -153,9 +201,11 @@ export function render(root) {
 
         <div id="build-area">
           <div class="chip-stack">
-            ${chipRow('动作', ACTIONS, 'action')}
-            ${chipRow('材料', MATERIALS, 'material')}
-            ${chipRow('补充', EXTRAS, 'extra')}
+            ${chipRow('行为', 'action', ACTIONS, 'action')}
+            ${chipRow('材料', 'material', MATERIALS, 'material')}
+            ${chipRow('补充', 'extra', EXTRAS, 'extra')}
+            ${rangeRow()}
+            ${customRow()}
           </div>
           <div class="numpad-wrap" id="np">${numpadHTML()}</div>
         </div>
@@ -197,6 +247,9 @@ function bindFlags() {
   body.querySelector('#due-pick')?.addEventListener('change', (e) => {
     if (e.target.value) { draft.due = e.target.value; refreshFlags(); }
   });
+  body.querySelector('#minutes')?.addEventListener('input', (e) => {
+    draft.minutes = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+  });
 }
 
 function syncCount() {
@@ -227,6 +280,30 @@ function refreshDraftUI() {
   rootEl.querySelectorAll('[data-prefix]').forEach((b) => {
     b.classList.toggle('on', b.dataset.prefix === draft.prefix);
   });
+
+  // 范围行尾部显示当前 token，随数字键输入实时更新
+  const holder = rootEl.querySelector('#range-row .chiprow-scroll');
+  const token = rangeToken(draft);
+  const tail = holder?.querySelector('.range-now, .range-tip');
+  if (holder) {
+    if (token) {
+      if (tail && tail.classList.contains('range-now')) tail.textContent = token;
+      else { tail?.remove(); holder.insertAdjacentHTML('beforeend', `<span class="range-now">${esc(token)}</span>`); }
+    } else if (tail) {
+      if (tail.classList.contains('range-tip')) { /* 已是提示，保持 */ } else {
+        tail.remove();
+        holder.insertAdjacentHTML('beforeend', '<span class="range-tip">用下方数字键填数字</span>');
+      }
+    } else {
+      holder.insertAdjacentHTML('beforeend', '<span class="range-tip">用下方数字键填数字</span>');
+    }
+  }
+  // 用时框的估算占位随句子变化
+  const minInput = rootEl.querySelector('#minutes');
+  if (minInput && !draft.minutes) {
+    const est = estimateMinutes(buildText(draft), draft.type);
+    minInput.placeholder = est ? `≈${est}` : '—';
+  }
   syncAddBtn();
 }
 
@@ -234,6 +311,11 @@ function refreshFlags() {
   const body = rootEl.querySelector('#flags-body');
   if (body) body.innerHTML = flagsHTML();
   bindFlags();
+}
+
+function refreshCustom() {
+  const row = rootEl.querySelector('#custom-row');
+  if (row) row.outerHTML = customRow();
 }
 
 function refreshList(newIds = []) {
@@ -264,8 +346,15 @@ function addCurrent() {
 
   const items = getItems(date(), subjectId);
   const item = {
-    id: uid(), text, type: draft.type,
-    needCheck: draft.needCheck, needSubmit: draft.needSubmit, due: draft.due,
+    id: uid(),
+    text,
+    type: draft.type,
+    mark: draft.mark,
+    needSubmit: draft.mark === 'submit',
+    needCheck: draft.mark === 'selfcheck',
+    due: draft.due,
+    slot: draft.slot || '',
+    minutes: draft.minutes ? Number(draft.minutes) : null,
   };
   items.push(item);
   putAssignment(date(), subjectId, items);
@@ -274,60 +363,47 @@ function addCurrent() {
   if (manual) {
     const ta = rootEl.querySelector('#manual-input');
     if (ta) { ta.value = ''; ta.focus(); }
+    draft.minutes = '';
+    refreshFlags();
   } else {
     draft.action = '';
     draft.material = '';
     draft.extras = [];
+    draft.custom = [];
     draft.num = '';
+    draft.minutes = '';
     refreshDraftUI();
+    refreshCustom();
     refreshFlags();
   }
   refreshList([item.id]);
   toast('已加入');
 }
 
-function doSplit() {
-  if (!splitRange(draft.num, 2)) {
-    toast('先把范围写成 45-60 这样的连续区间');
-    return;
-  }
-  const opts = [2, 3, 4, 5, 6];
+function addCustom() {
   openModal(
-    `<h3>把这批作业分到几天</h3>
-     <p>当前范围 <b>${esc(rangeToken(draft))}</b>。拆分后每天一段，各自带交作业日期，学生照着日期做。</p>
-     <div class="flag-line" style="gap:.5rem">
-       ${opts.map((n) => {
-         const ok = !!splitRange(draft.num, n);
-         return `<button class="toggle" data-n="${n}" ${ok ? '' : 'disabled'}>${n} 天</button>`;
-       }).join('')}
-     </div>
-     <div class="modal-actions"><button class="btn ghost" data-k="cancel">取消</button></div>`,
+    `<h3>加一块自定义</h3>
+     <p>预设积木覆盖不到的写法，自己打一句加进去。它会接在材料后面、补充前面。</p>
+     <textarea class="notice-input" id="custom-input" placeholder="例如：第三单元单词表前 20 个"></textarea>
+     <div class="modal-actions">
+       <button class="btn ghost" data-k="cancel">取消</button>
+       <button class="btn primary" data-k="ok">加进去</button>
+     </div>`,
     (box, close) => {
+      const ta = box.querySelector('#custom-input');
+      setTimeout(() => ta.focus(), 30);
+      const commit = () => {
+        const v = ta.value.trim();
+        if (!v) { close(); return; }
+        draft.custom.push(v);
+        close();
+        refreshDraftUI();
+        refreshCustom();
+      };
+      box.querySelector('[data-k="ok"]').onclick = commit;
       box.querySelector('[data-k="cancel"]').onclick = () => close();
-      box.querySelectorAll('[data-n]').forEach((b) => {
-        b.onclick = () => {
-          const n = Number(b.dataset.n);
-          const chunks = splitRange(draft.num, n);
-          if (!chunks) return;
-          const made = buildSplitItems(draft, chunks);
-          const items = getItems(date(), subjectId);
-          const ids = [];
-          for (const m of made) {
-            const item = {
-              id: uid(), text: m.text, type: draft.type,
-              needCheck: draft.needCheck, needSubmit: draft.needSubmit, due: m.due,
-            };
-            ids.push(item.id);
-            items.push(item);
-          }
-          putAssignment(date(), subjectId, items);
-          close();
-          draft.num = '';
-          refreshDraftUI();
-          refreshFlags();
-          refreshList(ids);
-          toast(`已拆成 ${n} 天`);
-        };
+      ta.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit();
       });
     }
   );
@@ -392,9 +468,18 @@ export function onClick(e) {
     else {
       const i = draft.extras.indexOf(v);
       if (i >= 0) draft.extras.splice(i, 1);
-      else if (draft.extras.length < 3) draft.extras.push(v);
+      else if (draft.extras.length < 4) draft.extras.push(v);
+      else toast('补充最多 4 块');
     }
     refreshDraftUI();
+    return;
+  }
+
+  const del = t.closest('[data-custom-del]');
+  if (del) {
+    draft.custom.splice(Number(del.dataset.customDel), 1);
+    refreshDraftUI();
+    refreshCustom();
     return;
   }
 
@@ -407,17 +492,21 @@ export function onClick(e) {
   const ty = t.closest('[data-seg="type"] [data-type]');
   if (ty) { draft.type = ty.dataset.type; refreshFlags(); return; }
 
-  const flag = t.closest('[data-flag]');
-  if (flag) { draft[flag.dataset.flag] = !draft[flag.dataset.flag]; refreshFlags(); return; }
+  const mk = t.closest('[data-mark]');
+  if (mk) { draft.mark = mk.dataset.mark; refreshFlags(); return; }
 
   const due = t.closest('[data-due]');
   if (due) { draft.due = due.dataset.due; refreshFlags(); return; }
 
-  const del = t.closest('[data-del]');
-  if (del) { deleteItem(del.dataset.del); return; }
+  const slot = t.closest('[data-slot]');
+  if (slot) {
+    draft.slot = draft.slot === slot.dataset.slot ? '' : slot.dataset.slot;
+    refreshFlags();
+    return;
+  }
 
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'add') addCurrent();
-  else if (act === 'split') doSplit();
+  else if (act === 'custom') addCustom();
   else if (act === 'copy-last') copyLast();
 }

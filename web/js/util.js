@@ -48,9 +48,28 @@ export function dueLabel(due, base = todayStr()) {
   return `${dateLabel(due)}交`;
 }
 
+/** 带时点的截止说法：今天+课前 → 「课前」，明天+课前 → 「明天课前」 */
+export function dueText(due, slot, base = todayStr()) {
+  const n = diffDays(due, base);
+  const day = n === 0 ? '' : dueLabel(due, base).replace('交', '');
+  if (slot) return day ? `${day}${slot}` : slot;
+  return n === 0 ? '今晚' : day;
+}
+
 /** 中文连写规则：汉字之间不加空格，汉字与拉丁/数字之间加一个空格 */
 const CJK_END = /[\u4e00-\u9fa5\u3011\u300b\u3009\u300f\uff09]$/;
 const CJK_HEAD = /^[\u4e00-\u9fa5\u3010\u300a\u3008\u300c\uff08]/;
+/** 这些标点紧跟在前文后面，不占空格 */
+const NO_SPACE_BEFORE = /^[，。、；：）》】”’！？]$/;
+/** 这些符号后面不加空格 */
+const NO_SPACE_AFTER = /[“‘（【《]$/;
+
+/** 两段文字之间要不要空格 */
+export function needsSpace(prev, next) {
+  if (!prev || !next) return false;
+  if (NO_SPACE_BEFORE.test(next) || NO_SPACE_AFTER.test(prev.slice(-1))) return false;
+  return !(CJK_END.test(prev) && CJK_HEAD.test(next));
+}
 
 export function joinTokens(tokens) {
   let out = '';
@@ -58,8 +77,7 @@ export function joinTokens(tokens) {
     const t = String(raw || '').trim();
     if (!t) continue;
     if (!out) { out = t; continue; }
-    const needSpace = !(CJK_END.test(out) && CJK_HEAD.test(t)) && !/^[，。、；：）》】]$/.test(t);
-    out += (needSpace ? ' ' : '') + t;
+    out += (needsSpace(out, t) ? ' ' : '') + t;
   }
   return out;
 }
