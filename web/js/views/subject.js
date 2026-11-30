@@ -194,10 +194,6 @@ export function render(root) {
         <div class="preview">
           <span class="preview-label">预览</span>
           <div class="preview-text" id="pv">${previewHTML()}</div>
-          <div class="preview-tools">
-            <button class="mini" data-act="undo" title="删掉最后一块">撤销</button>
-            <button class="mini" data-act="clear" title="清空整句">清空</button>
-          </div>
         </div>
 
         <div id="build-area">
@@ -208,6 +204,13 @@ export function render(root) {
             ${chipRow('补充', 'extra', editor().extras, 'extra')}
             ${customRow()}
           </div>
+
+          <div class="build-tools">
+            <button class="mini" data-act="undo">撤销一块</button>
+            <button class="mini" data-act="clear">清空这一句</button>
+            <span class="dim">点预览里的积木也能删掉</span>
+          </div>
+
           <div class="numpad-wrap" id="np">${numpadHTML()}</div>
         </div>
 
@@ -219,17 +222,24 @@ export function render(root) {
       </section>
 
       <aside class="side">
+        <div class="list-wrap">
+          <div class="list-head">
+            <span>已布置 <b id="cnt">0</b> 项</span>
+            <span>按截止时间从上往下排</span>
+          </div>
+          <div class="list" id="list">${listHTML()}</div>
+        </div>
+
         <div class="flags">
           <div class="flag-line" style="justify-content:space-between">
             <div class="seg" data-mode>
               <button data-mode="build" class="${manual ? '' : 'on'}">拼句子</button>
               <button data-mode="manual" class="${manual ? 'on' : ''}">直接写</button>
             </div>
-            <span class="dim" style="font-size:.78rem">已布置 <b id="cnt">0</b> 项</span>
+            <span class="dim" style="font-size:.78rem">下一条的属性</span>
           </div>
           <div id="flags-body">${flagsHTML()}</div>
         </div>
-        <div class="list" id="list">${listHTML()}</div>
       </aside>
     </div>`;
 

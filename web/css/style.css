@@ -62,7 +62,8 @@
 [hidden] { display: none !important; }
 
 html {
-  font-size: clamp(15px, 0.78vw, 30px);
+  /* 整页缩放：设置里的「界面缩放」改的是 --ui-scale */
+  font-size: calc(clamp(15px, 0.78vw, 30px) * var(--ui-scale, 1));
   -webkit-text-size-adjust: 100%;
 }
 
@@ -243,9 +244,7 @@ button {
   margin: 0 auto;
 }
 
-@media (max-width: 1100px) {
-  .composer { grid-template-columns: 1fr; grid-template-rows: auto; overflow-y: auto; }
-}
+/* 窄窗适配放在文件末尾，见文末「窄窗」一节 */
 
 .pane {
   min-height: 0;
@@ -287,7 +286,7 @@ button {
 
 .preview-text {
   flex: 1;
-  font-size: 1.55rem;
+  font-size: calc(1.55rem * var(--text-scale, 1));
   font-weight: 500;
   line-height: 1.35;
   word-break: break-word;
@@ -405,6 +404,15 @@ button {
 /* 数字键盘：两排，占满宽度，与上面的积木行左右对齐 */
 .numpad-wrap { display: block; }
 
+/* 积木和键盘之间的一条小工具条 */
+.build-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.15rem;
+}
+
 .chip-stack {
   display: flex;
   flex-direction: column;
@@ -480,7 +488,7 @@ button {
 }
 .tok-x:hover { background: var(--surface-3); color: var(--danger); }
 
-/* 右侧：标记区 + 列表 */
+/* 右侧：上面是已布置列表（从上往下排），下面是属性面板 */
 .side {
   display: flex;
   flex-direction: column;
@@ -488,7 +496,16 @@ button {
   min-height: 0;
 }
 
+.list-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .flags {
+  flex: none;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -582,8 +599,10 @@ button {
 }
 
 .list-head {
+  flex: none;
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 0.5rem;
   font-size: 0.78rem;
   color: var(--text-3);
@@ -606,7 +625,7 @@ button {
   to { opacity: 1; transform: none; }
 }
 
-.item-text { flex: 1; font-size: 0.95rem; word-break: break-word; }
+.item-text { flex: 1; font-size: calc(0.95rem * var(--text-scale, 1)); word-break: break-word; }
 .item-meta { flex: none; display: flex; gap: 0.25rem; align-items: center; padding-top: 0.1rem; }
 
 .badge {
@@ -1072,6 +1091,19 @@ button {
 .erange { flex: 0 0 9rem; accent-color: var(--accent); }
 .elabel { font-size: 0.8rem; color: var(--text-3); min-width: 3.2em; }
 
+/* 配色方案色块 */
+.swatch {
+  width: 2.1rem;
+  height: 1.6rem;
+  border-radius: 0.45rem;
+  background: var(--sw);
+  border: 2px solid transparent;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.swatch.on { border-color: var(--text); }
+.swatch:active { transform: scale(0.94); }
+
 .btn.small { min-height: 2rem; padding: 0 0.8rem; font-size: 0.85rem; }
 
 .switch {
@@ -1242,4 +1274,24 @@ body, .bar, .statusbar, .preview, .chiprow, .flags, .setting,
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ============ 窄窗：单列排版 ============ */
+/* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */
+@media (max-width: 1100px) {
+  .composer {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-bottom: 1.2rem;
+  }
+  .pane { min-height: auto; }
+  .pane-compose { overflow: visible; }
+  #build-area { flex: none; min-height: auto; }
+  .side { flex: none; }
+  .list-wrap { flex: none; }
+  .list { flex: none; max-height: 45vh; }
+  .flags { flex: none; }
+  /* 单列时预览不必占满整行 */
+  .preview { flex: none; }
 }
