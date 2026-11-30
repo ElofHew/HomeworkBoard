@@ -32,6 +32,7 @@ function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
+      ui: { scale: 1, text: 1, accent: '#185FA5' },
       display: { scale: 1, showMinutes: false, bg: '' },
     },
     days: {},
@@ -84,7 +85,10 @@ export function load() {
     }));
 
   S.settings.editor = mergeEditor(S.settings.editor);
+  S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  // 退出密码固定 4 位，历史数据里更长的直接截断
+  S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
   S.days = S.days || {};
   S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 30) : [];
   prune();
@@ -125,11 +129,33 @@ function mix(hex, to, amount) {
   return `#${out.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** 主题 + 积木颜色都写成 CSS 变量 */
+/** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
 export function applyTheme() {
   const t = state().settings.theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
   applyColors();
+  applyUi();
+}
+
+/** 页面缩放、正文字号、强调色 */
+export function applyUi() {
+  const u = state().settings.ui;
+  const root = document.documentElement;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  root.style.setProperty('--ui-scale', String(clamp(Number(u.scale) || 1, 0.75, 1.4)));
+  root.style.setProperty('--text-scale', String(clamp(Number(u.text) || 1, 0.85, 1.4)));
+  const accent = /^#[0-9a-fA-F]{6}$/.test(u.accent || '') ? u.accent : '#185FA5';
+  root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));
+  root.style.setProperty('--accent-fg', readableInk(accent));
+}
+
+/** 这个底色上用白字还是深字 */
+function readableInk(hex) {
+  const s = String(hex).replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) || 0);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.62 ? '#101318' : '#FFFFFF';
 }
 
 export function applyColors() {

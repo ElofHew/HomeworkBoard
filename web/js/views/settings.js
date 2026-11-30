@@ -1,5 +1,5 @@
 import {
-  state, save, setSetting, plainText, subjects, editor, applyColors,
+  state, save, setSetting, plainText, subjects, editor, applyColors, applyUi,
 } from '../state.js';
 import {
   RAMP_NAMES, RAMP_LABELS,
@@ -145,6 +145,33 @@ function lookSection() {
       </div>`)}`;
 }
 
+function uiSection() {
+  const u = state().settings.ui;
+  const accents = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
+  return `
+    ${group('页面缩放', '整页的字号、间距一起缩放，投影和触摸屏都适用', `
+      <div class="erow pfx">
+        <span class="elabel">缩放</span>
+        <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(u.scale) || 1}" data-ui="scale" class="erange">
+        <b id="ui-scale-val">${Math.round((Number(u.scale) || 1) * 100)}%</b>
+        <button class="btn small" data-ui-reset="scale">回到 100%</button>
+      </div>`)}
+    ${group('文字大小', '只放大预览的句子和右侧的作业条目，不动版面', `
+      <div class="erow pfx">
+        <span class="elabel">文字</span>
+        <input type="range" min="0.9" max="1.3" step="0.05" value="${Number(u.text) || 1}" data-ui="text" class="erange">
+        <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
+        <button class="btn small" data-ui-reset="text">回到 100%</button>
+      </div>`)}
+    ${group('配色方案', '强调色用在按钮、选中态和高亮上', `
+      <div class="erow pfx">
+        ${accents.map((c) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
+          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
+        <input type="color" class="ecolor" data-ui="accent" value="${esc(u.accent)}">
+        <span class="dim">也可以自己取色</span>
+      </div>`)}`;
+}
+
 function editorSection() {
   return `
     ${group('积木颜色', '左边积木行和预览共用', `<div class="erow-list">${colorEditor()}</div>`)}
@@ -168,7 +195,10 @@ function boardSection() {
         <span class="elabel">字号</span>
         <input type="range" min="0.7" max="1.5" step="0.05" value="${Number(d.scale) || 1}" data-disp="scale" class="erange">
         <b id="scale-val">${Math.round((Number(d.scale) || 1) * 100)}%</b>
-        <span class="dim">按 1440×900 的大屏调</span>
+        <button class="btn small" data-disp-preset="0.9">小</button>
+        <button class="btn small" data-disp-preset="1">标准</button>
+        <button class="btn small" data-disp-preset="1.2">大</button>
+        <button class="btn small" data-disp-preset="1.35">超大</button>
       </div>
       <div class="erow pfx">
         <span class="elabel">背景</span>
@@ -180,10 +210,11 @@ function boardSection() {
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
         <span class="dim">在卡片和底部显示预计用时</span>
       </div>`)}
-    ${group('退出密码', '防止同学在展示模式下乱点，留空表示不设', `
+    ${group('退出密码', '4 位数字，防止同学在展示模式下乱点；留空表示不设', `
       <div class="erow pfx">
-        <input class="einput w-name" id="pin" inputmode="numeric" maxlength="6" value="${esc(state().settings.pin)}">
-        <span class="dim">最多 6 位数字</span>
+        <input class="einput w-name" id="pin" inputmode="numeric" maxlength="4" placeholder="4 位数字"
+               value="${esc(state().settings.pin)}">
+        <span class="dim">最多 4 位</span>
       </div>`)}
     ${group('科目', '改名字、换颜色、停用或新增（比如浙江的「技术」）', `
       <div class="erow-list">${subjectRows()}</div>
@@ -248,6 +279,7 @@ function aboutSection() {
 
 const SECTIONS = [
   ['look', '外观', lookSection],
+  ['ui', '界面', uiSection],
   ['editor', '编辑器', editorSection],
   ['board', '展示屏', boardSection],
   ['data', '数据', dataSection],
@@ -278,7 +310,7 @@ export function render(root) {
 
   const pin = root.querySelector('#pin');
   pin?.addEventListener('change', () => {
-    const v = (pin.value || '').replace(/\D/g, '').slice(0, 6);
+    const v = (pin.value || '').replace(/\D/g, '').slice(0, 4);
     pin.value = v;
     setSetting('pin', v);
     toast(v ? '密码已更新' : '已取消密码');
@@ -370,6 +402,22 @@ export function onInput(e) {
     return;
   }
 
+  if (d.ui === 'scale' || d.ui === 'text') {
+    st.settings.ui[d.ui] = num(el.value, 1);
+    const tag = rootEl.querySelector(`#ui-${d.ui}-val`);
+    if (tag) tag.textContent = `${Math.round(num(el.value, 1) * 100)}%`;
+    applyUi();
+    save();
+    return;
+  }
+
+  if (d.ui === 'accent') {
+    st.settings.ui.accent = el.value;
+    applyUi();
+    save();
+    return;
+  }
+
   if (d.subj) {
     const s = subjects().find((x) => x.id === d.subj);
     if (s) s[d.field] = el.value;
@@ -452,6 +500,34 @@ export function onClick(e) {
         inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') commit(); });
       }
     );
+    return;
+  }
+
+  const accentBtn = e.target.closest('[data-accent]');
+  if (accentBtn) {
+    state().settings.ui.accent = accentBtn.dataset.accent;
+    applyUi();
+    rootEl.querySelectorAll('[data-accent]').forEach((b) => b.classList.toggle('on', b === accentBtn));
+    const picker = rootEl.querySelector('[data-ui="accent"]');
+    if (picker) picker.value = accentBtn.dataset.accent;
+    save();
+    return;
+  }
+
+  const uiReset = e.target.closest('[data-ui-reset]');
+  if (uiReset) {
+    state().settings.ui[uiReset.dataset.uiReset] = 1;
+    applyUi();
+    save();
+    rerender();
+    return;
+  }
+
+  const dispPreset = e.target.closest('[data-disp-preset]');
+  if (dispPreset) {
+    state().settings.display.scale = num(dispPreset.dataset.dispPreset, 1);
+    save();
+    rerender();
     return;
   }
 
