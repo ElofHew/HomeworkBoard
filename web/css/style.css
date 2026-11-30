@@ -262,7 +262,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: safe center;
-  gap: 0.7rem;
+  gap: 0.9rem;
 }
 #manual-area { justify-content: flex-start; }
 #manual-area .notice-input { flex: 1; }
@@ -314,6 +314,23 @@ button {
 .tok[data-blk="extra"]    { color: var(--blk-extra);    background: var(--blk-extra-soft); }
 .tok[data-blk="range"]    { color: var(--blk-range);    background: var(--blk-range-soft); }
 .tok[data-blk="custom"]   { color: var(--blk-custom);   background: var(--blk-custom-soft); }
+
+/* 预览里的积木可以点掉；还没填数字的范围块用虚线框提醒 */
+.preview-text .tok { cursor: pointer; }
+.preview-text .tok.is-empty {
+  background: transparent;
+  border: 1px dashed var(--blk-range);
+  opacity: 0.75;
+}
+.preview-tools { flex: none; display: flex; gap: 0.3rem; }
+.mini {
+  font-size: 0.72rem;
+  color: var(--text-3);
+  padding: 0.18rem 0.5rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+}
+.mini:active { background: var(--surface-2); color: var(--text); }
 
 .chiprow-scroll {
   display: flex;
@@ -367,6 +384,23 @@ button {
 @media (hover: hover) {
   .chip:not(.on):hover { background: var(--surface-3); }
 }
+
+/* 范围行里当前生效的那一块，虚线提示「下一个数字写到它」 */
+.chip.hint {
+  background: transparent;
+  border: 1px dashed var(--blk-range);
+  color: var(--blk-range);
+}
+.chip.custom-add {
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  color: var(--text-2);
+}
+[data-theme="dark"] .chip.custom-add { background: var(--surface-2); }
+
+/* 处置整行：多选，可换行 */
+.flag-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; flex: 1; min-width: 0; }
+.chip.mk { min-height: 2.05rem; }
 
 /* 数字键盘：两排，占满宽度，与上面的积木行左右对齐 */
 .numpad-wrap { display: block; }
@@ -642,7 +676,7 @@ button {
 
 /* ============ 展示屏 ============ */
 .view-display {
-  --dsp: clamp(18px, 1.34vw, 54px);
+  --dsp: calc(clamp(18px, 1.34vw, 54px) * var(--dsp-scale, 1));
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -791,7 +825,28 @@ button {
   white-space: nowrap;
 }
 .cflag.off { opacity: 0.5; }
+/* 「上交」是硬要求，给它一点重量 */
+.cflag.hot { background: rgba(0, 0, 0, 0.1); font-weight: 600; }
 [data-theme="dark"] .cflag { background: rgba(0, 0, 0, 0.22); }
+[data-theme="dark"] .cflag.hot { background: rgba(255, 255, 255, 0.16); }
+
+/* 已过期的作业压暗，不跟今天的抢注意力 */
+.line.overdue { opacity: 0.42; }
+.due-sep.late { opacity: 0.5; }
+.foot-hot { font-weight: 500; color: var(--warn-fg); }
+[data-theme="dark"] .foot-hot { color: var(--warn-fg); }
+
+/* 今晚必交条目前面的科目标记点 */
+.tonight-item .dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
+.notice-bar { background: var(--accent-soft); color: var(--accent); }
 
 .dsp-foot {
   flex: none;
@@ -873,6 +928,151 @@ button {
 .setting-title { font-size: 0.98rem; }
 .setting-desc { font-size: 0.8rem; color: var(--text-3); margin-top: 0.2rem; line-height: 1.55; word-break: break-all; }
 .setting-group-title { font-size: 0.78rem; color: var(--text-3); padding: 0.6rem 0.2rem 0; }
+
+/* 设置：左菜单 + 右内容 */
+.set-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.9rem 1.15rem;
+  max-width: 80rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-content: start;
+}
+.set-nav button {
+  text-align: left;
+  padding: 0.52rem 0.8rem;
+  border-radius: 0.7rem;
+  font-size: 0.92rem;
+  color: var(--text-2);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.set-nav button.on {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+@media (hover: hover) {
+  .set-nav button:not(.on):hover { background: var(--surface-2); }
+}
+
+.set-body {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-right: 0.25rem;
+}
+.set-pane { display: flex; flex-direction: column; gap: 0.7rem; }
+
+.egroup {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.egroup-title {
+  font-size: 0.76rem;
+  color: var(--text-3);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.15rem;
+}
+.egroup-title .dim { font-size: 0.72rem; }
+
+.erow { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.erow.pfx { flex-wrap: wrap; }
+.erow.add { margin-top: 0.3rem; }
+.erow-list { display: flex; flex-direction: column; gap: 0.35rem; }
+
+/* 词表用标签展示，一条一行太占地方 */
+.etags { display: flex; flex-wrap: wrap; gap: 0.32rem; align-items: center; }
+.etag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.88rem;
+  padding: 0.2rem 0.25rem 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.etag-x {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.etag-x:hover { background: var(--surface-3); color: var(--danger); }
+.etag-txt {
+  font-size: 0.88rem;
+  color: var(--text);
+  padding: 0 0.1rem;
+}
+.etag-txt:hover { color: var(--accent); }
+.einput.eadd { flex: 0 1 9rem; }
+
+.einput {
+  font: inherit;
+  font-size: 0.88rem;
+  min-height: 2.05rem;
+  padding: 0 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+.einput:focus { outline: none; border-color: var(--accent); }
+.einput.w-name { flex: 0 1 11rem; }
+.einput.w-sm { flex: 0 0 4.6rem; }
+
+.esel {
+  font: inherit;
+  font-size: 0.85rem;
+  min-height: 2.05rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 0 0.3rem;
+}
+
+.ecolor {
+  width: 2.4rem;
+  height: 1.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.4rem;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.erange { flex: 0 0 9rem; accent-color: var(--accent); }
+.elabel { font-size: 0.8rem; color: var(--text-3); min-width: 3.2em; }
+
+.btn.small { min-height: 2rem; padding: 0 0.8rem; font-size: 0.85rem; }
 
 .switch {
   flex: none;
@@ -1013,10 +1213,12 @@ button {
 }
 .grid-wrap::-webkit-scrollbar,
 .page-narrow::-webkit-scrollbar,
+.set-body::-webkit-scrollbar,
 .list::-webkit-scrollbar,
 .chip-stack::-webkit-scrollbar { width: 8px; height: 8px; }
 .grid-wrap::-webkit-scrollbar-thumb,
 .page-narrow::-webkit-scrollbar-thumb,
+.set-body::-webkit-scrollbar-thumb,
 .list::-webkit-scrollbar-thumb,
 .chip-stack::-webkit-scrollbar-thumb {
   background: var(--surface-3);
@@ -1024,6 +1226,7 @@ button {
 }
 .grid-wrap::-webkit-scrollbar-track,
 .page-narrow::-webkit-scrollbar-track,
+.set-body::-webkit-scrollbar-track,
 .list::-webkit-scrollbar-track,
 .chip-stack::-webkit-scrollbar-track { background: transparent; }
 

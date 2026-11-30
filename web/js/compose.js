@@ -1,96 +1,120 @@
-import { PREFIX_MAP } from './palette.js';
-import { joinTokens, needsSpace, todayStr } from './util.js';
+import { uid, needsSpace } from './util.js';
+import { prefixes, editor } from './state.js';
 
-export function emptyDraft(due = todayStr()) {
+/**
+ * 造句草稿：一个有序的积木序列。
+ * 点一次积木就往后追加一块，同一块可以反复用，预览按追加顺序排列。
+ */
+export function emptyDraft(due) {
   return {
-    action: '',
-    material: '',
-    custom: [],
-    extras: [],
-    prefix: 'p',
-    num: '',
+    tokens: [],
+    lastPrefix: prefixes()[0]?.id || 'p',
     type: 'written',
-    mark: 'submit',
+    marks: ['submit'],
+    due,
     slot: '',
     minutes: '',
-    due,
   };
 }
 
-export function rangeToken(draft, numOverride) {
-  const n = String(numOverride ?? draft.num).trim();
-  if (!n) return '';
-  const p = PREFIX_MAP[draft.prefix] || PREFIX_MAP.p;
-  return p.wrap(n);
+export function prefixOf(id) {
+  return prefixes().find((p) => p.id === id) || prefixes()[0] || { id: 'p', before: 'P', after: '' };
 }
 
-/**
- * 句子的分段组装：行为 → 材料 → 自定义块 → 补充 → 范围。
- * 返回带 kind 的数组，预览据此给每块上色。
- */
-export function buildParts(draft) {
-  const parts = [];
-  if (draft.action) parts.push({ kind: 'action', text: draft.action });
-  if (draft.material) parts.push({ kind: 'material', text: draft.material });
-  for (const t of draft.custom) parts.push({ kind: 'custom', text: t });
-  for (const t of draft.extras) parts.push({ kind: 'extra', text: t });
-  const r = rangeToken(draft);
-  if (r) parts.push({ kind: 'range', text: r });
-  return parts;
+/** 范围块显示的文字；没有数字时给个占位 */
+export function rangeText(tk, placeholder = '…') {
+  const p = prefixOf(tk.prefix);
+  const num = tk.num || placeholder;
+  return `${p.before}${num}${p.after}`;
 }
 
-/** 把分段按中文连写规则接成一句 */
-export function joinParts(parts) {
+/** 给预览和导出用的分段 */
+export function partsOf(draft) {
+  return draft.tokens.map((tk) => (
+    tk.kind === 'range'
+      ? { id: tk.id, kind: 'range', text: rangeText(tk), empty: !tk.num }
+      : { id: tk.id, kind: tk.kind, text: tk.text }
+  ));
+}
+
+export function buildText(draft) {
   let out = '';
-  for (const p of parts) {
+  for (const p of partsOf(draft)) {
     const t = String(p.text || '').trim();
-    if (!t) continue;
-    if (!out) { out = t; continue; }
-    out += (needsSpace(out, t) ? ' ' : '') + t;
+    if (!t || p.empty) continue;
+    out += (out && needsSpace(out, t) ? ' ' : '') + t;
   }
   return out;
 }
 
-export function buildText(draft, numOverride) {
-  if (numOverride === undefined) return joinParts(buildParts(draft));
-  return joinTokens([
-    draft.action, draft.material, ...draft.custom,
-    ...draft.extras, rangeToken(draft, numOverride),
-  ]);
+export const isDraftReady = (draft) => buildText(draft).length > 0;
+
+export function pushToken(draft, kind, text) {
+  draft.tokens.push({ id: uid(), kind, text });
 }
 
-export const isDraftReady = (draft) => buildParts(draft).length > 0;
+/** 点范围积木：如果末尾正好是个空范围块，就换它的前缀，否则追加一块 */
+export function pushRange(draft, prefixId) {
+  draft.lastPrefix = prefixId;
+  const last = draft.tokens[draft.tokens.length - 1];
+  if (last && last.kind === 'range' && !last.num) {
+    last.prefix = prefixId;
+    return;
+  }
+  draft.tokens.push({ id: uid(), kind: 'range', prefix: prefixId, num: '' });
+}
 
-/** 数字键只允许 0-9 - 、 */
+export function removeToken(draft, id) {
+  const i = draft.tokens.findIndex((t) => t.id === id);
+  if (i < 0) return null;
+  return draft.tokens.splice(i, 1)[0];
+}
+
+export function lastRange(draft) {
+  for (let i = draft.tokens.length - 1; i >= 0; i -= 1) {
+    if (draft.tokens[i].kind === 'range') return draft.tokens[i];
+  }
+  return null;
+}
+
+/** 数字键只允许 0-9 - 、，写进最后一个范围块；没有就新建一块 */
 export function pressKey(draft, k) {
-  if (k === 'back') {
-    draft.num = draft.num.slice(0, -1);
-    return;
+  let tk = lastRange(draft);
+  if (!tk) {
+    pushRange(draft, draft.lastPrefix || prefixes()[0]?.id || 'p');
+    tk = lastRange(draft);
   }
-  if (k === 'clear') {
-    draft.num = '';
-    return;
-  }
-  if (draft.num.length >= 14) return;
-  if (k === '-' && (draft.num === '' || draft.num.endsWith('-'))) return;
-  if (k === '、' && (draft.num === '' || draft.num.endsWith('、'))) return;
-  draft.num += k;
+  if (k === 'back') { tk.num = tk.num.slice(0, -1); return; }
+  if (k === 'clear') { tk.num = ''; return; }
+  if (tk.num.length >= 14) return;
+  if (k === '-' && (tk.num === '' || tk.num.endsWith('-'))) return;
+  if (k === '、' && (tk.num === '' || tk.num.endsWith('、'))) return;
+  tk.num += k;
 }
 
-/** 从一句话里粗略推断作业类型，用来给手动输入的条目兜底 */
+/** 从一句话里粗略推断作业类型，给手动输入的条目兜底 */
 export function guessType(text) {
-  if (/背|默写|熟读|朗读|诵读/.test(text)) return 'recite';
-  if (/整理|归纳|梳理/.test(text)) return 'organize';
-  if (/预习|先看|自学|阅读课本/.test(text)) return 'preview';
+  const list = editor().types.map((t) => t.id);
+  const pick = (id, fallback) => (list.includes(id) ? id : fallback);
+  if (/背|默写|熟读|朗读|诵读/.test(text)) return pick('recite', 'written');
+  if (/整理|归纳|梳理/.test(text)) return pick('organize', 'written');
+  if (/预习|先看|自学|阅读课本/.test(text)) return pick('preview', 'written');
   return 'written';
 }
 
-/** 预计用时（分钟）：课代表没填时按类型和字数估一个，取整到 5 分钟 */
-const BASE_MINUTES = { written: 8, recite: 12, preview: 8, organize: 5 };
-
-export function estimateMinutes(text, type = 'written') {
+/** 预计用时（分钟）：按类型基础值 + 字数，取整到 step，上限 max */
+export function estimateMinutes(text, typeId) {
+  const cfg = editor().minutes;
   const chars = String(text || '').replace(/\s/g, '').length;
   if (!chars) return 0;
-  const raw = (BASE_MINUTES[type] ?? 8) + chars * 0.45;
-  return Math.min(90, Math.max(5, Math.round(raw / 5) * 5));
+  const base = Number(cfg.base?.[typeId]) || 0;
+  const raw = base + chars * (Number(cfg.perChar) || 0);
+  const step = Number(cfg.step) || 5;
+  const max = Number(cfg.max) || 90;
+  return Math.min(max, Math.max(step, Math.round(raw / step) * step));
+}
+
+/** 一组作业的总估时 */
+export function itemsMinutes(items) {
+  return items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
 }

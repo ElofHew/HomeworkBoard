@@ -53,6 +53,12 @@ function render() {
   root.onclick = (e) => {
     if (current && current.onClick) current.onClick(e);
   };
+  // 设置页大量输入框靠委托写回配置
+  const onEdit = (e) => {
+    if (current && current.onInput) current.onInput(e);
+  };
+  root.oninput = onEdit;
+  root.onchange = onEdit;
 
   // 每次切页重放一次入场动效
   root.classList.remove('view-enter');

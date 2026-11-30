@@ -1,15 +1,14 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
+  subjectById, types, marks, prefixes, editor, itemMarks,
 } from '../state.js';
-import {
-  ACTIONS, MATERIALS, EXTRAS, PREFIXES, TYPES, TYPE_MAP, SUBJECT_MAP, RAMPS, MARKS, SLOTS,
-} from '../palette.js';
+import { RAMPS } from '../palette.js';
 import {
   todayStr, addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
 } from '../util.js';
 import {
-  emptyDraft, buildText, buildParts, rangeToken, pressKey, isDraftReady,
-  guessType, estimateMinutes,
+  emptyDraft, buildText, partsOf, pushToken, pushRange, removeToken,
+  pressKey, isDraftReady, guessType, estimateMinutes, lastRange,
 } from '../compose.js';
 import { toast, openModal, confirmDialog } from '../ui.js';
 
@@ -20,10 +19,11 @@ let rootEl = null;
 
 const date = () => todayStr();
 
-function accentOf(subj) {
+function accentOf(id) {
+  const subj = subjectById(id);
+  const ramp = RAMPS[subj?.ramp] || RAMPS.gray;
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  const ramp = RAMPS[subj.ramp];
-  return ramp ? ramp[theme][2] : 'var(--text)';
+  return ramp[theme][2];
 }
 
 export function init(id) {
@@ -36,8 +36,8 @@ export function init(id) {
 }
 
 function sortedItems() {
-  const order = TYPES.map((t) => t.id);
-  return getItems(date(), subjectId).sort(
+  const order = types().map((t) => t.id);
+  return getItems(date(), subjectId).slice().sort(
     (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : order.indexOf(a.type) - order.indexOf(b.type))
   );
 }
@@ -46,28 +46,23 @@ function sortedItems() {
 
 function previewHTML() {
   if (manual) return '<span class="ph">直接把作业写下来</span>';
-  const parts = buildParts(draft).filter((p) => String(p.text).trim());
-  if (!parts.length) return '<span class="ph">点下面的积木，拼出今天的作业</span>';
+  const parts = partsOf(draft);
+  if (!parts.length) return '<span class="ph">点上面的积木，一块一块搭出今天的作业</span>';
   let out = '';
   let prev = '';
   for (const p of parts) {
-    const t = String(p.text).trim();
-    if (prev && needsSpace(prev, t)) out += ' ';
-    out += `<span class="tok" data-blk="${p.kind}">${esc(t)}</span>`;
-    prev = t;
+    const text = String(p.text || '').trim();
+    if (prev && needsSpace(prev, text)) out += ' ';
+    out += `<span class="tok${p.empty ? ' is-empty' : ''}" data-blk="${p.kind}" data-tok="${p.id}"
+      title="点一下删掉这块">${esc(text)}</span>`;
+    if (!p.empty) prev = text;
   }
-  if (!rangeToken(draft)) out += ' <span class="ph">← 用数字键补数字</span>';
   return out;
 }
 
 function chipRow(label, blk, list, kind) {
-  const on = (v) => (
-    kind === 'action' ? draft.action === v
-      : kind === 'material' ? draft.material === v
-        : draft.extras.includes(v)
-  );
   const chips = list.map(
-    (v) => `<button class="chip ${on(v) ? 'on' : ''}" data-chip="${kind}" data-v="${esc(v)}">${esc(v)}</button>`
+    (v) => `<button class="chip" data-add="${kind}" data-v="${esc(v)}">${esc(v)}</button>`
   ).join('');
   return `<div class="chiprow" data-blk="${blk}">
     <span class="row-label">${label}</span>
@@ -76,42 +71,42 @@ function chipRow(label, blk, list, kind) {
 }
 
 function rangeRow() {
-  const chips = PREFIXES.map(
-    (p) => `<button class="chip ${draft.prefix === p.id ? 'on' : ''}" data-prefix="${p.id}">${esc(p.label)}</button>`
+  const active = lastRange(draft)?.prefix || draft.lastPrefix;
+  const chips = prefixes().map(
+    (p) => `<button class="chip ${p.id === active ? 'hint' : ''}" data-range="${esc(p.id)}">${esc(p.label)}</button>`
   ).join('');
-  const now = rangeToken(draft);
-  return `<div class="chiprow" data-blk="range" id="range-row">
+  return `<div class="chiprow" data-blk="range">
     <span class="row-label">范围</span>
     <div class="chiprow-scroll">
       ${chips}
-      ${now ? `<span class="range-now">${esc(now)}</span>` : '<span class="range-tip">用下方数字键填数字</span>'}
+      <span class="range-tip">点一块，再用下方数字键填数字</span>
     </div>
   </div>`;
 }
 
 function customRow() {
-  const toks = draft.custom.map((t, i) => `<span class="chip custom-token">${esc(t)}<button
-      class="tok-x" data-custom-del="${i}" title="删掉这一块">×</button></span>`).join('');
-  return `<div class="chiprow" data-blk="custom" id="custom-row">
+  return `<div class="chiprow" data-blk="custom">
     <span class="row-label">自定义</span>
     <div class="chiprow-scroll">
-      <button class="chip custom-add" data-act="custom">＋ 新块</button>
-      ${toks}
+      <button class="chip custom-add" data-act="custom">＋ 临时一块</button>
+      <span class="range-tip">只对当前这一条生效，加进句子后自动清掉</span>
     </div>
   </div>`;
 }
 
 function itemRow(it) {
-  const t = TYPE_MAP[it.type] || TYPE_MAP.written;
-  const mk = it.mark || (it.needSubmit ? 'submit' : it.needCheck ? 'selfcheck' : 'none');
-  const mark = MARKS.find((m) => m.id === mk);
+  const ty = types().find((t) => t.id === it.type) || types()[0];
+  const mk = itemMarks(it);
   const mins = it.minutes || estimateMinutes(it.text, it.type);
   return `<div class="item-row" data-id="${it.id}">
-    <span class="badge" data-type="${it.type}">${t.short}</span>
+    <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
       <span class="pill due">${esc(dueText(it.due, it.slot, date()))}</span>
-      ${mark && mark.id !== 'none' ? `<span class="pill ${mark.id === 'submit' ? 'sub' : ''}">${mark.name}</span>` : ''}
+      ${mk.map((id) => {
+    const m = marks().find((x) => x.id === id);
+    return m ? `<span class="pill ${id === 'submit' ? 'sub' : ''}">${esc(m.name)}</span>` : '';
+  }).join('')}
       <span class="pill">${mins}′</span>
     </span>
     <button class="icon-btn" data-del="${it.id}" title="删除">×</button>
@@ -121,7 +116,7 @@ function itemRow(it) {
 function listHTML() {
   const items = sortedItems();
   if (!items.length) {
-    return '<div class="empty-hint">这一科今天还没有作业<br>拼好一句话，点下面的按钮加入</div>';
+    return '<div class="empty-hint">这一科今天还没有作业<br>搭好一句话，点下面的按钮加入</div>';
   }
   return items.map(itemRow).join('');
 }
@@ -132,7 +127,7 @@ function flagsHTML() {
     const d = addDays(t, n);
     return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${['今天', '明天', '后天'][n]}</button>`;
   }).join('');
-  const slotChips = SLOTS.map(
+  const slotChips = ['课前', '早饭后', '午休后', '晚饭后'].map(
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(buildText(draft), draft.type);
@@ -140,13 +135,15 @@ function flagsHTML() {
     <div class="flag-line">
       <span class="flag-label">类型</span>
       <div class="seg" data-seg="type">
-        ${TYPES.map((x) => `<button data-type="${x.id}" class="${draft.type === x.id ? 'on' : ''}">${x.name}</button>`).join('')}
+        ${types().map((x) => `<button data-type="${esc(x.id)}" class="${draft.type === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}
       </div>
     </div>
     <div class="flag-line">
       <span class="flag-label">处置</span>
-      <div class="seg" data-seg="mark">
-        ${MARKS.map((m) => `<button data-mark="${m.id}" class="${draft.mark === m.id ? 'on' : ''}">${m.name}</button>`).join('')}
+      <div class="flag-chips">
+        ${marks().map((m) => `<button class="chip mk ${draft.marks.includes(m.id) ? 'on' : ''}"
+          data-mark="${esc(m.id)}">${esc(m.name)}</button>`).join('')}
+        <span class="dim">都不选＝无</span>
       </div>
     </div>
     <div class="flag-line">
@@ -180,13 +177,13 @@ function numpadHTML() {
 
 export function render(root) {
   rootEl = root;
-  const subj = SUBJECT_MAP[subjectId] || SUBJECT_MAP.chinese;
+  const subj = subjectById(subjectId);
   const d = date();
 
   root.innerHTML = `
     <header class="bar">
       <button class="btn ghost" data-go="#/">← 返回</button>
-      <div class="bar-title" style="color:${accentOf(subj)}">${esc(subj.name)}<span class="bar-sub">${dateLabel(d)} ${weekday(d)}</span></div>
+      <div class="bar-title" style="color:${accentOf(subjectId)}">${esc(subj?.name || '作业')}<span class="bar-sub">${dateLabel(d)} ${weekday(d)}</span></div>
       <div class="bar-spacer"></div>
       <button class="btn" data-act="copy-last">沿用上次</button>
       <button class="btn primary" data-go="#/display">完成，去展示</button>
@@ -197,14 +194,18 @@ export function render(root) {
         <div class="preview">
           <span class="preview-label">预览</span>
           <div class="preview-text" id="pv">${previewHTML()}</div>
+          <div class="preview-tools">
+            <button class="mini" data-act="undo" title="删掉最后一块">撤销</button>
+            <button class="mini" data-act="clear" title="清空整句">清空</button>
+          </div>
         </div>
 
         <div id="build-area">
           <div class="chip-stack">
-            ${chipRow('行为', 'action', ACTIONS, 'action')}
-            ${chipRow('材料', 'material', MATERIALS, 'material')}
-            ${chipRow('补充', 'extra', EXTRAS, 'extra')}
+            ${chipRow('行为', 'action', editor().actions, 'action')}
+            ${chipRow('材料', 'material', editor().materials, 'material')}
             ${rangeRow()}
+            ${chipRow('补充', 'extra', editor().extras, 'extra')}
             ${customRow()}
           </div>
           <div class="numpad-wrap" id="np">${numpadHTML()}</div>
@@ -269,36 +270,12 @@ function syncAddBtn() {
 function refreshDraftUI() {
   const pv = rootEl.querySelector('#pv');
   if (pv) pv.innerHTML = previewHTML();
-  rootEl.querySelectorAll('[data-chip]').forEach((b) => {
-    const kind = b.dataset.chip;
-    const v = b.dataset.v;
-    const on = kind === 'action' ? draft.action === v
-      : kind === 'material' ? draft.material === v
-        : draft.extras.includes(v);
-    b.classList.toggle('on', on);
-  });
-  rootEl.querySelectorAll('[data-prefix]').forEach((b) => {
-    b.classList.toggle('on', b.dataset.prefix === draft.prefix);
+
+  const active = lastRange(draft)?.prefix || draft.lastPrefix;
+  rootEl.querySelectorAll('[data-range]').forEach((b) => {
+    b.classList.toggle('hint', b.dataset.range === active);
   });
 
-  // 范围行尾部显示当前 token，随数字键输入实时更新
-  const holder = rootEl.querySelector('#range-row .chiprow-scroll');
-  const token = rangeToken(draft);
-  const tail = holder?.querySelector('.range-now, .range-tip');
-  if (holder) {
-    if (token) {
-      if (tail && tail.classList.contains('range-now')) tail.textContent = token;
-      else { tail?.remove(); holder.insertAdjacentHTML('beforeend', `<span class="range-now">${esc(token)}</span>`); }
-    } else if (tail) {
-      if (tail.classList.contains('range-tip')) { /* 已是提示，保持 */ } else {
-        tail.remove();
-        holder.insertAdjacentHTML('beforeend', '<span class="range-tip">用下方数字键填数字</span>');
-      }
-    } else {
-      holder.insertAdjacentHTML('beforeend', '<span class="range-tip">用下方数字键填数字</span>');
-    }
-  }
-  // 用时框的估算占位随句子变化
   const minInput = rootEl.querySelector('#minutes');
   if (minInput && !draft.minutes) {
     const est = estimateMinutes(buildText(draft), draft.type);
@@ -311,11 +288,6 @@ function refreshFlags() {
   const body = rootEl.querySelector('#flags-body');
   if (body) body.innerHTML = flagsHTML();
   bindFlags();
-}
-
-function refreshCustom() {
-  const row = rootEl.querySelector('#custom-row');
-  if (row) row.outerHTML = customRow();
 }
 
 function refreshList(newIds = []) {
@@ -338,7 +310,7 @@ function addCurrent() {
     const ta = rootEl.querySelector('#manual-input');
     text = (ta?.value || '').trim();
     if (!text) return;
-    if (draft.type === 'written') draft.type = guessType(text);
+    if (draft.type === types()[0]?.id) draft.type = guessType(text);
   } else {
     text = buildText(draft);
     if (!text) return;
@@ -349,9 +321,10 @@ function addCurrent() {
     id: uid(),
     text,
     type: draft.type,
-    mark: draft.mark,
-    needSubmit: draft.mark === 'submit',
-    needCheck: draft.mark === 'selfcheck',
+    marks: draft.marks.slice(),
+    // 老字段继续写，兼容旧快照与旧展示逻辑
+    needSubmit: draft.marks.includes('submit'),
+    needCheck: draft.marks.includes('selfcheck'),
     due: draft.due,
     slot: draft.slot || '',
     minutes: draft.minutes ? Number(draft.minutes) : null,
@@ -366,14 +339,9 @@ function addCurrent() {
     draft.minutes = '';
     refreshFlags();
   } else {
-    draft.action = '';
-    draft.material = '';
-    draft.extras = [];
-    draft.custom = [];
-    draft.num = '';
+    draft.tokens = [];
     draft.minutes = '';
     refreshDraftUI();
-    refreshCustom();
     refreshFlags();
   }
   refreshList([item.id]);
@@ -382,23 +350,22 @@ function addCurrent() {
 
 function addCustom() {
   openModal(
-    `<h3>加一块自定义</h3>
-     <p>预设积木覆盖不到的写法，自己打一句加进去。它会接在材料后面、补充前面。</p>
-     <textarea class="notice-input" id="custom-input" placeholder="例如：第三单元单词表前 20 个"></textarea>
+    `<h3>临时加一块</h3>
+     <p>预设积木没覆盖到的写法，比如「第三单元单词表前 20 个」。只对当前这一条生效，加入后自动清掉，不会进预设。</p>
+     <textarea class="notice-input" id="custom-input" placeholder="写点什么，接在已搭好的积木后面"></textarea>
      <div class="modal-actions">
        <button class="btn ghost" data-k="cancel">取消</button>
-       <button class="btn primary" data-k="ok">加进去</button>
+       <button class="btn primary" data-k="ok">接上去</button>
      </div>`,
     (box, close) => {
       const ta = box.querySelector('#custom-input');
       setTimeout(() => ta.focus(), 30);
       const commit = () => {
         const v = ta.value.trim();
-        if (!v) { close(); return; }
-        draft.custom.push(v);
         close();
+        if (!v) return;
+        pushToken(draft, 'custom', v);
         refreshDraftUI();
-        refreshCustom();
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
       box.querySelector('[data-k="cancel"]').onclick = () => close();
@@ -460,31 +427,32 @@ export function onClick(e) {
     return;
   }
 
-  const chip = t.closest('[data-chip]');
-  if (chip) {
-    const { chip: kind, v } = chip.dataset;
-    if (kind === 'action') draft.action = draft.action === v ? '' : v;
-    else if (kind === 'material') draft.material = draft.material === v ? '' : v;
-    else {
-      const i = draft.extras.indexOf(v);
-      if (i >= 0) draft.extras.splice(i, 1);
-      else if (draft.extras.length < 4) draft.extras.push(v);
-      else toast('补充最多 4 块');
+  const add = t.closest('[data-add]');
+  if (add) {
+    pushToken(draft, add.dataset.add, add.dataset.v);
+    refreshDraftUI();
+    return;
+  }
+
+  const rng = t.closest('[data-range]');
+  if (rng) {
+    pushRange(draft, rng.dataset.range);
+    refreshDraftUI();
+    return;
+  }
+
+  const tok = t.closest('[data-tok]');
+  if (tok) {
+    const removed = removeToken(draft, tok.dataset.tok);
+    refreshDraftUI();
+    if (removed) {
+      toast('已删掉一块', {
+        label: '放回',
+        onClick: () => { draft.tokens.push(removed); refreshDraftUI(); },
+      });
     }
-    refreshDraftUI();
     return;
   }
-
-  const del = t.closest('[data-custom-del]');
-  if (del) {
-    draft.custom.splice(Number(del.dataset.customDel), 1);
-    refreshDraftUI();
-    refreshCustom();
-    return;
-  }
-
-  const pf = t.closest('[data-prefix]');
-  if (pf) { draft.prefix = pf.dataset.prefix; refreshDraftUI(); return; }
 
   const key = t.closest('[data-key]');
   if (key) { pressKey(draft, key.dataset.key); refreshDraftUI(); return; }
@@ -493,7 +461,14 @@ export function onClick(e) {
   if (ty) { draft.type = ty.dataset.type; refreshFlags(); return; }
 
   const mk = t.closest('[data-mark]');
-  if (mk) { draft.mark = mk.dataset.mark; refreshFlags(); return; }
+  if (mk) {
+    const id = mk.dataset.mark;
+    const i = draft.marks.indexOf(id);
+    if (i >= 0) draft.marks.splice(i, 1);
+    else draft.marks.push(id);
+    refreshFlags();
+    return;
+  }
 
   const due = t.closest('[data-due]');
   if (due) { draft.due = due.dataset.due; refreshFlags(); return; }
@@ -509,4 +484,13 @@ export function onClick(e) {
   if (act === 'add') addCurrent();
   else if (act === 'custom') addCustom();
   else if (act === 'copy-last') copyLast();
+  else if (act === 'undo') {
+    const tk = draft.tokens.pop();
+    if (tk) { refreshDraftUI(); toast('已撤销一块'); }
+  } else if (act === 'clear') {
+    if (!draft.tokens.length) return;
+    draft.tokens = [];
+    refreshDraftUI();
+    toast('已清空这一句');
+  }
 }

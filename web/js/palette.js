@@ -11,72 +11,83 @@ export const RAMPS = {
   pink:   { light: ['#FBEAF0', '#72243E', '#C64A76'], dark: ['#2E1220', '#F4C0D1', '#E06A95'] },
 };
 
-/** 九科固定顺序，全校铺开时可用性最好 */
-export const SUBJECTS = [
-  { id: 'chinese',  name: '语文', ramp: 'red' },
-  { id: 'math',     name: '数学', ramp: 'blue' },
-  { id: 'english',  name: '英语', ramp: 'purple' },
-  { id: 'physics',  name: '物理', ramp: 'teal' },
-  { id: 'chemistry',name: '化学', ramp: 'amber' },
-  { id: 'biology',  name: '生物', ramp: 'green' },
-  { id: 'politics', name: '政治', ramp: 'coral' },
-  { id: 'history',  name: '历史', ramp: 'gray' },
-  { id: 'geography',name: '地理', ramp: 'pink' },
+export const RAMP_NAMES = Object.keys(RAMPS);
+export const RAMP_LABELS = {
+  red: '红', blue: '蓝', purple: '紫', teal: '青', amber: '琥珀',
+  green: '绿', coral: '珊瑚', gray: '灰', pink: '粉',
+};
+
+/** 默认九科；用户可在设置里改名、换色、停用或增删（如浙江的「技术」） */
+export const DEFAULT_SUBJECTS = [
+  { id: 'chinese',   name: '语文', ramp: 'red',    on: true },
+  { id: 'math',      name: '数学', ramp: 'blue',   on: true },
+  { id: 'english',   name: '英语', ramp: 'purple', on: true },
+  { id: 'physics',   name: '物理', ramp: 'teal',   on: true },
+  { id: 'chemistry', name: '化学', ramp: 'amber',  on: true },
+  { id: 'biology',   name: '生物', ramp: 'green',  on: true },
+  { id: 'politics',  name: '政治', ramp: 'coral',  on: true },
+  { id: 'history',   name: '历史', ramp: 'gray',   on: true },
+  { id: 'geography', name: '地理', ramp: 'pink',   on: true },
 ];
 
-export const SUBJECT_MAP = Object.fromEntries(SUBJECTS.map((s) => [s.id, s]));
-
-export const TYPES = [
+/** 作业类型：short 是展示屏和列表前面的小方块字 */
+export const DEFAULT_TYPES = [
   { id: 'written',  name: '书面', short: '书' },
   { id: 'recite',   name: '读背', short: '读' },
   { id: 'preview',  name: '自学', short: '自' },
   { id: 'organize', name: '整理', short: '整' },
 ];
 
-export const TYPE_MAP = Object.fromEntries(TYPES.map((t) => [t.id, t]));
-
-/** 处置：一条作业最终怎么处理，四选一 */
-export const MARKS = [
+/** 处置：可并列多个，都不勾就是「无」 */
+export const DEFAULT_MARKS = [
   { id: 'submit',    name: '上交' },
   { id: 'selfcheck', name: '自纠' },
   { id: 'check',     name: '检查' },
-  { id: 'none',      name: '无' },
 ];
 
-export const MARK_MAP = Object.fromEntries(MARKS.map((m) => [m.id, m]));
-
-/** 造句积木 */
-export const ACTIONS = [
+export const DEFAULT_ACTIONS = [
   '完成', '订正', '背诵', '默写', '抄写', '预习', '复习',
   '整理', '熟读', '积累', '搜集',
 ];
 
-export const MATERIALS = [
+export const DEFAULT_MATERIALS = [
   '练习册', '导学案', '试卷', '周测卷', '错题本', '课本',
   '听力', '单词', '课后题', '笔记本', '作业本', '限时练',
 ];
 
-/** 补充：用来把前后内容连起来的虚词与标点 */
-export const EXTRAS = [
+/** 补充：把前后内容连起来的虚词与标点 */
+export const DEFAULT_EXTRAS = [
   '和', '或', '并', '其一', '部分', '跟上', '写到', '补齐',
   '，', '；', '、', '“', '”', '（', '）',
 ];
 
-/** 范围前缀：把数字包装成 token */
-export const PREFIXES = [
-  { id: 'p',      label: '页码 P',  wrap: (n) => `P${n}` },
-  { id: 't',      label: '题号 T',  wrap: (n) => `T${n}` },
-  { id: 'sheet',  label: '第…张',   wrap: (n) => `第${n}张` },
-  { id: 'copy',   label: '第…份',   wrap: (n) => `第${n}份` },
-  { id: 'lesson', label: '第…课',   wrap: (n) => `第${n}课` },
-  { id: 'set',    label: '第…套',   wrap: (n) => `第${n}套` },
-  { id: 'unit',   label: 'Unit',    wrap: (n) => `Unit ${n}` },
+/** 范围：before/after 夹住数字，例：P + 45-60 + '' → P45-60 */
+export const DEFAULT_PREFIXES = [
+  { id: 'p',      label: '页码 P', before: 'P',     after: '' },
+  { id: 't',      label: '题号 T', before: 'T',     after: '' },
+  { id: 'sheet',  label: '第…张',  before: '第',    after: '张' },
+  { id: 'copy',   label: '第…份',  before: '第',    after: '份' },
+  { id: 'lesson', label: '第…课',  before: '第',    after: '课' },
+  { id: 'set',    label: '第…套',  before: '第',    after: '套' },
+  { id: 'unit',   label: 'Unit',   before: 'Unit ', after: '' },
 ];
 
-export const PREFIX_MAP = Object.fromEntries(PREFIXES.map((p) => [p.id, p]));
+/** 造句积木的代表色（预览里也用它） */
+export const DEFAULT_COLORS = {
+  action: '#2C7BC9',
+  material: '#2E7D53',
+  extra: '#B7791F',
+  range: '#6C5CE7',
+  custom: '#6B6B66',
+};
 
-/** 交作业的时点：在「今天/明天/后天」之外再细化到一天里的某个时段 */
-export const SLOTS = ['课前', '早饭后', '午休后', '晚饭后'];
+/** 用时估算：类型基础分钟 + 每字分钟，按 step 取整，上限 max */
+export const DEFAULT_MINUTES = {
+  base: { written: 8, recite: 12, preview: 8, organize: 5 },
+  perChar: 0.45,
+  step: 5,
+  max: 90,
+};
 
 /** 班长通知模板 */
 export const NOTICE_TEMPLATES = [

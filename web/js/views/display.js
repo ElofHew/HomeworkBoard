@@ -1,34 +1,50 @@
-import { getDay, tonightItems, daySummary, state, setSetting, itemMark } from '../state.js';
-import { RAMPS, SUBJECT_MAP, TYPES, TYPE_MAP } from '../palette.js';
+import {
+  getDay, tonightItems, daySummary, state, setSetting, itemMarks,
+  enabledSubjects, marks as markList, types as typeList,
+} from '../state.js';
+import { RAMPS } from '../palette.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
 import { askPin, exitFullscreen, setAwake } from '../ui.js';
+import { estimateMinutes } from '../compose.js';
 
 let timer = null;
 let boardEl = null;
 let currentDate = '';
 
+function rampOf(ramp) {
+  return RAMPS[ramp] || RAMPS.gray;
+}
+
 function cardVars(ramp) {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  const [bg, fg, ac] = (RAMPS[ramp] || RAMPS.gray)[theme];
+  const [bg, fg, ac] = rampOf(ramp)[theme];
   return `--c-bg:${bg};--c-fg:${fg};--c-ac:${ac};`;
 }
 
-function itemLine(it) {
-  const t = TYPE_MAP[it.type] || TYPE_MAP.written;
-  const flags = [];
-  const mk = itemMark(it);
-  if (mk === 'submit') flags.push('<span class="cflag">交</span>');
-  else if (mk === 'selfcheck') flags.push('<span class="cflag">自纠</span>');
-  else if (mk === 'check') flags.push('<span class="cflag">检查</span>');
-  return `<div class="line">
-    <span class="badge" data-type="${it.type}" title="${t.name}作业">${t.short}</span>
+function accentOf(subj) {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  return rampOf(subj?.ramp)[theme][2];
+}
+
+function markName(id) {
+  return markList().find((m) => m.id === id)?.name || '';
+}
+
+function itemLine(it, today) {
+  const ty = typeList().find((t) => t.id === it.type) || typeList()[0];
+  const flags = itemMarks(it)
+    .map((id) => `<span class="cflag${id === 'submit' ? ' hot' : ''}">${esc(markName(id))}</span>`)
+    .join('');
+  const late = it.due < today;
+  return `<div class="line${late ? ' overdue' : ''}">
+    <span class="badge" data-type="${esc(it.type)}" title="${esc(ty?.name || '')}作业">${esc(ty?.short || '·')}</span>
     <span class="txt">${esc(it.text)}</span>
-    <span class="cflags">${flags.join('')}</span>
+    <span class="cflags">${flags}</span>
   </div>`;
 }
 
-function cardHTML(subj, items, date, index = 0) {
-  const order = TYPES.map((t) => t.id);
+function cardHTML(subj, items, today, index = 0) {
+  const order = typeList().map((t) => t.id);
   const sorted = items.slice().sort((a, b) => (
     a.due < b.due ? -1 : a.due > b.due ? 1 : order.indexOf(a.type) - order.indexOf(b.type)
   ));
@@ -39,16 +55,18 @@ function cardHTML(subj, items, date, index = 0) {
     else groups.push({ due: it.due, slot: it.slot || '', items: [it] });
   }
   const body = groups.map((g) => {
-    // 有课前/晚饭后这类时点就按时点标，否则「今晚/明天/后天」
-    const label = dueText(g.due, g.slot, date);
-    const cls = g.due === date ? 'due-sep today' : 'due-sep';
-    return `<div class="${cls}">${esc(label)}</div>${g.items.map(itemLine).join('')}`;
+    const late = g.due < today;
+    const cls = `due-sep${g.due === today ? ' today' : ''}${late ? ' late' : ''}`;
+    return `<div class="${cls}">${esc(dueText(g.due, g.slot, today))}</div>${g.items.map((it) => itemLine(it, today)).join('')}`;
   }).join('');
+
+  const total = items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
+  const showMin = state().settings.display.showMinutes;
 
   return `<article class="card" style="${cardVars(subj.ramp)}--i:${index}">
     <div class="card-head">
       <span class="card-name">${esc(subj.name)}</span>
-      <span class="card-count">${items.length} 项</span>
+      <span class="card-count">${items.length} 项${showMin && total ? ` · 约 ${total} 分` : ''}</span>
     </div>
     <div class="card-items">${body}</div>
   </article>`;
@@ -62,39 +80,44 @@ function lockIcon() {
 }
 
 export function render(root) {
-  const date = todayStr();
-  currentDate = date;
-  const day = getDay(date);
-  const sum = daySummary(date);
-  const tonight = tonightItems(date);
+  const today = todayStr();
+  currentDate = today;
+  const day = getDay(today);
+  const sum = daySummary(today);
+  const tonight = tonightItems(today);
+  const disp = state().settings.display;
 
-  const subjects = Object.keys(SUBJECT_MAP)
-    .map((id) => ({ subj: SUBJECT_MAP[id], a: day.assignments.find((x) => x.subjectId === id) }))
+  const subs = enabledSubjects()
+    .map((subj) => ({ subj, a: day.assignments.find((x) => x.subjectId === subj.id) }))
     .filter((x) => x.a && x.a.items.length);
 
-  const n = subjects.length;
+  const n = subs.length;
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
 
   const tonightHTML = tonight.length
     ? `<div class="tonight">
          <span class="tonight-tag">今晚必交 ${tonight.length} 项</span>
          <div class="tonight-list" id="tonight-list">
-           ${tonight.map((x) => `<span class="tonight-item">${esc(x.subject.name)} · ${esc(x.item.text)}</span>`).join('')}
+           ${tonight.map((x) => `<span class="tonight-item"><i class="dot" style="background:${accentOf(x.subject)}"></i>${esc(x.subject.name)} · ${esc(x.item.text)}</span>`).join('')}
          </div>
        </div>`
     : '';
 
   const noticeHTML = day.notice && day.notice.text
-    ? `<div class="tonight" style="background:var(--accent-soft);color:var(--accent)">
+    ? `<div class="tonight notice-bar">
          <span class="tonight-tag">通知</span>
          <div class="tonight-list notice"><span class="tonight-item">${esc(day.notice.text)}</span></div>
        </div>`
     : '';
 
+  const totalMin = subs.reduce(
+    (acc, x) => acc + x.a.items.reduce((m, it) => m + (it.minutes || estimateMinutes(it.text, it.type)), 0), 0
+  );
+
   root.innerHTML = `
-    <div class="view-display">
+    <div class="view-display" style="--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}">
       <header class="dsp-head">
-        <div class="dsp-date">${dateLabel(date)}<small>${weekday(date)}</small></div>
+        <div class="dsp-date">${dateLabel(today)}<small>${weekday(today)}</small></div>
         <div style="flex:1"></div>
         <div class="dsp-clock" id="clock">--:--</div>
         <button class="lock-btn" data-act="theme" title="切换主题">
@@ -108,11 +131,12 @@ export function render(root) {
       </header>
       ${noticeHTML}
       ${tonightHTML}
-      ${n ? `<main class="board ${cols}" id="board">${subjects.map((x, i) => cardHTML(x.subj, x.a.items, date, i)).join('')}</main>`
+      ${n ? `<main class="board ${cols}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
         : '<div class="empty-board">今天还没有布置作业</div>'}
       <footer class="dsp-foot">
         <span>共 ${sum.subjects} 科 · ${sum.items} 项</span>
-        ${sum.tonight ? `<span>今晚必交 ${sum.tonight} 项</span>` : `<span>今晚无必交作业</span>`}
+        ${disp.showMinutes && totalMin ? `<span>预计 ${totalMin} 分钟</span>` : ''}
+        ${sum.tonight ? `<span class="foot-hot">今晚必交 ${sum.tonight} 项</span>` : '<span>今晚无必交作业</span>'}
       </footer>
     </div>`;
 
@@ -171,17 +195,27 @@ function trimTonight() {
   }
 }
 
-/** 内容超出屏幕时逐级缩小字号，最低到 0.7 */
+/** 内容超出屏幕时逐级缩小字号，最低到 0.7；内容很少时反过来放大，别留一屏空 */
 function fit() {
   if (!boardEl) return;
   trimTonight();
-  boardEl.style.setProperty('--fit', '1');
   const over = () => {
     if (boardEl.scrollHeight > boardEl.clientHeight + 2) return true;
     return Array.from(boardEl.querySelectorAll('.card'))
       .some((c) => c.scrollHeight > c.clientHeight + 2);
   };
-  let s = 1;
+
+  const base = 1;
+  boardEl.style.setProperty('--fit', String(base));
+  let s = base;
+  if (!over()) {
+    for (let i = 0; i < 5; i += 1) {
+      boardEl.style.setProperty('--fit', String(s + 0.05));
+      if (over()) { boardEl.style.setProperty('--fit', String(s)); break; }
+      s += 0.05;
+    }
+  }
+
   let guard = 0;
   while (over() && s > 0.7 && guard < 12) {
     s -= 0.04;

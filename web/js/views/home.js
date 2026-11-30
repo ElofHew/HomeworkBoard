@@ -1,6 +1,7 @@
 import { enabledSubjects, getDay, daySummary } from '../state.js';
 import { RAMPS } from '../palette.js';
-import { todayStr, dateLabel, weekday, esc, dueLabel } from '../util.js';
+import { todayStr, dateLabel, weekday, esc, dueText } from '../util.js';
+import { estimateMinutes } from '../compose.js';
 
 export function subjVars(ramp) {
   const r = RAMPS[ramp] || RAMPS.gray;
@@ -22,14 +23,15 @@ export function render(root) {
     const peek = filled
       ? items.map((i) => i.text).slice(0, 2).join('；')
       : '未布置';
-    const dues = [...new Set(items.map((i) => i.due))].sort();
+    const keys = [...new Set(items.map((i) => `${i.due}|${i.slot || ''}`))].sort();
+    const mins = items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
     const foot = filled
-      ? `${items.length} 项 · ${dues.map((d) => dueLabel(d, date)).join(' / ')}`
+      ? `${items.length} 项 · ${keys.map((k) => dueText(...k.split('|'), date)).join(' / ')}${mins ? ` · 约 ${mins} 分` : ''}`
       : '点一下开始布置';
 
     return `
       <button class="subj-card ${filled ? 'filled' : ''}" style="${subjVars(s.ramp)}"
-              data-go="#/s/${s.id}">
+              data-go="#/s/${esc(s.id)}">
         <span class="subj-name">${esc(s.name)}</span>
         <span class="subj-peek${filled ? '' : ' subj-empty'}">${esc(peek)}</span>
         <span class="subj-foot">${esc(foot)}</span>

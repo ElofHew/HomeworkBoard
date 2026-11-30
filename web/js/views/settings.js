@@ -1,113 +1,283 @@
 import {
-  state, save, setSetting, plainText,
+  state, save, setSetting, plainText, subjects, editor, applyColors,
 } from '../state.js';
-import { SUBJECTS } from '../palette.js';
-import { todayStr as today, dateLabel, esc } from '../util.js';
-import { toast, confirmDialog } from '../ui.js';
+import {
+  RAMP_NAMES, RAMP_LABELS,
+  DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_EXTRAS,
+  DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
+} from '../palette.js';
+import { todayStr as today, dateLabel, esc, uid } from '../util.js';
+import { toast, confirmDialog, openModal } from '../ui.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
 } from '../storage.js';
 
 let rootEl = null;
+let section = 'look';
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/* ---------- 小组件 ---------- */
+
+function group(title, hint, body) {
+  return `<div class="egroup">
+    <div class="egroup-title">${esc(title)}${hint ? `<span class="dim">${esc(hint)}</span>` : ''}</div>
+    ${body}
+  </div>`;
+}
+
+function chipListEditor(key, list) {
+  const tags = list.map((v, i) => `<span class="etag">
+      <button class="etag-txt" data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字">${esc(v)}</button>
+      <button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>
+    </span>`).join('');
+  return `<div class="etags">
+      ${tags}
+      <input class="einput eadd" id="add-${key}" placeholder="加一块">
+      <button class="btn small" data-add-list="${key}">添加</button>
+    </div>`;
+}
+
+function prefixEditor() {
+  const rows = editor().prefixes.map((p, i) => `<div class="erow pfx">
+      <input class="einput w-name" data-pfx="${i}" data-field="label" value="${esc(p.label)}" placeholder="显示名">
+      <input class="einput w-sm" data-pfx="${i}" data-field="before" value="${esc(p.before)}" placeholder="前">
+      <input class="einput w-sm" data-pfx="${i}" data-field="after" value="${esc(p.after)}" placeholder="后">
+      <button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>
+    </div>`).join('');
+  return `${rows}
+    <div class="erow add">
+      <button class="btn small" data-add-list="prefixes">添加范围</button>
+      <span class="dim">前/后夹住数字，例如「第」+ 45-60 +「张」</span>
+    </div>`;
+}
+
+function typeEditor() {
+  const rows = editor().types.map((t, i) => `<div class="erow pfx">
+      <input class="einput w-name" data-type-idx="${i}" data-field="name" value="${esc(t.name)}" placeholder="类型名">
+      <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字">
+      <button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>
+    </div>`).join('');
+  return `${rows}
+    <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
+    <span class="dim">小方块里只放一个字，如「书」「读」</span></div>`;
+}
+
+function markEditor() {
+  const rows = editor().marks.map((m, i) => `<div class="erow pfx">
+      <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名">
+      <button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>
+    </div>`).join('');
+  return `${rows}
+    <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
+    <span class="dim">都不勾就等于「无」</span></div>`;
+}
+
+function minuteEditor() {
+  const m = editor().minutes;
+  const rows = editor().types.map((t) => `<div class="erow pfx">
+      <span class="elabel">${esc(t.name)}</span>
+      <input class="einput w-sm" type="number" data-min="base.${esc(t.id)}" value="${Number(m.base?.[t.id]) || 0}">
+      <span class="dim">分钟基础值</span>
+    </div>`).join('');
+  return `${rows}
+    <div class="erow pfx">
+      <span class="elabel">每字</span>
+      <input class="einput w-sm" type="number" step="0.05" data-min="perChar" value="${m.perChar}">
+      <span class="dim">分钟／字</span>
+    </div>
+    <div class="erow pfx">
+      <span class="elabel">取整</span>
+      <input class="einput w-sm" type="number" data-min="step" value="${m.step}">
+      <span class="dim">分钟</span>
+      <span class="elabel">上限</span>
+      <input class="einput w-sm" type="number" data-min="max" value="${m.max}">
+      <span class="dim">分钟</span>
+    </div>`;
+}
+
+function colorEditor() {
+  const c = editor().colors;
+  const items = [
+    ['action', '行为'], ['material', '材料'], ['extra', '补充'], ['range', '范围'], ['custom', '自定义'],
+  ];
+  return items.map(([key, label]) => `<div class="erow pfx">
+      <span class="elabel">${label}</span>
+      <input type="color" class="ecolor" data-color="${key}" value="${esc(c[key])}">
+      <span class="dim">${esc(c[key])}</span>
+    </div>`).join('');
+}
+
+function subjectRows() {
+  return subjects().map((s) => `<div class="erow pfx">
+      <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}">
+      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp">
+        ${RAMP_NAMES.map((r) => `<option value="${r}" ${s.ramp === r ? 'selected' : ''}>${RAMP_LABELS[r]}</option>`).join('')}
+      </select>
+      <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示屏和编辑台显示"></button>
+      <button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>
+    </div>`).join('');
+}
+
+/* ---------- 分区 ---------- */
+
+function lookSection() {
+  const s = state().settings;
+  return `
+    ${group('主题', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">配色</div>
+          <div class="setting-desc">晚自习时用深色，屏幕不会太刺眼。</div>
+        </div>
+        <div class="seg" data-seg="theme">
+          <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
+          <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
+        </div>
+      </div>`)}
+    ${group('开机自启', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">随系统启动</div>
+          <div class="setting-desc">开机后自动缩到托盘，按 Ctrl+Alt+H 或点托盘图标唤起。</div>
+        </div>
+        <button class="switch" id="autostart"></button>
+      </div>`)}`;
+}
+
+function editorSection() {
+  return `
+    ${group('积木颜色', '左边积木行和预览共用', `<div class="erow-list">${colorEditor()}</div>`)}
+    ${group('行为', '点一下往句子里追加一块', chipListEditor('actions', editor().actions))}
+    ${group('材料', '', chipListEditor('materials', editor().materials))}
+    ${group('补充', '连词与标点，用来衔接前后', chipListEditor('extras', editor().extras))}
+    ${group('范围', '', prefixEditor())}
+    ${group('类型', '', typeEditor())}
+    ${group('处置', '', markEditor())}
+    ${group('用时估算', '课代表不填时用这套规则算', minuteEditor())}
+    <div class="erow add">
+      <button class="btn" data-act="editor-reset">恢复默认积木</button>
+    </div>`;
+}
+
+function boardSection() {
+  const d = state().settings.display;
+  return `
+    ${group('展示屏外观', '', `
+      <div class="erow pfx">
+        <span class="elabel">字号</span>
+        <input type="range" min="0.7" max="1.5" step="0.05" value="${Number(d.scale) || 1}" data-disp="scale" class="erange">
+        <b id="scale-val">${Math.round((Number(d.scale) || 1) * 100)}%</b>
+        <span class="dim">按 1440×900 的大屏调</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">背景</span>
+        <input type="color" class="ecolor" data-disp="bg" value="${esc(d.bg || '#14151A')}">
+        <button class="btn small" data-act="bg-reset">用主题底色</button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">用时</span>
+        <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
+        <span class="dim">在卡片和底部显示预计用时</span>
+      </div>`)}
+    ${group('退出密码', '防止同学在展示模式下乱点，留空表示不设', `
+      <div class="erow pfx">
+        <input class="einput w-name" id="pin" inputmode="numeric" maxlength="6" value="${esc(state().settings.pin)}">
+        <span class="dim">最多 6 位数字</span>
+      </div>`)}
+    ${group('科目', '改名字、换颜色、停用或新增（比如浙江的「技术」）', `
+      <div class="erow-list">${subjectRows()}</div>
+      <div class="erow add">
+        <input class="einput" id="new-subj" placeholder="新科目名">
+        <button class="btn small" data-act="subj-add">添加科目</button>
+      </div>`)}`;
+}
+
+function dataSection() {
+  return `
+    ${group('数据目录', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">本机数据</div>
+          <div class="setting-desc" id="data-path">读取中…</div>
+        </div>
+        <button class="btn" data-act="open-dir">打开文件夹</button>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">历史快照</div>
+          <div class="setting-desc" id="snap-info">每天首次改动前自动留一份，最多保留 30 天。</div>
+        </div>
+        <button class="btn" data-act="open-snap">查看</button>
+      </div>`)}
+    ${group('导出', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">复制今天的作业</div>
+          <div class="setting-desc">拼成一段文字，可以直接发到班级群。</div>
+        </div>
+        <button class="btn" data-act="copy">复制</button>
+      </div>`)}
+    ${group('危险操作', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title" style="color:var(--danger)">清空今天的作业</div>
+          <div class="setting-desc">只删 ${dateLabel(today())} 这一天，历史记录不受影响。</div>
+        </div>
+        <button class="btn danger" data-act="wipe">清空</button>
+      </div>`)}`;
+}
+
+function aboutSection() {
+  return `
+    ${group('关于', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title" id="about-title">班级作业板</div>
+          <div class="setting-desc">本机应用，不联网、不上传任何数据。数据以 JSON 存在数据目录里，直接拷走就能备份。</div>
+        </div>
+      </div>`)}
+    ${group('快捷键', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">Ctrl + Alt + H</div>
+          <div class="setting-desc">任何时候把作业板叫到最前面。关窗口只是缩到托盘，托盘菜单里才有「退出」。</div>
+        </div>
+      </div>`)}`;
+}
+
+const SECTIONS = [
+  ['look', '外观', lookSection],
+  ['editor', '编辑器', editorSection],
+  ['board', '展示屏', boardSection],
+  ['data', '数据', dataSection],
+  ['about', '关于', aboutSection],
+];
+
+/* ---------- 渲染 ---------- */
 
 export function render(root) {
   rootEl = root;
-  const s = state().settings;
-  const enabled = new Set(s.enabled);
+  const body = SECTIONS.map(([id, , fn]) => (
+    `<section class="set-pane" data-pane="${id}" ${id === section ? '' : 'hidden'}>${fn()}</section>`
+  )).join('');
 
   root.innerHTML = `
     <header class="bar">
       <button class="btn ghost" data-go="#/">← 返回</button>
       <div class="bar-title">设置</div>
       <div class="bar-spacer"></div>
-      <span class="dim" style="font-size:.8rem">数据保存在本机数据目录</span>
+      <span class="dim" style="font-size:.8rem">改动即时保存</span>
     </header>
-
-    <div class="page-narrow">
-      <div class="narrow-inner">
-
-        <div class="setting-group-title">外观</div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">主题</div>
-            <div class="setting-desc">晚自习时用深色，屏幕不会太刺眼。</div>
-          </div>
-          <div class="seg" data-seg="theme">
-            <button data-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
-            <button data-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
-          </div>
-        </div>
-
-        <div class="setting-group-title">展示屏</div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">退出展示的密码</div>
-            <div class="setting-desc">防止同学在展示模式下乱点。留空表示不设密码。</div>
-          </div>
-          <input class="due-date" id="pin" inputmode="numeric" maxlength="6" value="${esc(s.pin)}"
-                 style="width:6rem;text-align:center;font-size:1.05rem;min-height:2.6rem">
-        </div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">开机自启</div>
-            <div class="setting-desc">开机后自动缩到托盘，按 Ctrl+Alt+H 或点托盘图标随时唤起。</div>
-          </div>
-          <button class="switch" id="autostart" aria-label="切换开机自启"></button>
-        </div>
-
-        <div class="setting-group-title">科目（取消勾选的科目不会出现在编辑台和展示屏）</div>
-        ${SUBJECTS.map((sub) => `
-          <div class="setting">
-            <div class="setting-main">
-              <div class="setting-title">${esc(sub.name)}</div>
-            </div>
-            <button class="switch ${enabled.has(sub.id) ? 'on' : ''}" data-subject="${sub.id}"
-                    aria-label="切换 ${esc(sub.name)}"></button>
-          </div>`).join('')}
-
-        <div class="setting-group-title">本机数据</div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">数据目录</div>
-            <div class="setting-desc" id="data-path">读取中…</div>
-          </div>
-          <button class="btn" data-act="open-dir">打开文件夹</button>
-        </div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">历史快照</div>
-            <div class="setting-desc" id="snap-info">每天首次改动前自动留一份，最多保留 30 天。</div>
-          </div>
-          <button class="btn" data-act="open-snap">查看</button>
-        </div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title">复制今天的作业</div>
-            <div class="setting-desc">拼成一段文字，可以直接发到班级群。</div>
-          </div>
-          <button class="btn" data-act="copy">复制</button>
-        </div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title" style="color:var(--danger)">清空今天的作业</div>
-            <div class="setting-desc">只删 ${dateLabel(today())} 这一天，历史记录不受影响。</div>
-          </div>
-          <button class="btn danger" data-act="wipe">清空</button>
-        </div>
-
-        <div class="setting-group-title">关于</div>
-        <div class="setting">
-          <div class="setting-main">
-            <div class="setting-title" id="about-title">班级作业板</div>
-            <div class="setting-desc">本机应用，不联网、不上传任何数据。数据直接以 JSON 文件存在数据目录里，可以直接拷贝备份。</div>
-          </div>
-        </div>
-
-      </div>
+    <div class="set-shell">
+      <nav class="set-nav">
+        ${SECTIONS.map(([id, name]) => `<button data-sec="${id}" class="${id === section ? 'on' : ''}">${name}</button>`).join('')}
+      </nav>
+      <div class="set-body" id="set-body">${body}</div>
     </div>`;
 
   const pin = root.querySelector('#pin');
-  pin.addEventListener('change', () => {
+  pin?.addEventListener('change', () => {
     const v = (pin.value || '').replace(/\D/g, '').slice(0, 6);
     pin.value = v;
     setSetting('pin', v);
@@ -118,7 +288,6 @@ export function render(root) {
     const el = root.querySelector('#data-path');
     if (el && p) el.textContent = p;
   });
-
   appInfo().then((info) => {
     if (!info) return;
     const btn = root.querySelector('#autostart');
@@ -126,7 +295,6 @@ export function render(root) {
     const title = root.querySelector('#about-title');
     if (title) title.textContent = `班级作业板 v${info.version}`;
   });
-
   snapshots().then((list) => {
     const el = root.querySelector('#snap-info');
     if (!el) return;
@@ -136,30 +304,112 @@ export function render(root) {
   });
 }
 
-export function onClick(e) {
-  const themeBtn = e.target.closest('[data-seg="theme"] [data-theme]');
-  if (themeBtn) {
-    setSetting('theme', themeBtn.dataset.theme);
-    // 原地改选中态即可，整页重绘会把滚动位置顶回页首
-    rootEl.querySelectorAll('[data-seg="theme"] [data-theme]')
-      .forEach((b) => b.classList.toggle('on', b === themeBtn));
+/** 结构变化（增删条目）后重画，保留滚动位置 */
+function rerender() {
+  const bodyEl = rootEl.querySelector('#set-body');
+  const top = bodyEl ? bodyEl.scrollTop : 0;
+  render(rootEl);
+  const next = rootEl.querySelector('#set-body');
+  if (next) next.scrollTop = top;
+}
+
+/* ---------- 输入 ---------- */
+
+const num = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+export function onInput(e) {
+  const el = e.target;
+  const eds = editor();
+  const st = state();
+  const d = el.dataset;
+
+  if (d.color) {
+    eds.colors[d.color] = el.value;
+    applyColors();
+    const tag = el.parentElement?.querySelector('.dim');
+    if (tag) tag.textContent = el.value;
+    save();
     return;
   }
 
-  const sw = e.target.closest('[data-subject]');
-  if (sw) {
-    const id = sw.dataset.subject;
-    const list = state().settings.enabled.slice();
-    const i = list.indexOf(id);
-    if (i >= 0) {
-      if (list.length <= 1) { toast('至少保留一个科目'); return; }
-      list.splice(i, 1);
-    } else {
-      list.push(id);
-    }
-    state().settings.enabled = SUBJECTS.map((s) => s.id).filter((x) => list.includes(x));
+  if (d.list) {
+    if (Array.isArray(eds[d.list])) eds[d.list][Number(d.idx)] = el.value;
     save();
-    sw.classList.toggle('on', list.includes(id));
+    return;
+  }
+
+  if (d.pfx !== undefined) {
+    const p = eds.prefixes[Number(d.pfx)];
+    if (p) p[d.field] = el.value;
+    save();
+    return;
+  }
+
+  if (d.typeIdx !== undefined) {
+    const t = eds.types[Number(d.typeIdx)];
+    if (t) t[d.field] = el.value;
+    save();
+    return;
+  }
+
+  if (d.markIdx !== undefined) {
+    const m = eds.marks[Number(d.markIdx)];
+    if (m) m[d.field] = el.value;
+    save();
+    return;
+  }
+
+  if (d.min) {
+    const v = num(el.value);
+    if (d.min.startsWith('base.')) eds.minutes.base[d.min.slice(5)] = v;
+    else eds.minutes[d.min] = v;
+    save();
+    return;
+  }
+
+  if (d.subj) {
+    const s = subjects().find((x) => x.id === d.subj);
+    if (s) s[d.field] = el.value;
+    save();
+    return;
+  }
+
+  if (d.disp === 'scale') {
+    st.settings.display.scale = num(el.value, 1);
+    const tag = rootEl.querySelector('#scale-val');
+    if (tag) tag.textContent = `${Math.round(num(el.value, 1) * 100)}%`;
+    save();
+    return;
+  }
+
+  if (d.disp === 'bg') {
+    st.settings.display.bg = el.value;
+    save();
+  }
+}
+
+/* ---------- 点击 ---------- */
+
+export function onClick(e) {
+  const sec = e.target.closest('[data-sec]');
+  if (sec) {
+    section = sec.dataset.sec;
+    rootEl.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('on', b === sec));
+    rootEl.querySelectorAll('[data-pane]').forEach((p) => {
+      p.hidden = p.dataset.pane !== section;
+    });
+    rootEl.querySelector('#set-body').scrollTop = 0;
+    return;
+  }
+
+  // 注意：不能用 [data-theme]，<html> 上就挂着 data-theme，任何点击都会先命中它
+  const themeBtn = e.target.closest('[data-set-theme]');
+  if (themeBtn) {
+    setSetting('theme', themeBtn.dataset.setTheme);
+    rootEl.querySelectorAll('[data-set-theme]').forEach((b) => b.classList.toggle('on', b === themeBtn));
     return;
   }
 
@@ -173,13 +423,179 @@ export function onClick(e) {
     return;
   }
 
+  const editTag = e.target.closest('[data-edit-list]');
+  if (editTag) {
+    const list = editor()[editTag.dataset.editList];
+    const i = Number(editTag.dataset.editIdx);
+    const cur = list?.[i];
+    if (cur === undefined) return;
+    openModal(
+      `<h3>改这块积木</h3>
+       <input class="einput" id="tag-input" value="${esc(cur)}">
+       <div class="modal-actions">
+         <button class="btn ghost" data-k="cancel">取消</button>
+         <button class="btn primary" data-k="ok">保存</button>
+       </div>`,
+      (box, close) => {
+        const inp = box.querySelector('#tag-input');
+        setTimeout(() => { inp.focus(); inp.select(); }, 30);
+        const commit = () => {
+          const v = inp.value.trim();
+          close();
+          if (!v || v === cur) return;
+          list[i] = v;
+          save();
+          rerender();
+        };
+        box.querySelector('[data-k="ok"]').onclick = commit;
+        box.querySelector('[data-k="cancel"]').onclick = () => close();
+        inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') commit(); });
+      }
+    );
+    return;
+  }
+
+  const del = e.target.closest('[data-del-list]');
+  if (del) {
+    const list = editor()[del.dataset.delList];
+    if (Array.isArray(list) && list.length > 1) {
+      list.splice(Number(del.dataset.idx), 1);
+      save();
+      rerender();
+    } else {
+      toast('至少留一块');
+    }
+    return;
+  }
+
+  const add = e.target.closest('[data-add-list]');
+  if (add) {
+    const key = add.dataset.addList;
+    const eds = editor();
+    if (key === 'prefixes') {
+      eds.prefixes.push({ id: uid(), label: '新范围', before: '第', after: '页' });
+    } else if (key === 'types') {
+      eds.types.push({ id: uid(), name: '新类型', short: '新' });
+    } else if (key === 'marks') {
+      eds.marks.push({ id: uid(), name: '新处置' });
+    } else {
+      const input = rootEl.querySelector(`#add-${key}`);
+      const v = (input?.value || '').trim();
+      if (!v) { input?.focus(); return; }
+      if (!Array.isArray(eds[key])) return;
+      if (eds[key].includes(v)) { toast('已经有了'); return; }
+      eds[key].push(v);
+    }
+    save();
+    rerender();
+    return;
+  }
+
+  const subjToggle = e.target.closest('[data-subj-toggle]');
+  if (subjToggle) {
+    const s = subjects().find((x) => x.id === subjToggle.dataset.subjToggle);
+    if (!s) return;
+    if (s.on && subjects().filter((x) => x.on).length <= 1) { toast('至少留一个科目'); return; }
+    s.on = !s.on;
+    subjToggle.classList.toggle('on', s.on);
+    save();
+    return;
+  }
+
+  const subjDel = e.target.closest('[data-subj-del]');
+  if (subjDel) {
+    const id = subjDel.dataset.subjDel;
+    const s = subjects().find((x) => x.id === id);
+    if (!s) return;
+    if (subjects().length <= 1) { toast('至少要留一个科目'); return; }
+    confirmDialog({
+      title: `删掉「${s.name}」？`,
+      message: '这一科的历史作业还在数据文件里，只是界面上看不到了。',
+      okText: '删掉',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      const list = state().settings.subjects;
+      list.splice(list.findIndex((x) => x.id === id), 1);
+      save();
+      rerender();
+    });
+    return;
+  }
+
+  const toggle = e.target.closest('[data-disp-toggle]');
+  if (toggle) {
+    const key = toggle.dataset.dispToggle;
+    const d = state().settings.display;
+    d[key] = !d[key];
+    toggle.classList.toggle('on', !!d[key]);
+    save();
+    return;
+  }
+
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+
+  if (act === 'editor-reset') {
+    confirmDialog({
+      title: '恢复默认积木？',
+      message: '行为、材料、补充、范围、类型、处置、颜色与估算规则都会回到初始状态。',
+      okText: '恢复',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      const eds = editor();
+      eds.actions = clone(DEFAULT_ACTIONS);
+      eds.materials = clone(DEFAULT_MATERIALS);
+      eds.extras = clone(DEFAULT_EXTRAS);
+      eds.prefixes = clone(DEFAULT_PREFIXES);
+      eds.types = clone(DEFAULT_TYPES);
+      eds.marks = clone(DEFAULT_MARKS);
+      eds.colors = { ...DEFAULT_COLORS };
+      eds.minutes = clone(DEFAULT_MINUTES);
+      applyColors();
+      save();
+      rerender();
+      toast('已恢复默认');
+    });
+    return;
+  }
+
+  if (act === 'subj-add') {
+    const input = rootEl.querySelector('#new-subj');
+    const name = (input?.value || '').trim();
+    if (!name) { input?.focus(); return; }
+    const list = state().settings.subjects;
+    list.push({
+      id: `custom-${uid()}`,
+      name,
+      ramp: RAMP_NAMES[list.length % RAMP_NAMES.length],
+      on: true,
+    });
+    save();
+    rerender();
+    toast(`已添加「${name}」`);
+    return;
+  }
+
+  if (act === 'bg-reset') {
+    state().settings.display.bg = '';
+    save();
+    rerender();
+    return;
+  }
+
   if (act === 'open-dir' || act === 'open-snap') {
     openDataDir().then((p) => toast(p ? '已打开数据目录' : '打开失败'));
-  } else if (act === 'copy') {
-    const text = plainText(today());
-    copyText(text).then((ok) => toast(ok ? '已复制，可以粘到群里' : '复制失败，请手动选择'));
-  } else if (act === 'wipe') {
+    return;
+  }
+
+  if (act === 'copy') {
+    copyText(plainText(today())).then((ok) => toast(ok ? '已复制，可以粘到群里' : '复制失败，请手动选择'));
+    return;
+  }
+
+  if (act === 'wipe') {
     confirmDialog({
       title: '清空今天的全部作业？',
       message: '这一天的科目作业和通知都会被删除，历史记录不受影响。',
@@ -193,6 +609,8 @@ export function onClick(e) {
     });
   }
 }
+
+/* ---------- 其它 ---------- */
 
 async function copyText(text) {
   try {

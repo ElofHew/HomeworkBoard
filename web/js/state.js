@@ -1,9 +1,27 @@
 import { store } from './storage.js';
-import { SUBJECTS, SUBJECT_MAP, TYPE_MAP } from './palette.js';
-import { todayStr, addDays, diffDays, dateLabel, dueText, uid } from './util.js';
+import {
+  DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_EXTRAS,
+  DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
+} from './palette.js';
+import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
 
 const SCHEMA = 1;
 const KEEP_DAYS = 60;
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+function defaultEditor() {
+  return {
+    actions: clone(DEFAULT_ACTIONS),
+    materials: clone(DEFAULT_MATERIALS),
+    extras: clone(DEFAULT_EXTRAS),
+    prefixes: clone(DEFAULT_PREFIXES),
+    types: clone(DEFAULT_TYPES),
+    marks: clone(DEFAULT_MARKS),
+    colors: { ...DEFAULT_COLORS },
+    minutes: clone(DEFAULT_MINUTES),
+  };
+}
 
 function defaults() {
   return {
@@ -11,13 +29,32 @@ function defaults() {
     settings: {
       theme: 'light',
       pin: '0000',
-      enabled: SUBJECTS.map((s) => s.id),
-      splitDays: 3,
       rotateSeconds: 15,
+      subjects: clone(DEFAULT_SUBJECTS),
+      editor: defaultEditor(),
+      display: { scale: 1, showMinutes: false, bg: '' },
     },
     days: {},
     recent: [],
   };
+}
+
+function mergeEditor(src) {
+  const d = defaultEditor();
+  if (!src || typeof src !== 'object') return d;
+  const out = { ...d };
+  for (const key of ['actions', 'materials', 'extras', 'prefixes', 'types', 'marks']) {
+    if (Array.isArray(src[key])) out[key] = src[key];
+  }
+  out.colors = { ...d.colors, ...(src.colors || {}) };
+  const m = src.minutes || {};
+  out.minutes = {
+    base: { ...d.minutes.base, ...(m.base || {}) },
+    perChar: Number.isFinite(m.perChar) ? m.perChar : d.minutes.perChar,
+    step: Number.isFinite(m.step) && m.step > 0 ? m.step : d.minutes.step,
+    max: Number.isFinite(m.max) && m.max > 0 ? m.max : d.minutes.max,
+  };
+  return out;
 }
 
 let S = null;
@@ -27,7 +64,27 @@ export function load() {
   S = raw && raw.schemaVersion === SCHEMA ? raw : defaults();
   const d = defaults();
   S.settings = { ...d.settings, ...(S.settings || {}) };
-  if (!Array.isArray(S.settings.enabled)) S.settings.enabled = d.settings.enabled;
+
+  // 科目表：老版本只有 settings.enabled 数组
+  if (!Array.isArray(S.settings.subjects) || !S.settings.subjects.length) {
+    const en = Array.isArray(S.settings.enabled) ? S.settings.enabled : null;
+    S.settings.subjects = clone(DEFAULT_SUBJECTS)
+      .map((s) => ({ ...s, on: en ? en.includes(s.id) : true }));
+  }
+  delete S.settings.enabled;
+  delete S.settings.splitDays;
+
+  S.settings.subjects = S.settings.subjects
+    .filter((s) => s && s.id)
+    .map((s) => ({
+      id: String(s.id),
+      name: String(s.name || '未命名'),
+      ramp: RAMPS[s.ramp] ? s.ramp : 'gray',
+      on: s.on !== false,
+    }));
+
+  S.settings.editor = mergeEditor(S.settings.editor);
+  S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   S.days = S.days || {};
   S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 30) : [];
   prune();
@@ -53,14 +110,54 @@ export function setSetting(key, value) {
   if (key === 'theme') applyTheme();
 }
 
+const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+/** 把 hex 颜色按比例混向另一色，用来生成浅底 */
+function mix(hex, to, amount) {
+  const parse = (h) => {
+    const s = String(h || '').replace('#', '');
+    const v = s.length === 3 ? s.split('').map((x) => x + x).join('') : s;
+    return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) || 0);
+  };
+  const a = parse(hex);
+  const b = parse(to);
+  const out = a.map((x, i) => Math.round(x + (b[i] - x) * amount));
+  return `#${out.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 主题 + 积木颜色都写成 CSS 变量 */
 export function applyTheme() {
   const t = state().settings.theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
+  applyColors();
 }
 
+export function applyColors() {
+  const c = state().settings.editor.colors;
+  const root = document.documentElement;
+  const dark = themeName() === 'dark';
+  for (const key of ['action', 'material', 'extra', 'range', 'custom']) {
+    root.style.setProperty(`--blk-${key}`, c[key]);
+    root.style.setProperty(`--blk-${key}-soft`, mix(c[key], dark ? '#15171C' : '#FFFFFF', 0.86));
+  }
+}
+
+/* ---------- 配置读取 ---------- */
+
+export const editor = () => state().settings.editor;
+export const colors = () => editor().colors;
+export const types = () => editor().types;
+export const marks = () => editor().marks;
+export const prefixes = () => editor().prefixes;
+export const subjects = () => state().settings.subjects;
+
+export const typeById = (id) => types().find((t) => t.id === id) || types()[0] || { id: 'written', name: '书面', short: '书' };
+export const markById = (id) => marks().find((m) => m.id === id) || null;
+export const prefixById = (id) => prefixes().find((p) => p.id === id) || prefixes()[0] || { id: 'p', before: 'P', after: '' };
+export const subjectById = (id) => subjects().find((s) => s.id === id) || null;
+
 export function enabledSubjects() {
-  const en = new Set(state().settings.enabled);
-  return SUBJECTS.filter((s) => en.has(s.id));
+  return subjects().filter((s) => s.on);
 }
 
 /* ---------- 按天存取 ---------- */
@@ -108,32 +205,34 @@ export function setNotice(date, text, author = '') {
 
 /* ---------- 汇总 ---------- */
 
-/** 处置：新数据读 mark，老数据从 needSubmit / needCheck 推 */
-export function itemMark(it) {
-  if (it.mark) return it.mark;
-  if (it.needSubmit) return 'submit';
-  if (it.needCheck) return 'selfcheck';
-  return 'none';
+/** 处置：新数据读 marks 数组，老数据从 mark / needSubmit / needCheck 反推 */
+export function itemMarks(it) {
+  if (Array.isArray(it.marks)) return it.marks;
+  if (typeof it.mark === 'string') return it.mark === 'none' ? [] : [it.mark];
+  const out = [];
+  if (it.needSubmit) out.push('submit');
+  if (it.needCheck) out.push('selfcheck');
+  return out;
 }
 
 export function daySummary(date) {
   const day = getDay(date);
-  const subjects = day.assignments.length;
+  const subjectCount = day.assignments.length;
   const items = day.assignments.reduce((n, a) => n + a.items.length, 0);
-  // 只有「要上交」的才计入今晚必交；免交的即使 due 在今天，也只是一个截止时间
+  // 只有带「上交」的才算今晚必交；其他标记只是说明怎么处理
   const tonight = day.assignments.reduce(
-    (n, a) => n + a.items.filter((i) => i.due === date && itemMark(i) === 'submit').length, 0
+    (n, a) => n + a.items.filter((i) => i.due === date && itemMarks(i).includes('submit')).length, 0
   );
-  return { subjects, items, tonight };
+  return { subjects: subjectCount, items, tonight };
 }
 
 export function tonightItems(date) {
   const out = [];
   for (const a of getDay(date).assignments) {
+    const subj = subjectById(a.subjectId);
+    if (!subj) continue;
     for (const it of a.items) {
-      if (it.due === date && itemMark(it) === 'submit') {
-        out.push({ subject: SUBJECT_MAP[a.subjectId], item: it });
-      }
+      if (it.due === date && itemMarks(it).includes('submit')) out.push({ subject: subj, item: it });
     }
   }
   return out;
@@ -178,9 +277,9 @@ export function plainText(date) {
   const day = getDay(date);
   const lines = [`【${dateLabel(date)} 作业】`];
   if (day.notice && day.notice.text) lines.push(`通知：${day.notice.text}`, '');
-  const order = ['written', 'recite', 'preview', 'organize'];
+  const order = types().map((t) => t.id);
   for (const a of day.assignments) {
-    const subj = SUBJECT_MAP[a.subjectId];
+    const subj = subjectById(a.subjectId);
     if (!subj) continue;
     lines.push(`${subj.name}：`);
     const groups = {};
@@ -190,16 +289,20 @@ export function plainText(date) {
       const [due, slot] = key.split('|');
       lines.push(`  〔${dueText(due, slot, date)}〕`);
       for (const it of groups[key].sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type))) {
-        const marks = [];
-        const mk = itemMark(it);
-        if (it.type !== 'written') marks.push(TYPE_MAP[it.type].name);
-        if (mk === 'selfcheck') marks.push('对答案');
-        if (mk === 'check') marks.push('交来检查');
-        if (mk === 'none') marks.push('不用交');
-        if (it.minutes) marks.push(`约${it.minutes}分钟`);
-        lines.push(`  · ${it.text}${marks.length ? `（${marks.join('，')}）` : ''}`);
+        const tags = [];
+        const ms = itemMarks(it);
+        for (const id of ms) {
+          const m = markById(id);
+          if (m) tags.push(m.name);
+        }
+        if (!ms.length) tags.push('不用交');
+        if (it.type !== types()[0]?.id) tags.push(typeById(it.type).name);
+        if (it.minutes) tags.push(`约${it.minutes}分钟`);
+        lines.push(`  · ${it.text}${tags.length ? `（${tags.join('，')}）` : ''}`);
       }
     }
   }
   return lines.join('\n');
 }
+
+export { uid };
