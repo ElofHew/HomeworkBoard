@@ -125,7 +125,7 @@ function numpadHTML() {
   ].map(([label, cls, val]) => `<button class="key ${cls}" data-key="${esc(val)}">${esc(label)}</button>`).join('');
   return `<div class="np-prefix">${prefixes}</div>
     <div class="numpad">${keys}<button class="key split-key" data-act="split">分天布置</button></div>
-    <p class="np-hint">范围写成 <b>45-60</b> 这样，可以平均拆到连续几天，各自带交作业日期。</p>`;
+    <p class="np-hint">写成 <b>45-60</b> 可拆到连续几天，各自带交作业日期。</p>`;
 }
 
 /* ---------- 渲染 ---------- */

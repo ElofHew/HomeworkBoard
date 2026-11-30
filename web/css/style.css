@@ -246,7 +246,7 @@ button {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: safe center;
   gap: 0.7rem;
 }
 #manual-area { justify-content: flex-start; }
@@ -332,8 +332,11 @@ button {
 .numpad-wrap {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  align-items: flex-start;
+  gap: 0.4rem;
 }
+/* 键盘收成一个方块，别横向拉满整屏 —— 又宽又高会把造句区压没 */
+.numpad-wrap > * { width: 100%; max-width: 30rem; }
 
 .chip-stack {
   display: flex;
@@ -345,14 +348,14 @@ button {
 .np-prefix {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
-.np-prefix .key { min-height: 2.5rem; }
+.np-prefix .key { min-height: 2.05rem; }
 
 .np-hint {
   margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.6;
+  font-size: 0.72rem;
+  line-height: 1.5;
   color: var(--text-3);
 }
 .np-hint b { color: var(--text-2); }
@@ -362,22 +365,22 @@ button {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: transparent;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-weight: 500;
 }
 
 .numpad {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(2.9rem, 4.6rem);
-  gap: 0.42rem;
+  grid-auto-rows: minmax(2.2rem, 3.35rem);
+  gap: 0.32rem;
 }
 
 .key {
   border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -388,8 +391,8 @@ button {
   .key:hover { background: var(--surface-2); }
   .key.accent:hover, .split-key:hover { filter: brightness(1.04); }
 }
-.key.num { font-size: 1.35rem; font-weight: 500; }
-.key.prefix { font-size: 0.9rem; color: var(--text-2); background: var(--surface-2); }
+.key.num { font-size: 1.2rem; font-weight: 500; }
+.key.prefix { font-size: 0.82rem; color: var(--text-2); background: var(--surface-2); }
 .key.prefix.on { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .key.wide { grid-column: span 2; }
 .key.accent { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 500; }
