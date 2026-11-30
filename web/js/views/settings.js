@@ -140,7 +140,9 @@ export function onClick(e) {
   const themeBtn = e.target.closest('[data-seg="theme"] [data-theme]');
   if (themeBtn) {
     setSetting('theme', themeBtn.dataset.theme);
-    render(rootEl);
+    // 原地改选中态即可，整页重绘会把滚动位置顶回页首
+    rootEl.querySelectorAll('[data-seg="theme"] [data-theme]')
+      .forEach((b) => b.classList.toggle('on', b === themeBtn));
     return;
   }
 
@@ -157,7 +159,7 @@ export function onClick(e) {
     }
     state().settings.enabled = SUBJECTS.map((s) => s.id).filter((x) => list.includes(x));
     save();
-    render(rootEl);
+    sw.classList.toggle('on', list.includes(id));
     return;
   }
 
