@@ -38,7 +38,8 @@ function cardHTML(subj, items, date, index = 0) {
     else groups.push({ due: it.due, items: [it] });
   }
   const body = groups.map((g) => {
-    const label = g.due === date ? '今晚交' : dueLabel(g.due, date).replace('交', '');
+    // 今天到期的组叫「今晚」而不是「今晚交」：组里可能有免交的条目
+    const label = g.due === date ? '今晚' : dueLabel(g.due, date).replace('交', '');
     const cls = g.due === date ? 'due-sep today' : 'due-sep';
     return `<div class="${cls}">${esc(label)}</div>${g.items.map(itemLine).join('')}`;
   }).join('');

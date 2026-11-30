@@ -112,8 +112,9 @@ export function daySummary(date) {
   const day = getDay(date);
   const subjects = day.assignments.length;
   const items = day.assignments.reduce((n, a) => n + a.items.length, 0);
+  // 只有「要上交」的才计入今晚必交；免交的即使 due 在今天，也只是一个截止时间
   const tonight = day.assignments.reduce(
-    (n, a) => n + a.items.filter((i) => i.due === date).length, 0
+    (n, a) => n + a.items.filter((i) => i.due === date && i.needSubmit).length, 0
   );
   return { subjects, items, tonight };
 }
@@ -122,7 +123,7 @@ export function tonightItems(date) {
   const out = [];
   for (const a of getDay(date).assignments) {
     for (const it of a.items) {
-      if (it.due === date) out.push({ subject: SUBJECT_MAP[a.subjectId], item: it });
+      if (it.due === date && it.needSubmit) out.push({ subject: SUBJECT_MAP[a.subjectId], item: it });
     }
   }
   return out;
