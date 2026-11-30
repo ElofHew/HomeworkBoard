@@ -415,6 +415,14 @@ button {
 .flag-line { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .flag-label { font-size: 0.72rem; color: var(--text-3); width: 2.6em; flex: none; }
 
+/* 三条 flag-line（类型/标记/截止）在 #flags-body 里，间距要自己给，
+   不能指望 .flags 的 gap —— 它只作用于直接子元素。 */
+#flags-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
 .seg {
   display: inline-flex;
   background: var(--surface-2);
