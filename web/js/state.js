@@ -1,6 +1,6 @@
 import { store } from './storage.js';
 import { SUBJECTS, SUBJECT_MAP, TYPE_MAP } from './palette.js';
-import { todayStr, addDays, diffDays, dateLabel, dueLabel, uid } from './util.js';
+import { todayStr, addDays, diffDays, dateLabel, dueText, uid } from './util.js';
 
 const SCHEMA = 1;
 const KEEP_DAYS = 60;
@@ -108,13 +108,21 @@ export function setNotice(date, text, author = '') {
 
 /* ---------- 汇总 ---------- */
 
+/** 处置：新数据读 mark，老数据从 needSubmit / needCheck 推 */
+export function itemMark(it) {
+  if (it.mark) return it.mark;
+  if (it.needSubmit) return 'submit';
+  if (it.needCheck) return 'selfcheck';
+  return 'none';
+}
+
 export function daySummary(date) {
   const day = getDay(date);
   const subjects = day.assignments.length;
   const items = day.assignments.reduce((n, a) => n + a.items.length, 0);
   // 只有「要上交」的才计入今晚必交；免交的即使 due 在今天，也只是一个截止时间
   const tonight = day.assignments.reduce(
-    (n, a) => n + a.items.filter((i) => i.due === date && i.needSubmit).length, 0
+    (n, a) => n + a.items.filter((i) => i.due === date && itemMark(i) === 'submit').length, 0
   );
   return { subjects, items, tonight };
 }
@@ -123,7 +131,9 @@ export function tonightItems(date) {
   const out = [];
   for (const a of getDay(date).assignments) {
     for (const it of a.items) {
-      if (it.due === date && it.needSubmit) out.push({ subject: SUBJECT_MAP[a.subjectId], item: it });
+      if (it.due === date && itemMark(it) === 'submit') {
+        out.push({ subject: SUBJECT_MAP[a.subjectId], item: it });
+      }
     }
   }
   return out;
@@ -168,21 +178,25 @@ export function plainText(date) {
   const day = getDay(date);
   const lines = [`【${dateLabel(date)} 作业】`];
   if (day.notice && day.notice.text) lines.push(`通知：${day.notice.text}`, '');
-  const order = ['written', 'recite', 'preview'];
+  const order = ['written', 'recite', 'preview', 'organize'];
   for (const a of day.assignments) {
     const subj = SUBJECT_MAP[a.subjectId];
     if (!subj) continue;
     lines.push(`${subj.name}：`);
     const groups = {};
-    for (const it of a.items) (groups[it.due] ||= []).push(it);
-    for (const due of Object.keys(groups).sort()) {
-      const tag = due === date ? '今晚交' : `${dateLabel(due)}交`;
-      lines.push(`  〔${tag}〕`);
-      for (const it of groups[due].sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type))) {
+    // 按「日期 + 时点」分组，课前/晚饭后这类时点也各自成段
+    for (const it of a.items) (groups[`${it.due}|${it.slot || ''}`] ||= []).push(it);
+    for (const key of Object.keys(groups).sort()) {
+      const [due, slot] = key.split('|');
+      lines.push(`  〔${dueText(due, slot, date)}〕`);
+      for (const it of groups[key].sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type))) {
         const marks = [];
+        const mk = itemMark(it);
         if (it.type !== 'written') marks.push(TYPE_MAP[it.type].name);
-        if (it.needCheck) marks.push('对答案');
-        if (!it.needSubmit) marks.push('不用交');
+        if (mk === 'selfcheck') marks.push('对答案');
+        if (mk === 'check') marks.push('交来检查');
+        if (mk === 'none') marks.push('不用交');
+        if (it.minutes) marks.push(`约${it.minutes}分钟`);
         lines.push(`  · ${it.text}${marks.length ? `（${marks.join('，')}）` : ''}`);
       }
     }

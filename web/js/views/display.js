@@ -1,6 +1,6 @@
-import { getDay, tonightItems, daySummary, state, setSetting } from '../state.js';
+import { getDay, tonightItems, daySummary, state, setSetting, itemMark } from '../state.js';
 import { RAMPS, SUBJECT_MAP, TYPES, TYPE_MAP } from '../palette.js';
-import { todayStr, dateLabel, weekday, dueLabel, esc } from '../util.js';
+import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
 import { askPin, exitFullscreen, setAwake } from '../ui.js';
 
 let timer = null;
@@ -16,9 +16,10 @@ function cardVars(ramp) {
 function itemLine(it) {
   const t = TYPE_MAP[it.type] || TYPE_MAP.written;
   const flags = [];
-  if (it.needSubmit) flags.push('<span class="cflag">交</span>');
-  else flags.push('<span class="cflag off">免交</span>');
-  if (it.needCheck) flags.push('<span class="cflag">答案</span>');
+  const mk = itemMark(it);
+  if (mk === 'submit') flags.push('<span class="cflag">交</span>');
+  else if (mk === 'selfcheck') flags.push('<span class="cflag">自纠</span>');
+  else if (mk === 'check') flags.push('<span class="cflag">检查</span>');
   return `<div class="line">
     <span class="badge" data-type="${it.type}" title="${t.name}作业">${t.short}</span>
     <span class="txt">${esc(it.text)}</span>
@@ -34,12 +35,12 @@ function cardHTML(subj, items, date, index = 0) {
   const groups = [];
   for (const it of sorted) {
     const last = groups[groups.length - 1];
-    if (last && last.due === it.due) last.items.push(it);
-    else groups.push({ due: it.due, items: [it] });
+    if (last && last.due === it.due && last.slot === (it.slot || '')) last.items.push(it);
+    else groups.push({ due: it.due, slot: it.slot || '', items: [it] });
   }
   const body = groups.map((g) => {
-    // 今天到期的组叫「今晚」而不是「今晚交」：组里可能有免交的条目
-    const label = g.due === date ? '今晚' : dueLabel(g.due, date).replace('交', '');
+    // 有课前/晚饭后这类时点就按时点标，否则「今晚/明天/后天」
+    const label = dueText(g.due, g.slot, date);
     const cls = g.due === date ? 'due-sep today' : 'due-sep';
     return `<div class="${cls}">${esc(label)}</div>${g.items.map(itemLine).join('')}`;
   }).join('');
