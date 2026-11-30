@@ -53,6 +53,11 @@ function render() {
   root.onclick = (e) => {
     if (current && current.onClick) current.onClick(e);
   };
+
+  // 每次切页重放一次入场动效
+  root.classList.remove('view-enter');
+  void root.offsetWidth;
+  root.classList.add('view-enter');
 }
 
 document.addEventListener('click', (e) => {

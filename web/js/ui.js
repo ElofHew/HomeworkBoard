@@ -5,15 +5,15 @@ let toastTimer = null;
 export function toast(msg, action) {
   const el = $('#toast');
   el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
-  el.hidden = false;
+  el.classList.add('show');
   if (action) {
     el.querySelector('button').addEventListener('click', () => {
-      el.hidden = true;
+      el.classList.remove('show');
       action.onClick();
     });
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 5200 : 2200);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); }, action ? 5200 : 2400);
 }
 
 export function closeModal() {

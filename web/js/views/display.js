@@ -26,7 +26,7 @@ function itemLine(it) {
   </div>`;
 }
 
-function cardHTML(subj, items, date) {
+function cardHTML(subj, items, date, index = 0) {
   const order = TYPES.map((t) => t.id);
   const sorted = items.slice().sort((a, b) => (
     a.due < b.due ? -1 : a.due > b.due ? 1 : order.indexOf(a.type) - order.indexOf(b.type)
@@ -43,7 +43,7 @@ function cardHTML(subj, items, date) {
     return `<div class="${cls}">${esc(label)}</div>${g.items.map(itemLine).join('')}`;
   }).join('');
 
-  return `<article class="card" style="${cardVars(subj.ramp)}">
+  return `<article class="card" style="${cardVars(subj.ramp)}--i:${index}">
     <div class="card-head">
       <span class="card-name">${esc(subj.name)}</span>
       <span class="card-count">${items.length} 项</span>
@@ -71,7 +71,6 @@ export function render(root) {
     .filter((x) => x.a && x.a.items.length);
 
   const n = subjects.length;
-  const sparse = sum.items <= 6;
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
 
   const tonightHTML = tonight.length
@@ -107,7 +106,7 @@ export function render(root) {
       </header>
       ${noticeHTML}
       ${tonightHTML}
-      ${n ? `<main class="board ${cols}${sparse ? ' sparse' : ''}" id="board">${subjects.map((x) => cardHTML(x.subj, x.a.items, date)).join('')}</main>`
+      ${n ? `<main class="board ${cols}" id="board">${subjects.map((x, i) => cardHTML(x.subj, x.a.items, date, i)).join('')}</main>`
         : '<div class="empty-board">今天还没有布置作业</div>'}
       <footer class="dsp-foot">
         <span>共 ${sum.subjects} 科 · ${sum.items} 项</span>

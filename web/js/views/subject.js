@@ -19,6 +19,12 @@ let rootEl = null;
 
 const date = () => todayStr();
 
+function accentOf(subj) {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const ramp = RAMPS[subj.ramp];
+  return ramp ? ramp[theme][2] : 'var(--text)';
+}
+
 export function init(id) {
   if (id !== subjectId) {
     subjectId = id;
@@ -132,8 +138,7 @@ export function render(root) {
   root.innerHTML = `
     <header class="bar">
       <button class="btn ghost" data-go="#/">← 返回</button>
-      <div class="bar-title">${esc(subj.name)}<span class="bar-sub">${dateLabel(d)} ${weekday(d)}</span></div>
-      <div style="width:1.2rem;height:1.2rem;border-radius:.3rem;background:var(--c-ac);align-self:center" data-swatch></div>
+      <div class="bar-title" style="color:${accentOf(subj)}">${esc(subj.name)}<span class="bar-sub">${dateLabel(d)} ${weekday(d)}</span></div>
       <div class="bar-spacer"></div>
       <button class="btn" data-act="copy-last">沿用上次</button>
       <button class="btn primary" data-go="#/display">完成，去展示</button>
@@ -176,13 +181,6 @@ export function render(root) {
         <div class="list" id="list">${listHTML()}</div>
       </aside>
     </div>`;
-
-  const swatch = root.querySelector('[data-swatch]');
-  if (swatch) {
-    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-    const ramp = RAMPS[subj.ramp];
-    if (ramp) swatch.style.background = ramp[theme][2];
-  }
 
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
@@ -238,10 +236,16 @@ function refreshFlags() {
   bindFlags();
 }
 
-function refreshList() {
+function refreshList(newIds = []) {
   const el = rootEl.querySelector('#list');
   if (el) el.innerHTML = listHTML();
   syncCount();
+  for (const id of newIds) {
+    const row = rootEl.querySelector(`.item-row[data-id="${id}"]`);
+    if (!row) continue;
+    row.classList.add('is-new');
+    row.addEventListener('animationend', () => row.classList.remove('is-new'), { once: true });
+  }
 }
 
 /* ---------- 动作 ---------- */
@@ -259,10 +263,11 @@ function addCurrent() {
   }
 
   const items = getItems(date(), subjectId);
-  items.push({
+  const item = {
     id: uid(), text, type: draft.type,
     needCheck: draft.needCheck, needSubmit: draft.needSubmit, due: draft.due,
-  });
+  };
+  items.push(item);
   putAssignment(date(), subjectId, items);
   pushRecent(text);
 
@@ -277,7 +282,7 @@ function addCurrent() {
     refreshDraftUI();
     refreshFlags();
   }
-  refreshList();
+  refreshList([item.id]);
   toast('已加入');
 }
 
@@ -306,18 +311,21 @@ function doSplit() {
           if (!chunks) return;
           const made = buildSplitItems(draft, chunks);
           const items = getItems(date(), subjectId);
+          const ids = [];
           for (const m of made) {
-            items.push({
+            const item = {
               id: uid(), text: m.text, type: draft.type,
               needCheck: draft.needCheck, needSubmit: draft.needSubmit, due: m.due,
-            });
+            };
+            ids.push(item.id);
+            items.push(item);
           }
           putAssignment(date(), subjectId, items);
           close();
           draft.num = '';
           refreshDraftUI();
           refreshFlags();
-          refreshList();
+          refreshList(ids);
           toast(`已拆成 ${n} 天`);
         };
       });
@@ -336,9 +344,14 @@ async function copyLast() {
   });
   if (!ok) return;
   const items = getItems(date(), subjectId);
-  for (const it of last.items) items.push({ ...it, id: uid(), due: addDays(it.due, delta) });
+  const ids = [];
+  for (const it of last.items) {
+    const copy = { ...it, id: uid(), due: addDays(it.due, delta) };
+    ids.push(copy.id);
+    items.push(copy);
+  }
   putAssignment(date(), subjectId, items);
-  refreshList();
+  refreshList(ids);
   toast(`已复制 ${last.items.length} 项`);
 }
 
