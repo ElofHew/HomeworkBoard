@@ -12,6 +12,7 @@ let boardEl = null;
 let currentDate = '';
 let locked = false;
 let isFs = false;
+let dragAbort = null;
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
@@ -181,6 +182,7 @@ export function render(root) {
   fit();
   bindDrag(root);
   setAwake(true);
+  window.removeEventListener('resize', fit);
   window.addEventListener('resize', fit);
 }
 
@@ -188,6 +190,8 @@ export function destroy() {
   clearInterval(timer);
   timer = null;
   window.removeEventListener('resize', fit);
+  dragAbort?.abort();
+  dragAbort = null;
   setAwake(false);
 }
 
@@ -208,6 +212,9 @@ function tick() {
 /* ---------- 拖动排序（仅手动排布） ---------- */
 
 function bindDrag(root) {
+  // 每次重绘都重新绑定，先撤掉上一轮的监听，避免一次拖动触发多次
+  dragAbort?.abort();
+  dragAbort = null;
   if (locked) return;
   if (state().settings.display.layout !== 'manual') return;
   const cards = Array.from(root.querySelectorAll('.card'));
@@ -276,10 +283,12 @@ function bindDrag(root) {
     render(document.getElementById('app'));
   };
 
-  root.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  dragAbort = new AbortController();
+  const opt = { signal: dragAbort.signal };
+  root.addEventListener('pointerdown', onDown, opt);
+  window.addEventListener('pointermove', onMove, opt);
+  window.addEventListener('pointerup', onUp, opt);
+  window.addEventListener('pointercancel', onUp, opt);
 }
 
 /** 「今晚必交」条放不下时，末尾收成 +N，避免半截省略号 */

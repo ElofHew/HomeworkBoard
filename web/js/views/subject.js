@@ -50,6 +50,7 @@ function startEdit(id) {
   const it = getItems(date(), subjectId).find((x) => x.id === id);
   if (!it) return;
   editingId = id;
+  selTok = null;
   // 直接写出来的条目，改的时候也回到直接写，避免被拆成积木
   const onlyCustom = Array.isArray(it.tokens) && it.tokens.length === 1 && it.tokens[0].kind === 'custom';
   manual = it.manual === true || !Array.isArray(it.tokens) || onlyCustom;
@@ -83,6 +84,7 @@ function startEdit(id) {
 
 function stopEdit() {
   editingId = null;
+  selTok = null;
   draft = emptyDraft(date());
   render(rootEl);
 }
