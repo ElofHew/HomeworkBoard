@@ -612,8 +612,10 @@ button {
 
 .item-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.55rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -627,7 +629,15 @@ button {
 }
 
 .item-text { flex: 1; font-size: calc(0.95rem * var(--text-scale, 1)); word-break: break-word; }
-.item-meta { flex: none; display: flex; gap: 0.25rem; align-items: center; padding-top: 0.1rem; }
+.item-meta { flex: none; display: flex; gap: 0.25rem; align-items: center; }
+.item-row.editing {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.item-row.editing .item-text { font-weight: 500; }
+@media (hover: hover) {
+  .item-row:hover { border-color: var(--line-strong); }
+}
 
 .badge {
   flex: none;
@@ -1277,6 +1287,22 @@ body, .bar, .statusbar, .preview, .chiprow, .flags, .setting,
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* 编辑中：预览条换个边色，和「新建」区分开 */
+.preview.is-editing { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.preview.is-editing .preview-label { color: var(--accent); font-weight: 500; }
+
+/* 设置里的小列表容器 */
+.elist { display: flex; flex-direction: column; gap: 0.35rem; }
+
+/* 工具条上的危险/次要按钮 */
+.mini.warning { color: var(--danger); border-color: var(--danger); }
+
+/* 多条通知：通知页每条一块 */
+.notice-row { display: flex; flex-direction: column; gap: 0.3rem; }
+.notice-item { min-height: 5.2rem; }
+.notice-row-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 0.2rem; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

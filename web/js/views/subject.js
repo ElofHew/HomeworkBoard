@@ -15,6 +15,7 @@ import { toast, openModal, confirmDialog } from '../ui.js';
 let draft = emptyDraft();
 let subjectId = 'chinese';
 let manual = false;
+let editingId = null;
 let rootEl = null;
 
 const date = () => todayStr();
@@ -31,8 +32,41 @@ export function init(id) {
     subjectId = id;
     draft = emptyDraft();
     manual = false;
+    editingId = null;
   }
   draft.due = draft.due || date();
+}
+
+/** 把条目的积木还原出来；老数据没有 tokens 时整句当一块自定义 */
+function tokensOf(it) {
+  if (Array.isArray(it.tokens) && it.tokens.length) {
+    return it.tokens.map((t) => ({ ...t, id: uid() }));
+  }
+  return it.text ? [{ id: uid(), kind: 'custom', text: it.text }] : [];
+}
+
+function startEdit(id) {
+  const it = getItems(date(), subjectId).find((x) => x.id === id);
+  if (!it) return;
+  editingId = id;
+  manual = false;
+  draft = {
+    ...emptyDraft(date()),
+    tokens: tokensOf(it),
+    type: it.type,
+    marks: itemMarks(it).slice(),
+    due: it.due,
+    slot: it.slot || '',
+    minutes: it.minutes ? String(it.minutes) : '',
+  };
+  render(rootEl);
+  toast('已载入，改完点「保存修改」');
+}
+
+function stopEdit() {
+  editingId = null;
+  draft = emptyDraft(date());
+  render(rootEl);
 }
 
 function sortedItems() {
@@ -79,7 +113,7 @@ function rangeRow() {
     <span class="row-label">范围</span>
     <div class="chiprow-scroll">
       ${chips}
-      <span class="range-tip">点一块，再用下方数字键填数字</span>
+      <span class="range-tip">↓ 用数字键</span>
     </div>
   </div>`;
 }
@@ -89,7 +123,6 @@ function customRow() {
     <span class="row-label">自定义</span>
     <div class="chiprow-scroll">
       <button class="chip custom-add" data-act="custom">＋ 临时一块</button>
-      <span class="range-tip">只对当前这一条生效，加进句子后自动清掉</span>
     </div>
   </div>`;
 }
@@ -98,7 +131,8 @@ function itemRow(it) {
   const ty = types().find((t) => t.id === it.type) || types()[0];
   const mk = itemMarks(it);
   const mins = it.minutes || estimateMinutes(it.text, it.type);
-  return `<div class="item-row" data-id="${it.id}">
+  const on = editingId === it.id;
+  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条">
     <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
@@ -191,8 +225,8 @@ export function render(root) {
 
     <div class="composer">
       <section class="pane pane-compose">
-        <div class="preview">
-          <span class="preview-label">预览</span>
+        <div class="preview${editingId ? ' is-editing' : ''}">
+          <span class="preview-label">${editingId ? '编辑中' : '预览'}</span>
           <div class="preview-text" id="pv">${previewHTML()}</div>
         </div>
 
@@ -207,8 +241,8 @@ export function render(root) {
 
           <div class="build-tools">
             <button class="mini" data-act="undo">撤销一块</button>
-            <button class="mini" data-act="clear">清空这一句</button>
-            <span class="dim">点预览里的积木也能删掉</span>
+            <button class="mini" data-act="clear">清空</button>
+            ${editingId ? '<button class="mini warning" data-act="cancel-edit">取消编辑</button>' : ''}
           </div>
 
           <div class="numpad-wrap" id="np">${numpadHTML()}</div>
@@ -218,14 +252,14 @@ export function render(root) {
           <textarea class="notice-input" id="manual-input" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段"></textarea>
         </div>
 
-        <button class="big-add" id="btn-add" data-act="add">加入这一条</button>
+        <button class="big-add" id="btn-add" data-act="add">${editingId ? '保存修改' : '加入这一条'}</button>
       </section>
 
       <aside class="side">
         <div class="list-wrap">
           <div class="list-head">
             <span>已布置 <b id="cnt">0</b> 项</span>
-            <span>按截止时间从上往下排</span>
+            <span>${editingId ? '编辑中' : ''}</span>
           </div>
           <div class="list" id="list">${listHTML()}</div>
         </div>
@@ -236,7 +270,6 @@ export function render(root) {
               <button data-mode="build" class="${manual ? '' : 'on'}">拼句子</button>
               <button data-mode="manual" class="${manual ? 'on' : ''}">直接写</button>
             </div>
-            <span class="dim" style="font-size:.78rem">下一条的属性</span>
           </div>
           <div id="flags-body">${flagsHTML()}</div>
         </div>
@@ -305,7 +338,7 @@ function refreshList(newIds = []) {
   if (el) el.innerHTML = listHTML();
   syncCount();
   for (const id of newIds) {
-    const row = rootEl.querySelector(`.item-row[data-id="${id}"]`);
+    const row = rootEl.querySelector(`.item-row[data-edit="${id}"]`);
     if (!row) continue;
     row.classList.add('is-new');
     row.addEventListener('animationend', () => row.classList.remove('is-new'), { once: true });
@@ -327,8 +360,7 @@ function addCurrent() {
   }
 
   const items = getItems(date(), subjectId);
-  const item = {
-    id: uid(),
+  const fields = {
     text,
     type: draft.type,
     marks: draft.marks.slice(),
@@ -338,7 +370,22 @@ function addCurrent() {
     due: draft.due,
     slot: draft.slot || '',
     minutes: draft.minutes ? Number(draft.minutes) : null,
+    tokens: draft.tokens.map((t) => ({ kind: t.kind, text: t.text, prefix: t.prefix, num: t.num })),
   };
+
+  if (editingId) {
+    const idx = items.findIndex((x) => x.id === editingId);
+    if (idx >= 0) items[idx] = { ...items[idx], ...fields, updatedAt: new Date().toISOString() };
+    putAssignment(date(), subjectId, items);
+    pushRecent(text);
+    editingId = null;
+    draft = emptyDraft(date());
+    render(rootEl);
+    toast('已保存修改');
+    return;
+  }
+
+  const item = { id: uid(), ...fields };
   items.push(item);
   putAssignment(date(), subjectId, items);
   pushRecent(text);
@@ -361,8 +408,8 @@ function addCurrent() {
 function addCustom() {
   openModal(
     `<h3>临时加一块</h3>
-     <p>预设积木没覆盖到的写法，比如「第三单元单词表前 20 个」。只对当前这一条生效，加入后自动清掉，不会进预设。</p>
-     <textarea class="notice-input" id="custom-input" placeholder="写点什么，接在已搭好的积木后面"></textarea>
+     <p>自己打一句，接在现有积木后面。只对这一条有效。</p>
+     <textarea class="notice-input" id="custom-input" placeholder="写点什么"></textarea>
      <div class="modal-actions">
        <button class="btn ghost" data-k="cancel">取消</button>
        <button class="btn primary" data-k="ok">接上去</button>
@@ -431,6 +478,7 @@ export function onClick(e) {
 
   const modeBtn = t.closest('[data-mode] button');
   if (modeBtn) {
+    if (editingId) { toast('先保存或取消编辑'); return; }
     manual = modeBtn.dataset.mode === 'manual';
     render(rootEl);
     if (manual) rootEl.querySelector('#manual-input')?.focus();
@@ -441,6 +489,21 @@ export function onClick(e) {
   if (add) {
     pushToken(draft, add.dataset.add, add.dataset.v);
     refreshDraftUI();
+    return;
+  }
+
+  // 删除按钮要排在「点条目编辑」前面，否则会被整行吞掉
+  const del = t.closest('[data-del]');
+  if (del) {
+    deleteItem(del.dataset.del);
+    return;
+  }
+
+  const row = t.closest('[data-edit]');
+  if (row) {
+    const id = row.dataset.edit;
+    if (editingId === id) { stopEdit(); return; }
+    startEdit(id);
     return;
   }
 
@@ -494,6 +557,7 @@ export function onClick(e) {
   if (act === 'add') addCurrent();
   else if (act === 'custom') addCustom();
   else if (act === 'copy-last') copyLast();
+  else if (act === 'cancel-edit') stopEdit();
   else if (act === 'undo') {
     const tk = draft.tokens.pop();
     if (tk) { refreshDraftUI(); toast('已撤销一块'); }
