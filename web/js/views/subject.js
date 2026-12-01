@@ -461,7 +461,14 @@ function deleteItem(id) {
   if (idx < 0) return;
   const [removed] = items.splice(idx, 1);
   putAssignment(date(), subjectId, items);
-  refreshList();
+  // 删掉的正是编辑中的那条，回到新建状态
+  if (editingId === id) {
+    editingId = null;
+    draft = emptyDraft(date());
+    render(rootEl);
+  } else {
+    refreshList();
+  }
   toast(`已删除「${removed.text.slice(0, 14)}」`, {
     label: '撤销',
     onClick: () => {
