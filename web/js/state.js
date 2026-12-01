@@ -34,6 +34,7 @@ function defaults() {
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5' },
       display: { scale: 1, showMinutes: false, bg: '' },
+      notice: { pos: 'top', scale: 1, bg: '' },
     },
     days: {},
     recent: [],
@@ -87,6 +88,7 @@ export function load() {
   S.settings.editor = mergeEditor(S.settings.editor);
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   // 退出密码固定 4 位，历史数据里更长的直接截断
   S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
   S.days = S.days || {};
@@ -151,7 +153,7 @@ export function applyUi() {
 }
 
 /** 这个底色上用白字还是深字 */
-function readableInk(hex) {
+export function readableInk(hex) {
   const s = String(hex).replace('#', '');
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) || 0);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
@@ -189,12 +191,12 @@ export function enabledSubjects() {
 /* ---------- 按天存取 ---------- */
 
 export function getDay(date) {
-  return state().days[date] || { notice: null, assignments: [] };
+  return state().days[date] || { notice: null, notices: [], assignments: [] };
 }
 
 function dayOf(date, create = false) {
   if (!state().days[date] && create) {
-    state().days[date] = { notice: null, assignments: [] };
+    state().days[date] = { notice: null, notices: [], assignments: [] };
   }
   return state().days[date];
 }
@@ -222,10 +224,29 @@ export function putAssignment(date, subjectId, items) {
   save();
 }
 
-export function setNotice(date, text, author = '') {
+/** 通知：新数据存 notices 数组，老数据只有单个 notice，读的时候自动兼容 */
+export function getNotices(date) {
+  const day = getDay(date);
+  if (Array.isArray(day.notices)) return day.notices.filter((n) => n && String(n.text || '').trim());
+  if (day.notice && String(day.notice.text || '').trim()) {
+    return [{ id: 'legacy', text: day.notice.text, author: day.notice.author || '', at: day.notice.updatedAt || '' }];
+  }
+  return [];
+}
+
+export function setNotices(date, list) {
   const day = dayOf(date, true);
-  const t = (text || '').trim();
-  day.notice = t ? { text: t, author, updatedAt: new Date().toISOString() } : null;
+  const clean = (list || [])
+    .map((n) => ({
+      id: n.id || uid(),
+      text: String(n.text || '').trim(),
+      author: String(n.author || ''),
+      at: n.at || new Date().toISOString(),
+    }))
+    .filter((n) => n.text);
+  if (clean.length) day.notices = clean;
+  else delete day.notices;
+  delete day.notice;
   save();
 }
 
@@ -302,7 +323,11 @@ function prune() {
 export function plainText(date) {
   const day = getDay(date);
   const lines = [`【${dateLabel(date)} 作业】`];
-  if (day.notice && day.notice.text) lines.push(`通知：${day.notice.text}`, '');
+  const notes = getNotices(date);
+  if (notes.length) {
+    for (const n of notes) lines.push(`通知：${n.text}`);
+    lines.push('');
+  }
   const order = types().map((t) => t.id);
   for (const a of day.assignments) {
     const subj = subjectById(a.subjectId);

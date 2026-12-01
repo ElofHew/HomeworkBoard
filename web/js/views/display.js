@@ -1,6 +1,6 @@
 import {
   getDay, tonightItems, daySummary, state, setSetting, itemMarks,
-  enabledSubjects, marks as markList, types as typeList,
+  enabledSubjects, marks as markList, types as typeList, getNotices, readableInk,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
@@ -103,12 +103,17 @@ export function render(root) {
        </div>`
     : '';
 
-  const noticeHTML = day.notice && day.notice.text
-    ? `<div class="tonight notice-bar">
+  const notes = getNotices(today);
+  const ncfg = state().settings.notice;
+  const noteStyle = `${ncfg.bg ? `background:${esc(ncfg.bg)};color:${readableInk(ncfg.bg)};` : ''}font-size:${Number(ncfg.scale) || 1}em;`;
+  const noticeHTML = (ncfg.pos !== 'none' && notes.length)
+    ? notes.map((n) => `<div class="tonight notice-bar" style="${noteStyle}">
          <span class="tonight-tag">通知</span>
-         <div class="tonight-list notice"><span class="tonight-item">${esc(day.notice.text)}</span></div>
-       </div>`
+         <div class="tonight-list notice"><span class="tonight-item">${esc(n.text)}</span></div>
+       </div>`).join('')
     : '';
+  const noticeTop = ncfg.pos === 'top' ? noticeHTML : '';
+  const noticeBottom = ncfg.pos === 'bottom' ? noticeHTML : '';
 
   const totalMin = subs.reduce(
     (acc, x) => acc + x.a.items.reduce((m, it) => m + (it.minutes || estimateMinutes(it.text, it.type)), 0), 0
@@ -129,10 +134,11 @@ export function render(root) {
         </button>
         <button class="lock-btn" data-act="unlock" title="退出展示">${lockIcon()}</button>
       </header>
-      ${noticeHTML}
+      ${noticeTop}
       ${tonightHTML}
       ${n ? `<main class="board ${cols}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
         : '<div class="empty-board">今天还没有布置作业</div>'}
+      ${noticeBottom}
       <footer class="dsp-foot">
         <span>共 ${sum.subjects} 科 · ${sum.items} 项</span>
         ${disp.showMinutes && totalMin ? `<span>预计 ${totalMin} 分钟</span>` : ''}
