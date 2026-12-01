@@ -77,6 +77,17 @@ export function lastRange(draft) {
   return null;
 }
 
+/** 把一次按键写进指定的范围块 */
+export function applyKey(tk, k) {
+  if (!tk) return;
+  if (k === 'back') { tk.num = tk.num.slice(0, -1); return; }
+  if (k === 'clear') { tk.num = ''; return; }
+  if (tk.num.length >= 14) return;
+  if (k === '-' && (tk.num === '' || tk.num.endsWith('-'))) return;
+  if (k === '、' && (tk.num === '' || tk.num.endsWith('、'))) return;
+  tk.num += k;
+}
+
 /** 数字键只允许 0-9 - 、，写进最后一个范围块；没有就新建一块 */
 export function pressKey(draft, k) {
   let tk = lastRange(draft);
@@ -84,12 +95,7 @@ export function pressKey(draft, k) {
     pushRange(draft, draft.lastPrefix || prefixes()[0]?.id || 'p');
     tk = lastRange(draft);
   }
-  if (k === 'back') { tk.num = tk.num.slice(0, -1); return; }
-  if (k === 'clear') { tk.num = ''; return; }
-  if (tk.num.length >= 14) return;
-  if (k === '-' && (tk.num === '' || tk.num.endsWith('-'))) return;
-  if (k === '、' && (tk.num === '' || tk.num.endsWith('、'))) return;
-  tk.num += k;
+  applyKey(tk, k);
 }
 
 /** 从一句话里粗略推断作业类型，给手动输入的条目兜底 */

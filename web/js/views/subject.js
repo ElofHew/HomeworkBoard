@@ -1,6 +1,6 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
-  subjectById, types, marks, prefixes, editor, itemMarks,
+  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
@@ -8,7 +8,7 @@ import {
 } from '../util.js';
 import {
   emptyDraft, buildText, partsOf, pushToken, pushRange, removeToken,
-  pressKey, isDraftReady, guessType, estimateMinutes, lastRange,
+  pressKey, applyKey, isDraftReady, guessType, estimateMinutes, lastRange,
 } from '../compose.js';
 import { toast, openModal, confirmDialog } from '../ui.js';
 
@@ -16,6 +16,7 @@ let draft = emptyDraft();
 let subjectId = 'chinese';
 let manual = false;
 let editingId = null;
+let selTok = null;
 let rootEl = null;
 
 const date = () => todayStr();
@@ -49,7 +50,24 @@ function startEdit(id) {
   const it = getItems(date(), subjectId).find((x) => x.id === id);
   if (!it) return;
   editingId = id;
-  manual = false;
+  // 直接写出来的条目，改的时候也回到直接写，避免被拆成积木
+  const onlyCustom = Array.isArray(it.tokens) && it.tokens.length === 1 && it.tokens[0].kind === 'custom';
+  manual = it.manual === true || !Array.isArray(it.tokens) || onlyCustom;
+  if (manual) {
+    draft = {
+      ...emptyDraft(date()),
+      type: it.type,
+      marks: itemMarks(it).slice(),
+      due: it.due,
+      slot: it.slot || '',
+      minutes: it.minutes ? String(it.minutes) : '',
+    };
+    render(rootEl);
+    const ta = rootEl.querySelector('#manual-input');
+    if (ta) { ta.value = it.text; ta.focus(); }
+    toast('已载入，改完点「保存修改」');
+    return;
+  }
   draft = {
     ...emptyDraft(date()),
     tokens: tokensOf(it),
@@ -67,6 +85,43 @@ function stopEdit() {
   editingId = null;
   draft = emptyDraft(date());
   render(rootEl);
+}
+
+/** 删掉一块（可撤销） */
+function dropToken(id) {
+  const removed = removeToken(draft, id);
+  if (selTok === id) selTok = null;
+  refreshDraftUI();
+  if (!removed) return;
+  toast('已删掉一块', {
+    label: '放回',
+    onClick: () => { draft.tokens.push(removed); refreshDraftUI(); },
+  });
+}
+
+/** 改一块自定义积木：只改这一块，其它块和顺序都不动 */
+function editCustom(tk) {
+  openModal(
+    `<h3>改这一块</h3>
+     <textarea class="notice-input" id="tok-input">${esc(tk.text)}</textarea>
+     <div class="modal-actions">
+       <button class="btn ghost" data-k="cancel">取消</button>
+       <button class="btn primary" data-k="ok">保存</button>
+     </div>`,
+    (box, close) => {
+      const ta = box.querySelector('#tok-input');
+      setTimeout(() => { ta.focus(); ta.select(); }, 30);
+      const commit = () => {
+        const v = ta.value.trim();
+        close();
+        if (!v) return;
+        tk.text = v;
+        refreshDraftUI();
+      };
+      box.querySelector('[data-k="ok"]').onclick = commit;
+      box.querySelector('[data-k="cancel"]').onclick = () => close();
+    }
+  );
 }
 
 function sortedItems() {
@@ -87,8 +142,11 @@ function previewHTML() {
   for (const p of parts) {
     const text = String(p.text || '').trim();
     if (prev && needsSpace(prev, text)) out += ' ';
-    out += `<span class="tok${p.empty ? ' is-empty' : ''}" data-blk="${p.kind}" data-tok="${p.id}"
-      title="点一下删掉这块">${esc(text)}</span>`;
+    const cls = ['tok'];
+    if (p.empty) cls.push('is-empty');
+    if (selTok === p.id) cls.push('is-sel');
+    out += `<span class="${cls.join(' ')}" data-blk="${p.kind}" data-tok="${p.id}"
+      >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
     if (!p.empty) prev = text;
   }
   return out;
@@ -141,7 +199,7 @@ function itemRow(it) {
     const m = marks().find((x) => x.id === id);
     return m ? `<span class="pill ${id === 'submit' ? 'sub' : ''}">${esc(m.name)}</span>` : '';
   }).join('')}
-      <span class="pill">${mins}′</span>
+      ${estimateOn() ? `<span class="pill">${mins}′</span>` : ''}
     </span>
     <button class="icon-btn" data-del="${it.id}" title="删除">×</button>
   </div>`;
@@ -190,13 +248,13 @@ function flagsHTML() {
       ${slotChips}
       <input type="date" class="due-date" id="due-pick" value="${draft.due}">
     </div>
-    <div class="flag-line">
+    ${estimateOn() ? `<div class="flag-line">
       <span class="flag-label">用时</span>
       <input class="minute-input" id="minutes" type="number" inputmode="numeric"
              min="0" max="180" step="5" value="${esc(draft.minutes)}"
              placeholder="${est ? `≈${est}` : '—'}">
       <span class="dim">分钟，留空自动估算</span>
-    </div>`;
+    </div>` : ''}`;
 }
 
 function numpadHTML() {
@@ -282,6 +340,16 @@ export function render(root) {
 
   mountHalfLayer();
 
+  const pvEl = root.querySelector('#pv');
+  pvEl?.addEventListener('dblclick', (e) => {
+    const tok = e.target.closest('[data-tok]');
+    if (!tok) return;
+    const tk = draft.tokens.find((x) => x.id === tok.dataset.tok);
+    if (!tk) return;
+    if (tk.kind === 'custom') editCustom(tk);
+    else dropToken(tk.id);
+  });
+
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
   root.querySelector('#build-area').hidden = manual;
@@ -317,6 +385,7 @@ function syncAddBtn() {
 }
 
 function refreshDraftUI() {
+  if (selTok && !draft.tokens.some((tk) => tk.id === selTok)) selTok = null;
   const pv = rootEl.querySelector('#pv');
   if (pv) pv.innerHTML = previewHTML();
 
@@ -421,8 +490,9 @@ function addCurrent() {
     needCheck: draft.marks.includes('selfcheck'),
     due: draft.due,
     slot: draft.slot || '',
-    minutes: draft.minutes ? Number(draft.minutes) : null,
-    tokens: draft.tokens.map((t) => ({ kind: t.kind, text: t.text, prefix: t.prefix, num: t.num })),
+    minutes: estimateOn() && draft.minutes ? Number(draft.minutes) : null,
+    manual,
+    tokens: manual ? [] : draft.tokens.map((t) => ({ kind: t.kind, text: t.text, prefix: t.prefix, num: t.num })),
   };
 
   if (editingId) {
@@ -574,21 +644,33 @@ export function onClick(e) {
     return;
   }
 
+  const tokDel = t.closest('[data-tokdel]');
+  if (tokDel) { dropToken(tokDel.dataset.tokdel); return; }
+
   const tok = t.closest('[data-tok]');
   if (tok) {
-    const removed = removeToken(draft, tok.dataset.tok);
+    const id = tok.dataset.tok;
+    const tk = draft.tokens.find((x) => x.id === id);
+    if (!tk) return;
+    if (tk.kind === 'custom') { editCustom(tk); return; }
+    selTok = selTok === id ? null : id;
+    if (selTok && tk.kind === 'range') draft.lastPrefix = tk.prefix;
     refreshDraftUI();
-    if (removed) {
-      toast('已删掉一块', {
-        label: '放回',
-        onClick: () => { draft.tokens.push(removed); refreshDraftUI(); },
-      });
-    }
     return;
   }
 
+  // 点预览空白处取消选中
+  if (t.closest('#pv')) { selTok = null; refreshDraftUI(); return; }
+
   const key = t.closest('[data-key]');
-  if (key) { pressKey(draft, key.dataset.key); refreshDraftUI(); pulseRange(); return; }
+  if (key) {
+    const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'range');
+    if (sel) applyKey(sel, key.dataset.key);
+    else pressKey(draft, key.dataset.key);
+    refreshDraftUI();
+    pulseRange();
+    return;
+  }
 
   const ty = t.closest('[data-seg="type"] [data-type]');
   if (ty) { draft.type = ty.dataset.type; refreshFlags(); return; }
