@@ -32,7 +32,7 @@ function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5' },
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0 },
       display: { scale: 1, showMinutes: false, bg: '' },
       notice: { pos: 'top', scale: 1, bg: '' },
     },
@@ -44,7 +44,7 @@ function defaults() {
 function mergeEditor(src) {
   const d = defaultEditor();
   if (!src || typeof src !== 'object') return d;
-  const out = { ...d };
+  const out = { ...d, ...src };
   for (const key of ['actions', 'materials', 'extras', 'prefixes', 'types', 'marks']) {
     if (Array.isArray(src[key])) out[key] = src[key];
   }
@@ -57,6 +57,18 @@ function mergeEditor(src) {
     max: Number.isFinite(m.max) && m.max > 0 ? m.max : d.minutes.max,
   };
   return out;
+}
+
+const EDITOR_MIGRATION = 'alpha-1.1';
+
+/** 一次性把老配置对齐到新的默认词表：去掉「听力」，补上中文范围前缀 */
+function migrateEditor(ed) {
+  if (ed.migrate === EDITOR_MIGRATION) return;
+  ed.materials = (ed.materials || []).filter((m) => m !== '听力');
+  for (const p of DEFAULT_PREFIXES) {
+    if (!ed.prefixes.some((x) => x.label === p.label)) ed.prefixes.push({ ...p });
+  }
+  ed.migrate = EDITOR_MIGRATION;
 }
 
 let S = null;
@@ -86,6 +98,7 @@ export function load() {
     }));
 
   S.settings.editor = mergeEditor(S.settings.editor);
+  migrateEditor(S.settings.editor);
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
@@ -146,6 +159,10 @@ export function applyUi() {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   root.style.setProperty('--ui-scale', String(clamp(Number(u.scale) || 1, 0.75, 1.4)));
   root.style.setProperty('--text-scale', String(clamp(Number(u.text) || 1, 0.85, 1.4)));
+  const half = [50, 65, 80].includes(Number(u.half)) ? Number(u.half) : 0;
+  root.style.setProperty('--half-k', String(half ? half / 100 : 1));
+  if (half) root.dataset.half = String(half);
+  else delete root.dataset.half;
   const accent = /^#[0-9a-fA-F]{6}$/.test(u.accent || '') ? u.accent : '#185FA5';
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));

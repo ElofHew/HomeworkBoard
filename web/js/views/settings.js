@@ -31,10 +31,12 @@ function chipListEditor(key, list) {
       <button class="etag-txt" data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字">${esc(v)}</button>
       <button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>
     </span>`).join('');
-  return `<div class="etags" id="ed-${key}">
-      ${tags}
-      <input class="einput eadd" id="add-${key}" placeholder="加一块">
-      <button class="btn small" data-add-list="${key}">添加</button>
+  return `<div id="ed-${key}">
+      <div class="etags">${tags}</div>
+      <div class="erow add">
+        <input class="einput eadd" id="add-${key}" placeholder="加一块">
+        <button class="btn small" data-add-list="${key}">添加</button>
+      </div>
     </div>`;
 }
 
@@ -165,6 +167,13 @@ function uiSection() {
         <input type="range" min="0.9" max="1.3" step="0.05" value="${Number(u.text) || 1}" data-ui="text" class="erange">
         <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="text">回到 100%</button>
+      </div>`)}
+    ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
+      <div class="erow pfx">
+        <div class="seg" data-seg="half">
+          ${[['0', '关'], ['50', '50%'], ['65', '65%'], ['80', '80%']].map(([v, label]) =>
+    `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
+        </div>
       </div>`)}
     ${group('配色方案', '', `
       <div class="erow pfx">
@@ -338,6 +347,12 @@ export function render(root) {
       <div class="set-body" id="set-body">${body}</div>
     </div>`;
 
+  const scaleSlider = root.querySelector('[data-ui="scale"]');
+  if (scaleSlider) {
+    scaleSlider.addEventListener('pointerdown', () => { scaleHeld = true; });
+    bindScalePointer();
+  }
+
   const pin = root.querySelector('#pin');
   pin?.addEventListener('change', () => {
     const v = (pin.value || '').replace(/\D/g, '').slice(0, 4);
@@ -440,11 +455,14 @@ export function onInput(e) {
   }
 
   if (d.ui === 'scale' || d.ui === 'text') {
-    st.settings.ui[d.ui] = num(el.value, 1);
+    const v = num(el.value, 1);
+    st.settings.ui[d.ui] = v;
     const tag = rootEl.querySelector(`#ui-${d.ui}-val`);
-    if (tag) tag.textContent = `${Math.round(num(el.value, 1) * 100)}%`;
-    applyUi();
+    if (tag) tag.textContent = `${Math.round(v * 100)}%`;
     save();
+    // 页面缩放牵一发动全身：拖的时候只更新数字，松手或停手 0.5s 后再应用
+    if (d.ui === 'text') applyUi();
+    else scheduleScaleApply();
     return;
   }
 
@@ -488,6 +506,31 @@ export function onInput(e) {
     st.settings.notice.bg = el.value;
     save();
   }
+}
+
+/* ---------- 缩放滑动 ---------- */
+
+let scaleHeld = false;
+let scaleTimer = 0;
+let pointerBound = false;
+
+function scheduleScaleApply() {
+  if (scaleHeld) return;
+  clearTimeout(scaleTimer);
+  scaleTimer = setTimeout(() => applyUi(), 500);
+}
+
+function bindScalePointer() {
+  if (pointerBound) return;
+  pointerBound = true;
+  const release = () => {
+    if (!scaleHeld) return;
+    scaleHeld = false;
+    clearTimeout(scaleTimer);
+    applyUi();
+  };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
 }
 
 /* ---------- 点击 ---------- */
@@ -587,6 +630,16 @@ export function onClick(e) {
     const tag = rootEl.querySelector('#scale-val');
     if (tag) tag.textContent = `${Math.round(v * 100)}%`;
     save();
+    return;
+  }
+
+  const halfBtn = e.target.closest('[data-half]');
+  if (halfBtn) {
+    const v = Number(halfBtn.dataset.half) || 0;
+    state().settings.ui.half = v;
+    applyUi();
+    save();
+    rootEl.querySelectorAll('[data-half]').forEach((b) => b.classList.toggle('on', b === halfBtn));
     return;
   }
 

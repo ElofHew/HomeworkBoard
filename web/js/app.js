@@ -60,6 +60,9 @@ function render() {
   root.oninput = onEdit;
   root.onchange = onEdit;
 
+  // 半高模式只作用于编辑器页
+  root.classList.toggle('is-subject', route.name === 'subject');
+
   // 每次切页重放一次入场动效
   root.classList.remove('view-enter');
   void root.offsetWidth;

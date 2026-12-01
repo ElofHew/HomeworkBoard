@@ -571,7 +571,13 @@ button {
   border: 1px dashed var(--line-strong);
   color: var(--text-2);
 }
-.chip.slot.on { border-style: solid; border-color: transparent; }
+.chip.slot.on {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-style: solid;
+  border-color: transparent;
+  font-weight: 500;
+}
 
 .minute-input {
   font: inherit;
@@ -1303,6 +1309,38 @@ body, .bar, .statusbar, .preview, .chiprow, .flags, .setting,
 .notice-row { display: flex; flex-direction: column; gap: 0.3rem; }
 .notice-item { min-height: 5.2rem; }
 .notice-row-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 0.2rem; }
+
+
+/* 处置行的动态说明 */
+.mark-preview { font-size: 0.78rem; color: var(--text-3); }
+
+/* 半高模式：整个编辑器缩放到屏幕下部，上半部分留白，站着也够得着 */
+html[data-half] body { overflow: hidden; }
+html[data-half] #app.is-subject {
+  width: calc(100% / var(--half-k));
+  margin-left: calc(50% - 50% / var(--half-k));
+  transform: scale(var(--half-k));
+  transform-origin: 50% 100%;
+}
+
+
+/* 矮屏（1280×720 这类）：把积木和键盘压紧，保证不用滚动也能全看见 */
+@media (max-height: 800px) {
+  .chiprow { padding: 0.3rem 0.5rem; }
+  .chiprow-scroll { gap: 0.3rem; }
+  .chip { min-height: 1.9rem; padding: 0 0.58rem; font-size: 0.84rem; }
+  .row-label { font-size: 0.68rem; width: 2.8em; }
+  .build-tools { gap: 0.3rem; }
+  .key { font-size: 0.92rem; }
+  .key.num { font-size: 1.05rem; }
+  .numpad { grid-auto-rows: minmax(2rem, 2.5rem); gap: 0.28rem; }
+  #build-area { gap: 0.5rem; }
+  .preview { padding: 0.45rem 0.7rem; }
+  .preview-text { font-size: calc(1.35rem * var(--text-scale, 1)); }
+  .big-add { min-height: 2.7rem; }
+  .flag-line { gap: 0.3rem; }
+  .chip.mk, .chip.slot { min-height: 1.9rem; }
+}
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */
