@@ -52,7 +52,7 @@ export const DEFAULT_ACTIONS = [
 
 export const DEFAULT_MATERIALS = [
   '练习册', '导学案', '试卷', '周测卷', '错题本', '课本',
-  '听力', '单词', '课后题', '笔记本', '作业本', '限时练',
+  '单词', '课后题', '笔记本', '作业本', '限时练',
 ];
 
 /** 补充：把前后内容连起来的虚词与标点 */
@@ -70,6 +70,9 @@ export const DEFAULT_PREFIXES = [
   { id: 'lesson', label: '第…课',  before: '第',    after: '课' },
   { id: 'set',    label: '第…套',  before: '第',    after: '套' },
   { id: 'unit',   label: 'Unit',   before: 'Unit ', after: '' },
+  { id: 'pagecn', label: '第…页',  before: '第',    after: '页' },
+  { id: 'qcn',    label: '第…题',  before: '第',    after: '题' },
+  { id: 'unitcn', label: '第…单元', before: '第',   after: '单元' },
 ];
 
 /** 造句积木的代表色（预览里也用它） */

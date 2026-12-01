@@ -165,6 +165,10 @@ function flagsHTML() {
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(buildText(draft), draft.type);
+  const picked = draft.marks
+    .map((id) => marks().find((m) => m.id === id)?.name)
+    .filter(Boolean);
+  const markText = picked.length ? picked.join(' + ') : '无需处置';
   return `
     <div class="flag-line">
       <span class="flag-label">类型</span>
@@ -177,7 +181,7 @@ function flagsHTML() {
       <div class="flag-chips">
         ${marks().map((m) => `<button class="chip mk ${draft.marks.includes(m.id) ? 'on' : ''}"
           data-mark="${esc(m.id)}">${esc(m.name)}</button>`).join('')}
-        <span class="dim">都不选＝无</span>
+        <span class="dim mark-preview">＝ ${esc(markText)}</span>
       </div>
     </div>
     <div class="flag-line">
@@ -322,6 +326,10 @@ function refreshDraftUI() {
   const minInput = rootEl.querySelector('#minutes');
   if (minInput && !draft.minutes) {
     const est = estimateMinutes(buildText(draft), draft.type);
+  const picked = draft.marks
+    .map((id) => marks().find((m) => m.id === id)?.name)
+    .filter(Boolean);
+  const markText = picked.length ? picked.join(' + ') : '无需处置';
     minInput.placeholder = est ? `≈${est}` : '—';
   }
   syncAddBtn();
