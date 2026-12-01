@@ -31,7 +31,7 @@ function chipListEditor(key, list) {
       <button class="etag-txt" data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字">${esc(v)}</button>
       <button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>
     </span>`).join('');
-  return `<div class="etags">
+  return `<div class="etags" id="ed-${key}">
       ${tags}
       <input class="einput eadd" id="add-${key}" placeholder="加一块">
       <button class="btn small" data-add-list="${key}">添加</button>
@@ -45,11 +45,12 @@ function prefixEditor() {
       <input class="einput w-sm" data-pfx="${i}" data-field="after" value="${esc(p.after)}" placeholder="后">
       <button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>
     </div>`).join('');
-  return `${rows}
+  return `<div class="elist" id="ed-prefixes">${rows}
     <div class="erow add">
       <button class="btn small" data-add-list="prefixes">添加范围</button>
-      <span class="dim">前/后夹住数字，例如「第」+ 45-60 +「张」</span>
-    </div>`;
+      <span class="dim">前/后夹住数字，如「第」+ 45-60 +「张」</span>
+    </div>
+  </div>`;
 }
 
 function typeEditor() {
@@ -58,9 +59,10 @@ function typeEditor() {
       <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字">
       <button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>
     </div>`).join('');
-  return `${rows}
+  return `<div class="elist" id="ed-types">${rows}
     <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
-    <span class="dim">小方块里只放一个字，如「书」「读」</span></div>`;
+    <span class="dim">小方块里只放一个字</span></div>
+  </div>`;
 }
 
 function markEditor() {
@@ -68,9 +70,10 @@ function markEditor() {
       <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名">
       <button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>
     </div>`).join('');
-  return `${rows}
+  return `<div class="elist" id="ed-marks">${rows}
     <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
-    <span class="dim">都不勾就等于「无」</span></div>`;
+    <span class="dim">都不勾就等于「无」</span></div>
+  </div>`;
 }
 
 function minuteEditor() {
@@ -149,21 +152,21 @@ function uiSection() {
   const u = state().settings.ui;
   const accents = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
   return `
-    ${group('页面缩放', '整页的字号、间距一起缩放，投影和触摸屏都适用', `
+    ${group('页面缩放', '', `
       <div class="erow pfx">
         <span class="elabel">缩放</span>
         <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(u.scale) || 1}" data-ui="scale" class="erange">
         <b id="ui-scale-val">${Math.round((Number(u.scale) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="scale">回到 100%</button>
       </div>`)}
-    ${group('文字大小', '只放大预览的句子和右侧的作业条目，不动版面', `
+    ${group('文字大小', '', `
       <div class="erow pfx">
         <span class="elabel">文字</span>
         <input type="range" min="0.9" max="1.3" step="0.05" value="${Number(u.text) || 1}" data-ui="text" class="erange">
         <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="text">回到 100%</button>
       </div>`)}
-    ${group('配色方案', '强调色用在按钮、选中态和高亮上', `
+    ${group('配色方案', '', `
       <div class="erow pfx">
         ${accents.map((c) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
           data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
@@ -174,14 +177,14 @@ function uiSection() {
 
 function editorSection() {
   return `
-    ${group('积木颜色', '左边积木行和预览共用', `<div class="erow-list">${colorEditor()}</div>`)}
-    ${group('行为', '点一下往句子里追加一块', chipListEditor('actions', editor().actions))}
+    ${group('积木颜色', '', `<div class="erow-list">${colorEditor()}</div>`)}
+    ${group('行为', '', chipListEditor('actions', editor().actions))}
     ${group('材料', '', chipListEditor('materials', editor().materials))}
-    ${group('补充', '连词与标点，用来衔接前后', chipListEditor('extras', editor().extras))}
+    ${group('补充', '', chipListEditor('extras', editor().extras))}
     ${group('范围', '', prefixEditor())}
     ${group('类型', '', typeEditor())}
     ${group('处置', '', markEditor())}
-    ${group('用时估算', '课代表不填时用这套规则算', minuteEditor())}
+    ${group('用时估算', '', minuteEditor())}
     <div class="erow add">
       <button class="btn" data-act="editor-reset">恢复默认积木</button>
     </div>`;
@@ -216,11 +219,37 @@ function boardSection() {
                value="${esc(state().settings.pin)}">
         <span class="dim">最多 4 位</span>
       </div>`)}
-    ${group('科目', '改名字、换颜色、停用或新增（比如浙江的「技术」）', `
-      <div class="erow-list">${subjectRows()}</div>
+    ${group('科目', '', `
+      <div class="erow-list" id="ed-subjects">${subjectRows()}</div>
       <div class="erow add">
         <input class="einput" id="new-subj" placeholder="新科目名">
         <button class="btn small" data-act="subj-add">添加科目</button>
+      </div>`)}`;
+}
+
+function noticeSection() {
+  const n = state().settings.notice;
+  const pos = [
+    ['top', '顶部'], ['bottom', '底部'], ['none', '不显示'],
+  ];
+  return `
+    ${group('显示位置', '', `
+      <div class="erow pfx">
+        <div class="seg" data-notice="pos">
+          ${pos.map(([v, label]) => `<button data-notice-pos="${v}" class="${n.pos === v ? 'on' : ''}">${label}</button>`).join('')}
+        </div>
+        <span class="dim">通知在「班级通知」里编辑</span>
+      </div>`)}
+    ${group('字号', '', `
+      <div class="erow pfx">
+        <input type="range" min="0.8" max="1.5" step="0.05" value="${Number(n.scale) || 1}" data-notice="scale" class="erange">
+        <b id="notice-scale-val">${Math.round((Number(n.scale) || 1) * 100)}%</b>
+        <button class="btn small" data-notice-preset="1">回到 100%</button>
+      </div>`)}
+    ${group('背景色', '', `
+      <div class="erow pfx">
+        <input type="color" class="ecolor" data-notice="bg" value="${esc(n.bg || '#E6F1FB')}">
+        <button class="btn small" data-act="notice-bg-reset">用主题色</button>
       </div>`)}`;
 }
 
@@ -282,6 +311,7 @@ const SECTIONS = [
   ['ui', '界面', uiSection],
   ['editor', '编辑器', editorSection],
   ['board', '展示屏', boardSection],
+  ['notice', '通知', noticeSection],
   ['data', '数据', dataSection],
   ['about', '关于', aboutSection],
 ];
@@ -336,16 +366,23 @@ export function render(root) {
   });
 }
 
-/** 结构变化（增删条目）后重画，保留滚动位置 */
-function rerender() {
-  const bodyEl = rootEl.querySelector('#set-body');
-  const top = bodyEl ? bodyEl.scrollTop : 0;
-  render(rootEl);
-  const next = rootEl.querySelector('#set-body');
-  if (next) next.scrollTop = top;
+/** 只替换某个小组件，不重画整页——整页重绘会闪一下，滚动也会顿 */
+function refresh(selector, html) {
+  const el = rootEl.querySelector(selector);
+  if (el) el.outerHTML = html;
+}
+
+/** 增删词表条目后，只重画那一组 */
+function refreshListEditor(key) {
+  if (key === 'prefixes') refresh('#ed-prefixes', prefixEditor());
+  else if (key === 'types') refresh('#ed-types', typeEditor());
+  else if (key === 'marks') refresh('#ed-marks', markEditor());
+  else refresh(`#ed-${key}`, chipListEditor(key, editor()[key]));
 }
 
 /* ---------- 输入 ---------- */
+
+const themeBg = () => (document.documentElement.dataset.theme === 'dark' ? '#14151A' : '#F4F3EF');
 
 const num = (v, fallback = 0) => {
   const n = Number(v);
@@ -436,6 +473,20 @@ export function onInput(e) {
   if (d.disp === 'bg') {
     st.settings.display.bg = el.value;
     save();
+    return;
+  }
+
+  if (d.notice === 'scale') {
+    st.settings.notice.scale = num(el.value, 1);
+    const tag = rootEl.querySelector('#notice-scale-val');
+    if (tag) tag.textContent = `${Math.round(num(el.value, 1) * 100)}%`;
+    save();
+    return;
+  }
+
+  if (d.notice === 'bg') {
+    st.settings.notice.bg = el.value;
+    save();
   }
 }
 
@@ -493,7 +544,7 @@ export function onClick(e) {
           if (!v || v === cur) return;
           list[i] = v;
           save();
-          rerender();
+          refreshListEditor(editTag.dataset.editList);
         };
         box.querySelector('[data-k="ok"]').onclick = commit;
         box.querySelector('[data-k="cancel"]').onclick = () => close();
@@ -516,18 +567,46 @@ export function onClick(e) {
 
   const uiReset = e.target.closest('[data-ui-reset]');
   if (uiReset) {
-    state().settings.ui[uiReset.dataset.uiReset] = 1;
+    const key = uiReset.dataset.uiReset;
+    state().settings.ui[key] = 1;
     applyUi();
+    const slider = rootEl.querySelector(`[data-ui="${key}"]`);
+    if (slider) slider.value = '1';
+    const tag = rootEl.querySelector(`#ui-${key}-val`);
+    if (tag) tag.textContent = '100%';
     save();
-    rerender();
     return;
   }
 
   const dispPreset = e.target.closest('[data-disp-preset]');
   if (dispPreset) {
-    state().settings.display.scale = num(dispPreset.dataset.dispPreset, 1);
+    const v = num(dispPreset.dataset.dispPreset, 1);
+    state().settings.display.scale = v;
+    const slider = rootEl.querySelector('[data-disp="scale"]');
+    if (slider) slider.value = String(v);
+    const tag = rootEl.querySelector('#scale-val');
+    if (tag) tag.textContent = `${Math.round(v * 100)}%`;
     save();
-    rerender();
+    return;
+  }
+
+  const noticePos = e.target.closest('[data-notice-pos]');
+  if (noticePos) {
+    state().settings.notice.pos = noticePos.dataset.noticePos;
+    rootEl.querySelectorAll('[data-notice-pos]').forEach((b) => b.classList.toggle('on', b === noticePos));
+    save();
+    return;
+  }
+
+  const noticePreset = e.target.closest('[data-notice-preset]');
+  if (noticePreset) {
+    const v = num(noticePreset.dataset.noticePreset, 1);
+    state().settings.notice.scale = v;
+    const slider = rootEl.querySelector('[data-notice="scale"]');
+    if (slider) slider.value = String(v);
+    const tag = rootEl.querySelector('#notice-scale-val');
+    if (tag) tag.textContent = `${Math.round(v * 100)}%`;
+    save();
     return;
   }
 
@@ -537,7 +616,7 @@ export function onClick(e) {
     if (Array.isArray(list) && list.length > 1) {
       list.splice(Number(del.dataset.idx), 1);
       save();
-      rerender();
+      refreshListEditor(del.dataset.delList);
     } else {
       toast('至少留一块');
     }
@@ -563,7 +642,7 @@ export function onClick(e) {
       eds[key].push(v);
     }
     save();
-    rerender();
+    refreshListEditor(key);
     return;
   }
 
@@ -594,7 +673,7 @@ export function onClick(e) {
       const list = state().settings.subjects;
       list.splice(list.findIndex((x) => x.id === id), 1);
       save();
-      rerender();
+      refresh('#ed-subjects', subjectRows());
     });
     return;
   }
@@ -631,7 +710,8 @@ export function onClick(e) {
       eds.minutes = clone(DEFAULT_MINUTES);
       applyColors();
       save();
-      rerender();
+      const pane = rootEl.querySelector('[data-pane="editor"]');
+      if (pane) pane.innerHTML = editorSection();
       toast('已恢复默认');
     });
     return;
@@ -649,15 +729,24 @@ export function onClick(e) {
       on: true,
     });
     save();
-    rerender();
+    refresh('#ed-subjects', subjectRows());
     toast(`已添加「${name}」`);
     return;
   }
 
   if (act === 'bg-reset') {
     state().settings.display.bg = '';
+    const picker = rootEl.querySelector('[data-disp="bg"]');
+    if (picker) picker.value = themeBg();
     save();
-    rerender();
+    return;
+  }
+
+  if (act === 'notice-bg-reset') {
+    state().settings.notice.bg = '';
+    const picker = rootEl.querySelector('[data-notice="bg"]');
+    if (picker) picker.value = themeBg();
+    save();
     return;
   }
 
