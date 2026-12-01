@@ -544,6 +544,12 @@ export function onClick(e) {
       p.hidden = p.dataset.pane !== section;
     });
     rootEl.querySelector('#set-body').scrollTop = 0;
+    const pane = rootEl.querySelector(`[data-pane="${section}"]`);
+    if (pane) {
+      pane.classList.remove('pane-in');
+      void pane.offsetWidth;
+      pane.classList.add('pane-in');
+    }
     return;
   }
 

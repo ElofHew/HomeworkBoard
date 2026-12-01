@@ -280,6 +280,8 @@ export function render(root) {
       </aside>
     </div>`;
 
+  mountHalfLayer();
+
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
   root.querySelector('#build-area').hidden = manual;
@@ -353,6 +355,48 @@ function refreshList(newIds = []) {
   }
 }
 
+/* ---------- 半高模式 ---------- */
+
+/** 半高时，上方那块空白是可以点的：点一下临时展开成全屏，右下角给个收回按钮 */
+function mountHalfLayer() {
+  document.querySelectorAll('.half-layer').forEach((el) => el.remove());
+  if (!document.documentElement.dataset.half) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'half-layer';
+  wrap.innerHTML = `<div class="half-peek" data-peek="on" title="点一下临时展开"></div>
+    <button class="half-back" data-peek="off">收回下半屏</button>`;
+  wrap.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-peek]');
+    if (!t) return;
+    if (t.dataset.peek === 'on') document.documentElement.dataset.halfPeek = '1';
+    else delete document.documentElement.dataset.halfPeek;
+  });
+  document.body.appendChild(wrap);
+}
+
+/* ---------- 动效 ---------- */
+
+/** 预览条在加入/保存后轻轻弹一下 */
+function bumpPreview() {
+  const pv = rootEl.querySelector('.preview');
+  if (!pv) return;
+  pv.classList.remove('is-bump');
+  void pv.offsetWidth;
+  pv.classList.add('is-bump');
+  setTimeout(() => pv.classList.remove('is-bump'), 320);
+}
+
+/** 按数字键时，让正在写入的那个范围块闪一下 */
+function pulseRange() {
+  const toks = rootEl.querySelectorAll('.tok[data-blk="range"]');
+  const tok = toks[toks.length - 1];
+  if (!tok) return;
+  tok.classList.remove('is-pulse');
+  void tok.offsetWidth;
+  tok.classList.add('is-pulse');
+  setTimeout(() => tok.classList.remove('is-pulse'), 320);
+}
+
 /* ---------- 动作 ---------- */
 
 function addCurrent() {
@@ -410,6 +454,7 @@ function addCurrent() {
     refreshFlags();
   }
   refreshList([item.id]);
+  bumpPreview();
   toast('已加入');
 }
 
@@ -543,7 +588,7 @@ export function onClick(e) {
   }
 
   const key = t.closest('[data-key]');
-  if (key) { pressKey(draft, key.dataset.key); refreshDraftUI(); return; }
+  if (key) { pressKey(draft, key.dataset.key); refreshDraftUI(); pulseRange(); return; }
 
   const ty = t.closest('[data-seg="type"] [data-type]');
   if (ty) { draft.type = ty.dataset.type; refreshFlags(); return; }

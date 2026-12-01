@@ -377,10 +377,11 @@ button {
   background: var(--surface-2);
   font-size: 0.88rem;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .chip.on { background: var(--accent); color: var(--accent-fg); font-weight: 500; }
-.chip:active { transform: scale(0.95); }
+.chip:active { transform: scale(0.9); }
 @media (hover: hover) {
   .chip:not(.on):hover { background: var(--surface-3); }
 }
@@ -1341,6 +1342,100 @@ html[data-half] #app.is-subject {
   .flag-line { gap: 0.3rem; }
   .chip.mk, .chip.slot { min-height: 1.9rem; }
 }
+
+
+/* 半高模式：上方空白可点，临时展开全屏；展开后给个收回按钮 */
+.half-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.half-peek {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: calc((1 - var(--half-k, 1)) * 100vh);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.half-peek::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3.2rem;
+  height: 0.25rem;
+  margin: -0.125rem 0 0 -1.6rem;
+  border-radius: 999px;
+  background: var(--text-3);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.half-peek:hover::after, .half-peek:active::after { opacity: 0.5; transform: none; }
+
+.half-back {
+  position: absolute;
+  left: 50%;
+  top: 0.7rem;
+  transform: translate(-50%, -8px);
+  min-height: 2rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.82rem;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+html[data-half-peek] .half-back { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+html[data-half-peek] .half-peek { display: none; }
+
+/* 临时展开时，编辑器回到满屏 */
+html[data-half][data-half-peek] #app.is-subject {
+  width: 100%;
+  margin-left: 0;
+  transform: none;
+}
+
+/* 预览条：加入一条后轻轻弹一下 */
+@keyframes previewBump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+.preview.is-bump { animation: previewBump 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
+
+/* 正在写入的范围块闪一下 */
+@keyframes tokPulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.tok.is-pulse { animation: tokPulse 0.26s ease-out; }
+
+/* 展示页顶部横条滑入 */
+@keyframes barIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.tonight, .notice-bar { animation: barIn 0.26s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+/* 设置分区切换时淡入 */
+@keyframes paneIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.set-pane.pane-in { animation: paneIn 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+/* 按键按下去的手感（积木的回弹写在 .chip 基础样式里） */
+.key:active { transform: scale(0.94); background: var(--surface-3); }
+.seg button:active { transform: scale(0.96); }
+
+/* 条目行悬停轻微抬起 */
+@media (hover: hover) {
+  .item-row:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
+  [data-theme="dark"] .item-row:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+}
+.item-row { transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */
