@@ -71,15 +71,4 @@ export function needsSpace(prev, next) {
   return !(CJK_END.test(prev) && CJK_HEAD.test(next));
 }
 
-export function joinTokens(tokens) {
-  let out = '';
-  for (const raw of tokens) {
-    const t = String(raw || '').trim();
-    if (!t) continue;
-    if (!out) { out = t; continue; }
-    out += (needsSpace(out, t) ? ' ' : '') + t;
-  }
-  return out;
-}
-
 export function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }

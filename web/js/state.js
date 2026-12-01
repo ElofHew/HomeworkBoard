@@ -119,10 +119,6 @@ export function save() {
   store.write(S);
 }
 
-export function setting(key) {
-  return state().settings[key];
-}
-
 export function setSetting(key, value) {
   state().settings[key] = value;
   save();
@@ -190,7 +186,6 @@ export function applyColors() {
 /* ---------- 配置读取 ---------- */
 
 export const editor = () => state().settings.editor;
-export const colors = () => editor().colors;
 export const types = () => editor().types;
 export const marks = () => editor().marks;
 export const prefixes = () => editor().prefixes;

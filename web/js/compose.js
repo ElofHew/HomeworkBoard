@@ -114,7 +114,3 @@ export function estimateMinutes(text, typeId) {
   return Math.min(max, Math.max(step, Math.round(raw / step) * step));
 }
 
-/** 一组作业的总估时 */
-export function itemsMinutes(items) {
-  return items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
-}
