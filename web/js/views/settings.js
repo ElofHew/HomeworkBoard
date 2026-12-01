@@ -80,23 +80,30 @@ function markEditor() {
 
 function minuteEditor() {
   const m = editor().minutes;
+  const on = state().settings.estimateOn !== false;
+  const dis = on ? '' : ' disabled';
   const rows = editor().types.map((t) => `<div class="erow pfx">
       <span class="elabel">${esc(t.name)}</span>
-      <input class="einput w-sm" type="number" data-min="base.${esc(t.id)}" value="${Number(m.base?.[t.id]) || 0}">
+      <input class="einput w-sm" type="number" data-min="base.${esc(t.id)}" value="${Number(m.base?.[t.id]) || 0}"${dis}>
       <span class="dim">分钟基础值</span>
     </div>`).join('');
-  return `${rows}
+  return `<div class="erow pfx">
+      <span class="elabel">估计</span>
+      <button class="switch ${on ? 'on' : ''}" id="est-on"></button>
+      <span class="dim">关掉后编辑器、列表、展示页都不再显示时间</span>
+    </div>
+    ${rows}
     <div class="erow pfx">
       <span class="elabel">每字</span>
-      <input class="einput w-sm" type="number" step="0.05" data-min="perChar" value="${m.perChar}">
+      <input class="einput w-sm" type="number" step="0.05" data-min="perChar" value="${m.perChar}"${dis}>
       <span class="dim">分钟／字</span>
     </div>
     <div class="erow pfx">
       <span class="elabel">取整</span>
-      <input class="einput w-sm" type="number" data-min="step" value="${m.step}">
+      <input class="einput w-sm" type="number" data-min="step" value="${m.step}"${dis}>
       <span class="dim">分钟</span>
       <span class="elabel">上限</span>
-      <input class="einput w-sm" type="number" data-min="max" value="${m.max}">
+      <input class="einput w-sm" type="number" data-min="max" value="${m.max}"${dis}>
       <span class="dim">分钟</span>
     </div>`;
 }
@@ -221,6 +228,14 @@ function boardSection() {
         <span class="elabel">用时</span>
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
         <span class="dim">在卡片和底部显示预计用时</span>
+      </div>`)}
+    ${group('排布方式', '', `
+      <div class="erow pfx">
+        <div class="seg" data-seg="layout">
+          <button data-layout="manual" class="${(state().settings.display.layout || 'manual') === 'manual' ? 'on' : ''}">手动拖动</button>
+          <button data-layout="smart" class="${state().settings.display.layout === 'smart' ? 'on' : ''}">智能排布</button>
+        </div>
+        <span class="dim">智能：条目多的科目排在前面</span>
       </div>`)}
     ${group('退出密码', '4 位数字，防止同学在展示模式下乱点；留空表示不设', `
       <div class="erow pfx">
@@ -636,6 +651,23 @@ export function onClick(e) {
     const tag = rootEl.querySelector('#scale-val');
     if (tag) tag.textContent = `${Math.round(v * 100)}%`;
     save();
+    return;
+  }
+
+  const layoutBtn = e.target.closest('[data-layout]');
+  if (layoutBtn) {
+    state().settings.display.layout = layoutBtn.dataset.layout;
+    save();
+    rootEl.querySelectorAll('[data-layout]').forEach((b) => b.classList.toggle('on', b === layoutBtn));
+    return;
+  }
+
+  const estBtn = e.target.closest('#est-on');
+  if (estBtn) {
+    state().settings.estimateOn = !(state().settings.estimateOn !== false);
+    save();
+    const pane = rootEl.querySelector('[data-pane="editor"]');
+    if (pane) pane.innerHTML = editorSection();
     return;
   }
 
