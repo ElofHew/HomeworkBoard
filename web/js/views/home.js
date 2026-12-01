@@ -1,4 +1,4 @@
-import { enabledSubjects, getDay, daySummary } from '../state.js';
+import { enabledSubjects, getDay, daySummary, estimateOn } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { todayStr, dateLabel, weekday, esc, dueText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
@@ -24,7 +24,9 @@ export function render(root) {
       ? items.map((i) => i.text).slice(0, 2).join('；')
       : '未布置';
     const keys = [...new Set(items.map((i) => `${i.due}|${i.slot || ''}`))].sort();
-    const mins = items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
+    const mins = estimateOn()
+      ? items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0)
+      : 0;
     const foot = filled
       ? `${items.length} 项 · ${keys.map((k) => dueText(...k.split('|'), date)).join(' / ')}${mins ? ` · 约 ${mins} 分` : ''}`
       : '点一下开始布置';
@@ -43,7 +45,7 @@ export function render(root) {
       <div class="bar-title">今日作业<span class="bar-sub">${dateLabel(date)} ${weekday(date)}</span></div>
       <div class="bar-spacer"></div>
       <button class="btn ghost" data-go="#/notice">班级通知</button>
-      <button class="btn primary" data-go="#/display" id="btn-show">展示全屏</button>
+      <button class="btn primary" data-go="#/display" id="btn-show">展示页</button>
       <button class="btn ghost" data-go="#/settings">设置</button>
     </header>
     <div class="grid-wrap">

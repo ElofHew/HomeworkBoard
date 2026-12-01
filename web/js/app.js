@@ -1,5 +1,4 @@
 import { load, applyTheme } from './state.js';
-import { goFullscreen } from './ui.js';
 import { init as initStorage, flush } from './storage.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
@@ -76,7 +75,6 @@ document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (!go) return;
   const target = go.dataset.go;
-  if (target === '#/display') goFullscreen();
   if (location.hash === target) render();
   else location.hash = target;
 });

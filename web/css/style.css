@@ -747,6 +747,13 @@ button {
 }
 .lock-btn svg { width: 1.3em; height: 1.3em; display: block; }
 .lock-btn:active { opacity: 1; background: var(--surface-2); }
+/* 返回按钮是文字，别被挤成竖排 */
+.lock-btn.wide {
+  width: auto;
+  padding: 0 0.7em;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
 
 .tonight {
   flex: none;
@@ -792,17 +799,24 @@ button {
   flex: 1;
   min-height: 0;
   font-size: calc(var(--dsp) * var(--fit, 1));
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: auto;
-  gap: 0.55em;
-  align-content: safe center;
+  /* 瀑布流：卡片各自按内容高度排，科目之间不再被拉齐留白 */
+  column-count: 3;
+  column-gap: 0.55em;
   overflow: hidden;
 }
-.board.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.board.cols-1 { grid-template-columns: minmax(0, 1fr); }
+.board.cols-2 { column-count: 2; }
+.board.cols-1 { column-count: 1; }
+.board.drag-on .card { cursor: grab; touch-action: none; }
+.card.dragging {
+  opacity: 0.92;
+  cursor: grabbing;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  transition: none;
+}
 
 .card {
+  break-inside: avoid;
+  margin: 0 0 0.55em;
   background: var(--c-bg);
   border-radius: 0.6em;
   padding: 0.55em 0.7em 0.6em;
@@ -1436,6 +1450,38 @@ html[data-half][data-half-peek] #app.is-subject {
   [data-theme="dark"] .item-row:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 }
 .item-row { transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease; }
+
+
+/* 预览里的积木：点一下选中，右上角小叉删除 */
+.preview-text .tok { position: relative; transition: box-shadow 0.15s ease, transform 0.12s ease; }
+.preview-text .tok.is-sel { box-shadow: 0 0 0 2px var(--accent); }
+/* 自定义块用虚线框，提示「这块可以点开改字」 */
+.preview-text .tok[data-blk="custom"] { outline: 1px dashed var(--blk-custom); outline-offset: -1px; }
+.preview-text .tok-x {
+  position: absolute;
+  top: -0.42em;
+  right: -0.42em;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+  font-size: 0.62em;
+  box-shadow: 0 0 0 1.5px var(--surface);
+  line-height: 1;
+  color: var(--accent-fg);
+  background: var(--accent);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.preview-text .tok:hover .tok-x,
+.preview-text .tok.is-sel .tok-x { display: inline-flex; }
+
+/* 锁定后可以点的地方就这些 */
+.view-display.is-locked .dsp-foot { opacity: 0.85; }
+
+/* 关掉用时估计后，公式输入不可用 */
+.einput[disabled] { opacity: 0.45; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

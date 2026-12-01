@@ -33,7 +33,8 @@ function defaults() {
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0 },
-      display: { scale: 1, showMinutes: false, bg: '' },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [] },
+      estimateOn: true,
       notice: { pos: 'top', scale: 1, bg: '' },
     },
     days: {},
@@ -101,6 +102,7 @@ export function load() {
   migrateEditor(S.settings.editor);
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   // 退出密码固定 4 位，历史数据里更长的直接截断
   S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
@@ -195,6 +197,11 @@ export const typeById = (id) => types().find((t) => t.id === id) || types()[0] |
 export const markById = (id) => marks().find((m) => m.id === id) || null;
 export const prefixById = (id) => prefixes().find((p) => p.id === id) || prefixes()[0] || { id: 'p', before: 'P', after: '' };
 export const subjectById = (id) => subjects().find((s) => s.id === id) || null;
+
+/** 用时估计总开关：关掉后编辑器、列表、展示页都不再显示时间 */
+export function estimateOn() {
+  return state().settings.estimateOn !== false;
+}
 
 export function enabledSubjects() {
   return subjects().filter((s) => s.on);
@@ -360,7 +367,7 @@ export function plainText(date) {
         }
         if (!ms.length) tags.push('不用交');
         if (it.type !== types()[0]?.id) tags.push(typeById(it.type).name);
-        if (it.minutes) tags.push(`约${it.minutes}分钟`);
+        if (it.minutes && estimateOn()) tags.push(`约${it.minutes}分钟`);
         lines.push(`  · ${it.text}${tags.length ? `（${tags.join('，')}）` : ''}`);
       }
     }
