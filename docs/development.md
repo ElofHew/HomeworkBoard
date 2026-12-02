@@ -1,0 +1,157 @@
+# 开发文档
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 外壳 | Tauri 2（Rust） |
+| 渲染 | WebView2（Chromium） |
+| 前端 | 原生 HTML/CSS/JS，**零构建**、无 npm、无打包器 |
+| 存储 | 本机 JSON（Rust 侧原子写） |
+| 打包 | 单个 exe（约 3.4 MB） |
+
+前端就是普通静态文件，Tauri 编译时嵌入 exe，不需要 Node。
+
+---
+
+## 环境
+
+1. **Rust**（rustup，MSVC 工具链）
+2. **VS Build Tools** 的「使用 C++ 的桌面开发」工作负载
+3. **WebView2 运行时**（Win11 自带）
+
+## 构建
+
+```bash
+cd src-tauri
+cargo build --release
+```
+
+产物：`src-tauri/target/release/homework-board.exe`
+
+- 首次编译 ~350 个 crate，**10 分钟起步**；
+- 之后只改前端约 **40 秒**；
+- 日常调试可跳过 LTO（产物略大）：
+  `CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release`
+
+## 调试
+
+```bash
+set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9444
+homework-board.exe
+```
+
+浏览器打开 `http://127.0.0.1:9444`，可当普通网页调（改完前端要重新编译，因为文件是嵌入的）。
+批量验证时可配合 CDP 的 `Emulation.setDeviceMetricsOverride` 模拟不同分辨率。
+
+---
+
+## 目录
+
+```
+HomeworkBoard/
+├── docs/                     使用与开发文档
+├── web/                      前端（编译期嵌入 exe）
+│   ├── index.html
+│   ├── css/style.css         全部样式，主题变量在 :root
+│   └── js/
+│       ├── app.js            路由、全局点击/输入委托、进场动画
+│       ├── storage.js        唯一存储入口：invoke 读写 JSON
+│       ├── state.js          配置合并与迁移、按天分桶、汇总、导出文本
+│       ├── compose.js        造句机：积木序列、数字键、范围、估时
+│       ├── palette.js        色板与全部默认值（可被设置覆盖）
+│       ├── icons.js          SVG 图标
+│       ├── util.js           日期、转义、中文连写规则
+│       ├── ui.js             toast / 弹窗 / PIN / 全屏 / 防息屏
+│       └── views/            home · subject · display · notice · settings
+└── src-tauri/
+    ├── Cargo.toml
+    ├── tauri.conf.json
+    └── src/main.rs           托盘、热键、单实例、自启、原子写、快照、防息屏
+```
+
+## 路由
+
+`#/` 首页 · `#/s/<subjectId>` 布置页 · `#/display` 展示页 · `#/notice` 通知 · `#/settings` 设置
+
+`app.js` 统一 `render()`，切换路由时重放一次 `view-enter` 进场动画，动画结束就移除该类——否则后续局部重绘会重复播放。
+
+---
+
+## 数据模型
+
+位置：`%APPDATA%\top.danevan.homeworkboard\board.json`，写入走 `board.json.tmp` + rename。
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "settings": {
+    "theme": "light", "pin": "0000", "rotateSeconds": 15,
+    "subjects": [{ "id": "chinese", "name": "语文", "ramp": "red", "on": true }],
+    "editor": { "actions": [], "materials": [], "extras": [], "prefixes": [], "types": [], "marks": [],
+                "colors": {}, "minutes": { "base": {}, "perChar": 0.45, "step": 5, "max": 90 } },
+    "ui":     { "scale": 1, "text": 1, "accent": "#185FA5", "half": 0 },
+    "display":{ "scale": 1, "showMinutes": false, "bg": "", "layout": "manual", "order": [],
+                "drag": true, "fill": false },
+    "notice": { "pos": "top", "scale": 1, "bg": "" },
+    "estimateOn": true
+  },
+  "days": {
+    "2026-12-01": {
+      "notices": [{ "id": "x", "text": "…", "author": "", "at": "…" }],
+      "assignments": [{
+        "subjectId": "math", "updatedAt": "…",
+        "items": [{
+          "id": "x", "text": "完成练习册 P45-60", "type": "written",
+          "marks": ["submit"], "needSubmit": true, "needCheck": false,
+          "due": "2026-12-01", "slot": "晚饭后", "minutes": 15,
+          "manual": false,
+          "tokens": [{ "kind": "action", "text": "完成" }]
+        }]
+      }]
+    }
+  },
+  "recent": []
+}
+```
+
+- `due` 挂在**单条作业**上，这是「分天交」的基础。
+- `tokens` 是积木快照，编辑条目时用它还原积木；`manual: true` 的条目没有 tokens，编辑时回到「直接写」。
+- 老数据只有 `settings.enabled` 数组、`day.notice` 单条通知，加载时自动迁移（`state.js`）。
+- 编辑词表有一次性的 `editor.migrate` 标记，用来同步默认值调整。
+
+## 展示页布局
+
+- 瀑布流：`.board { column-count: 1|2|3 }` + `.card { break-inside: avoid }`，卡片按内容高度自理。
+- 填充模式：`.board.fill` 换成 grid，`grid-auto-rows: 1fr` 让卡片铺满。
+- 拖动：`position: fixed` 跟随指针，DOM 里换 `.card-ph` 占位块，松手后原地还原、不重绘。
+- 字号：`--dsp` × `--dsp-scale`（设置三档）× `--fit`（`fit()` 按溢出情况 0.7–1.25 自动调）。
+
+## 桌面侧（`src-tauri/src/main.rs`）
+
+命令：`load_state` / `save_state` / `list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
+`set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
+
+托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。
+
+---
+
+## 踩过的坑
+
+1. **`closest('[data-theme]')` 一定命中 `<html>`**：主题写在 `documentElement` 上，任何点击都会先匹配到它，导致分支提前 return、按钮像坏了一样。设置在 `<html>`/`<body>` 上的 data 属性不能当按钮选择器。
+2. **媒体查询覆盖要放文件末尾**：`@media (max-width:1100px)` 里的 `#build-area { flex:none }` 会被后面同特异性的 `flex:1` 盖掉。
+3. **`.chip.slot` 会盖掉 `.chip.on`**：同类特异性时后写的赢，选中态要写 `.chip.slot.on`。
+4. **重绘后重复绑事件**：展示页拖动每次 render 都绑一遍 pointer 监听，交换一次后会触发两次。现在统一用 `AbortController`，重绑前 abort。
+5. **`animation: both` 会覆盖内联 transform**：卡片入场动画带 fill 模式，拖动时卡片不跟手，加 `animation: none` 才正常。
+6. **半高模式的点击层必须挂在 `body`**：挂在 `#app` 里会被祖先的 `transform: scale()` 一起缩放。
+7. **Python 写文件会带 CRLF**：仓库 `.gitattributes` 要求 LF，改完记得 `open(...,'wb')` + 替换 `\r\n`。
+8. **首次 `cargo build` 会超时**：用增量续跑，或临时关 LTO。
+9. **不要用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
+
+## 发版
+
+1. 改 `src-tauri/Cargo.toml` 与 `tauri.conf.json` 的版本（semver，如 `1.1.0-alpha.1`，关于页会显示成「Alpha 1.1」）；
+2. 更新 README 的版本段落；
+3. `cargo build --release`；
+4. 提交 + 打标签（标签不能带空格，用 `Alpha-1.1` 这种写法）；
+5. **不要自动 push**。
