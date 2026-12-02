@@ -1,18 +1,21 @@
 import {
-  getDay, tonightItems, daySummary, state, setSetting, itemMarks, save,
+  getDay, tonightItems, daySummary, state, setSetting, itemMarks, save, viewDate,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
-import { askPin, setAwake, goFullscreen, exitFullscreen } from '../ui.js';
+import { askPin, setAwake, goFullscreen, exitFullscreen, toast } from '../ui.js';
+import { icon } from '../icons.js';
 import { estimateMinutes } from '../compose.js';
 
 let timer = null;
 let boardEl = null;
 let currentDate = '';
+let clockDay = '';
 let locked = false;
 let isFs = false;
 let dragAbort = null;
+let tonightData = [];
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
@@ -46,11 +49,30 @@ function itemLine(it, today) {
   </div>`;
 }
 
+const SLOT_RANK = ['课前', '早饭后', '午休后', '晚饭后'];
+/** 类型优先级：书面 > 自学 > 整理 > 读背，其余按设置里的顺序排后面 */
+const TYPE_RANK = ['written', 'preview', 'organize', 'recite'];
+
+function typeWeight(id) {
+  const i = TYPE_RANK.indexOf(id);
+  if (i >= 0) return i;
+  const j = typeList().findIndex((t) => t.id === id);
+  return TYPE_RANK.length + (j < 0 ? 99 : j);
+}
+
+function slotWeight(slot) {
+  const i = SLOT_RANK.indexOf(slot || '');
+  return i < 0 ? SLOT_RANK.length : i;
+}
+
 function cardHTML(subj, items, today, index = 0) {
-  const order = typeList().map((t) => t.id);
-  const sorted = items.slice().sort((a, b) => (
-    a.due < b.due ? -1 : a.due > b.due ? 1 : order.indexOf(a.type) - order.indexOf(b.type)
-  ));
+  const sorted = items.slice().sort((a, b) => {
+    if (a.due !== b.due) return a.due < b.due ? -1 : 1;
+    const sa = slotWeight(a.slot);
+    const sb = slotWeight(b.slot);
+    if (sa !== sb) return sa - sb;
+    return typeWeight(a.type) - typeWeight(b.type);
+  });
   const groups = [];
   for (const it of sorted) {
     const last = groups[groups.length - 1];
@@ -75,18 +97,6 @@ function cardHTML(subj, items, today, index = 0) {
   </article>`;
 }
 
-function lockIcon(open) {
-  return open
-    ? '<svg width="60%" height="60%" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
-      + '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2" stroke="currentColor" stroke-width="2"/>'
-      + '<path d="M8 10.5V8a4 4 0 0 1 7.5-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
-      + '</svg>'
-    : '<svg width="60%" height="60%" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
-      + '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="currentColor"/>'
-      + '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
-      + '</svg>';
-}
-
 /** 手动顺序：先按 display.order，再按科目表顺序；智能：条目多的排前面 */
 function orderFor(list) {
   const cfg = state().settings.display;
@@ -101,7 +111,8 @@ function orderFor(list) {
 }
 
 export function render(root) {
-  const today = todayStr();
+  const today = viewDate();
+  clockDay = todayStr();
   currentDate = today;
   const day = getDay(today);
   const sum = daySummary(today);
@@ -116,12 +127,11 @@ export function render(root) {
   const n = subs.length;
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
 
+  tonightData = tonight;
   const tonightHTML = tonight.length
     ? `<div class="tonight">
          <span class="tonight-tag">今晚必交 ${tonight.length} 项</span>
-         <div class="tonight-list" id="tonight-list">
-           ${tonight.map((x) => `<span class="tonight-item"><i class="dot" style="background:${accentOf(x.subject)}"></i>${esc(x.subject.name)} · ${esc(x.item.text)}</span>`).join('')}
-         </div>
+         <div class="tonight-list" id="tonight-list"></div>
        </div>`
     : '';
 
@@ -147,25 +157,15 @@ export function render(root) {
         <div class="dsp-date">${dateLabel(today)}<small>${weekday(today)}</small></div>
         <div style="flex:1"></div>
         <div class="dsp-clock" id="clock">--:--</div>
-        <button class="lock-btn" data-act="theme" title="切换主题">
-          <svg width="60%" height="60%" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"
-              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="12" cy="12" r="3.6" stroke="currentColor" stroke-width="1.8"/>
-          </svg>
-        </button>
-        ${locked ? '' : `<button class="lock-btn" data-act="fs" title="全屏">
-          <svg width="60%" height="60%" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <button class="lock-btn wide" data-act="home" title="返回主页">返回主页</button>`}
-        <button class="lock-btn" data-act="lock" title="${locked ? '解锁' : '锁定'}">${lockIcon(locked)}</button>
+        <button class="lock-btn" data-act="theme" title="切换主题">${icon('sun')}</button>
+        ${locked ? '' : `<button class="lock-btn" data-act="zoom" title="字号">${icon('zoom')}</button>
+        <button class="lock-btn" data-act="fs" title="全屏">${icon('expand')}</button>
+        <button class="lock-btn" data-act="home" title="返回主页">${icon('home')}</button>`}
+        <button class="lock-btn" data-act="lock" title="${locked ? '解锁' : '锁定'}">${icon(locked ? 'unlock' : 'lock')}</button>
       </header>
       ${noticeTop}
       ${tonightHTML}
-      ${n ? `<main class="board ${cols}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
+      ${n ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
         : '<div class="empty-board">今天还没有布置作业</div>'}
       ${noticeBottom}
       <footer class="dsp-foot">
@@ -201,7 +201,8 @@ function tick() {
   const d = new Date();
   el.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const now = todayStr();
-  if (now !== currentDate) {
+  if (now !== clockDay) {
+    clockDay = now;
     currentDate = now;
     const root = document.getElementById('app');
     destroy();
@@ -212,75 +213,78 @@ function tick() {
 /* ---------- 拖动排序（仅手动排布） ---------- */
 
 function bindDrag(root) {
-  // 每次重绘都重新绑定，先撤掉上一轮的监听，避免一次拖动触发多次
+  // 每次重绘都重新绑定，先撤掉上一轮，避免一次拖动触发多次
   dragAbort?.abort();
   dragAbort = null;
-  if (locked) return;
-  if (state().settings.display.layout !== 'manual') return;
+  const cfg = state().settings.display;
+  if (locked || cfg.layout !== 'manual' || cfg.drag === false) return;
   const cards = Array.from(root.querySelectorAll('.card'));
   if (cards.length < 2) return;
   boardEl?.classList.add('drag-on');
 
-  let dragEl = null;
+  let card = null;
+  let ph = null;
+  let origStyle = '';
   let startX = 0;
   let startY = 0;
+  let offX = 0;
+  let offY = 0;
+  let rect = null;
   let moved = false;
 
   const onDown = (e) => {
-    const card = e.target.closest('.card');
-    if (!card || e.button !== 0) return;
-    dragEl = card;
+    const el = e.target.closest('.card');
+    if (!el || e.button !== 0) return;
+    card = el;
+    moved = false;
     startX = e.clientX;
     startY = e.clientY;
-    moved = false;
-    card.setPointerCapture?.(e.pointerId);
+    rect = el.getBoundingClientRect();
+    offX = e.clientX - rect.left;
+    offY = e.clientY - rect.top;
+  };
+
+  const lift = () => {
+    origStyle = card.getAttribute('style') || '';
+    ph = document.createElement('div');
+    ph.className = 'card-ph';
+    ph.style.height = `${rect.height}px`;
+    card.parentNode.insertBefore(ph, card);
+    card.classList.add('dragging');
+    card.setAttribute('style', `${origStyle}position:fixed;left:${rect.left}px;top:${rect.top}px;`
+      + `width:${rect.width}px;height:${rect.height}px;margin:0;pointer-events:none;z-index:50;animation:none;`);
   };
 
   const onMove = (e) => {
-    if (!dragEl) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (!moved && Math.abs(dx) + Math.abs(dy) < 8) return;
-    moved = true;
-    dragEl.classList.add('dragging');
-    dragEl.style.transform = `translate(${dx}px, ${dy}px)`;
-    dragEl.style.zIndex = '5';
+    if (!card) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 8) return;
+      moved = true;
+      lift();
+    }
+    card.style.left = `${e.clientX - offX}px`;
+    card.style.top = `${e.clientY - offY}px`;
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card');
+    if (under && under !== card) {
+      const b = under.getBoundingClientRect();
+      const before = e.clientY < b.top + b.height / 2;
+      under.parentNode.insertBefore(ph, before ? under : under.nextSibling);
+    }
   };
 
   const onUp = () => {
-    if (!dragEl) return;
-    const el = dragEl;
-    const didMove = moved;
-    const x = el.getBoundingClientRect().left + el.offsetWidth / 2;
-    const y = el.getBoundingClientRect().top + el.offsetHeight / 2;
-    el.classList.remove('dragging');
-    el.style.transform = '';
-    el.style.zIndex = '';
-    dragEl = null;
-    moved = false;
-    if (!didMove) return;
-
-    // 找离落点最近的另一张卡，按它的位置决定插到前面还是后面
-    let best = null;
-    let bestD = Infinity;
-    for (const c of cards) {
-      if (c === el) continue;
-      const r = c.getBoundingClientRect();
-      const d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
-      if (d < bestD) { bestD = d; best = c; }
-    }
-    if (!best) return;
-
-    const ids = cards.map((c) => c.dataset.sid);
-    const from = ids.indexOf(el.dataset.sid);
-    const to = ids.indexOf(best.dataset.sid);
-    if (from < 0 || to < 0 || from === to) return;
-    const next = ids.slice();
-    next.splice(from, 1);
-    next.splice(to, 0, el.dataset.sid);
-    state().settings.display.order = next;
+    if (!card) return;
+    if (!moved) { card = null; return; }
+    ph.replaceWith(card);
+    card.classList.remove('dragging');
+    card.setAttribute('style', origStyle);
+    const order = Array.from(root.querySelectorAll('.card')).map((c) => c.dataset.sid);
+    state().settings.display.order = order;
     save();
-    render(document.getElementById('app'));
+    fit();
+    ph = null;
+    card = null;
+    moved = false;
   };
 
   dragAbort = new AbortController();
@@ -291,35 +295,48 @@ function bindDrag(root) {
   window.addEventListener('pointercancel', onUp, opt);
 }
 
-/** 「今晚必交」条放不下时，末尾收成 +N，避免半截省略号 */
-function trimTonight() {
+/** 「今晚必交」：先按条目文字排；放不下就只留科目 + 项数；再放不下才收成 +N */
+function renderTonight(mode) {
   const list = document.getElementById('tonight-list');
   if (!list) return;
+  if (mode === 'text') {
+    list.innerHTML = tonightData.map((x) => `<span class="tonight-item"><i class="dot" style="background:${accentOf(x.subject)}"></i>${esc(x.subject.name)} · ${esc(x.item.text)}</span>`).join('');
+    return;
+  }
+  const by = new Map();
+  for (const x of tonightData) {
+    const cur = by.get(x.subject.id) || { subj: x.subject, n: 0 };
+    cur.n += 1;
+    by.set(x.subject.id, cur);
+  }
+  list.innerHTML = [...by.values()]
+    .map((g) => `<span class="tonight-item"><i class="dot" style="background:${accentOf(g.subj)}"></i>${esc(g.subj.name)} <b>${g.n}</b></span>`)
+    .join('');
+}
+
+function layoutTonight() {
+  const list = document.getElementById('tonight-list');
+  if (!list) return;
+  renderTonight('text');
+  if (list.scrollWidth <= list.clientWidth + 1) return;
+  renderTonight('count');
+  if (list.scrollWidth <= list.clientWidth + 1) return;
   const chips = Array.from(list.children);
-  if (!chips.length) return;
-  const fits = () => list.scrollWidth <= list.clientWidth + 1;
   let shown = chips.length;
-  while (!fits() && shown > 2) {
+  const more = document.createElement('span');
+  more.className = 'tonight-more';
+  while (list.scrollWidth > list.clientWidth + 1 && shown > 1) {
     shown -= 1;
     chips[shown].style.display = 'none';
-  }
-  if (shown < chips.length) {
-    const more = document.createElement('span');
-    more.className = 'tonight-more';
     more.textContent = `+${chips.length - shown}`;
-    list.appendChild(more);
-    while (!fits() && shown > 1) {
-      shown -= 1;
-      chips[shown].style.display = 'none';
-      more.textContent = `+${chips.length - shown}`;
-    }
+    if (!more.isConnected) list.appendChild(more);
   }
 }
 
 /** 内容超出屏幕时逐级缩小字号，最低到 0.7；内容很少时反过来放大，别留一屏空 */
 function fit() {
   if (!boardEl) return;
-  trimTonight();
+  layoutTonight();
   const over = () => {
     if (boardEl.scrollHeight > boardEl.clientHeight + 2) return true;
     if (boardEl.scrollWidth > boardEl.clientWidth + 2) return true;
@@ -354,6 +371,20 @@ export async function onClick(e) {
     const root = document.getElementById('app');
     destroy();
     render(root);
+    return;
+  }
+  if (act === 'zoom') {
+    const steps = [0.9, 1, 1.2];
+    const labels = ['小', '中', '大'];
+    const cur = Number(state().settings.display.scale) || 1;
+    let i = steps.findIndex((v) => Math.abs(v - cur) < 0.02);
+    if (i < 0) i = 1;
+    const next = (i + 1) % steps.length;
+    state().settings.display.scale = steps[next];
+    save();
+    destroy();
+    render(document.getElementById('app'));
+    toast(`字号：${labels[next]}`);
     return;
   }
   if (act === 'fs') {
