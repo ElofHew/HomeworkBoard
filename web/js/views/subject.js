@@ -254,10 +254,12 @@ function flagsHTML() {
     </div>
     ${estimateOn() ? `<div class="flag-line">
       <span class="flag-label">用时</span>
-      <input class="minute-input" id="minutes" type="number" inputmode="numeric"
-             min="0" max="180" step="5" value="${esc(draft.minutes)}"
-             placeholder="${est ? `≈${est}` : '—'}">
-      <span class="dim">分钟，留空自动估算</span>
+      <div class="stepper" data-step="minutes">
+        <button class="step-btn" data-mins="-5" title="减 5 分钟">−</button>
+        <span class="step-val${draft.minutes ? '' : ' auto'}" id="mins-val">${draft.minutes || (est ? `≈${est}` : 0)}</span>
+        <button class="step-btn" data-mins="5" title="加 5 分钟">＋</button>
+      </div>
+      <span class="dim">分钟</span>
     </div>` : ''}`;
 }
 
@@ -329,9 +331,6 @@ function bindFlags() {
   body.querySelector('#due-pick')?.addEventListener('change', (e) => {
     if (e.target.value) { draft.due = e.target.value; refreshFlags(); }
   });
-  body.querySelector('#minutes')?.addEventListener('input', (e) => {
-    draft.minutes = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
-  });
 }
 
 function syncCount() {
@@ -358,14 +357,16 @@ function refreshDraftUI() {
     b.classList.toggle('hint', b.dataset.range === active);
   });
 
-  const minInput = rootEl.querySelector('#minutes');
-  if (minInput && !draft.minutes) {
-    const est = estimateMinutes(buildText(draft), draft.type);
-  const picked = draft.marks
-    .map((id) => marks().find((m) => m.id === id)?.name)
-    .filter(Boolean);
-  const markText = picked.length ? picked.join(' + ') : '无需处置';
-    minInput.placeholder = est ? `≈${est}` : '—';
+  const minsVal = rootEl.querySelector('#mins-val');
+  if (minsVal) {
+    if (draft.minutes) {
+      minsVal.textContent = draft.minutes;
+      minsVal.classList.remove('auto');
+    } else {
+      const est = estimateMinutes(buildText(draft), draft.type);
+      minsVal.textContent = est ? `≈${est}` : '0';
+      minsVal.classList.add('auto');
+    }
   }
   syncAddBtn();
 }
@@ -605,6 +606,17 @@ export function onClick(e) {
   if (rng) {
     pushRange(draft, rng.dataset.range);
     refreshDraftUI();
+    return;
+  }
+
+  const step = t.closest('[data-mins]');
+  if (step) {
+    const delta = Number(step.dataset.mins) || 0;
+    const shown = (rootEl.querySelector('#mins-val')?.textContent || '').replace(/[^\d]/g, '');
+    const base = draft.minutes ? Number(draft.minutes) : (Number(shown) || 0);
+    const next = Math.min(300, Math.max(0, Math.round((base + delta) / 5) * 5));
+    draft.minutes = String(next);
+    refreshFlags();
     return;
   }
 

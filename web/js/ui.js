@@ -47,11 +47,12 @@ export function confirmDialog({ title, message = '', okText = '确定', cancelTe
 }
 
 /** 4 位 PIN 输入，正确返回 true */
-export function askPin(expected) {
+/** 屏幕密码键盘：输入满 4 位后 resolve 出这 4 位；取消返回 null */
+function pinPrompt(title, subtitle = '') {
   return new Promise((resolve) => {
     let buf = '';
     const dots = () => [0, 1, 2, 3].map((i) => `<span class="pin-dot ${i < buf.length ? 'on' : ''}"></span>`).join('');
-    const pad = ['1','2','3','4','5','6','7','8','9','clear','0','back']
+    const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back']
       .map((k) => {
         if (k === 'clear') return '<button class="key" data-k="clear" style="font-size:.95rem">清空</button>';
         if (k === 'back') return '<button class="key" data-k="back" style="font-size:.95rem">删</button>';
@@ -60,7 +61,8 @@ export function askPin(expected) {
       .join('');
 
     openModal(
-      `<h3>请输入管理密码</h3>
+      `<h3>${title}</h3>
+       ${subtitle ? `<p>${subtitle}</p>` : ''}
        <div class="pin-dots" id="pin-dots">${dots()}</div>
        <div class="pin-pad">${pad}</div>
        <div class="modal-actions"><button class="btn ghost" data-k="cancel">取消</button></div>`,
@@ -70,20 +72,38 @@ export function askPin(expected) {
           const b = e.target.closest('[data-k]');
           if (!b) return;
           const k = b.dataset.k;
-          if (k === 'cancel') { close(); resolve(false); return; }
+          if (k === 'cancel') { close(); resolve(null); return; }
           if (k === 'clear') { buf = ''; render(); return; }
           if (k === 'back') { buf = buf.slice(0, -1); render(); return; }
           if (buf.length >= 4) return;
           buf += k;
           render();
-          if (buf.length === 4) {
-            if (buf === String(expected || '')) { close(); resolve(true); }
-            else { buf = ''; render(); toast('密码不对'); }
-          }
+          if (buf.length === 4) { close(); resolve(buf); }
         });
       }
     );
   });
+}
+
+export async function askPin(expected) {
+  const got = await pinPrompt('请输入管理密码');
+  if (got === null) return false;
+  if (got === String(expected || '')) return true;
+  toast('密码不对');
+  return false;
+}
+
+/** 设置密码：输两次，两次一样才保存。返回新密码（空串表示不要密码），取消返回 null */
+export async function setPinFlow() {
+  const first = await pinPrompt('设置 4 位密码', '设置后退出展示、解锁都要输它');
+  if (first === null) return null;
+  const again = await pinPrompt('再输一次', '两次要一样');
+  if (again === null) return null;
+  if (again !== first) {
+    toast('两次不一样，再来一次');
+    return setPinFlow();
+  }
+  return first;
 }
 
 const core = window.__TAURI__.core;
