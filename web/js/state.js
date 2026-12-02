@@ -32,7 +32,7 @@ function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0 },
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false },
       estimateOn: true,
       notice: { pos: 'top', scale: 1, bg: '' },
@@ -167,6 +167,9 @@ export function applyUi() {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   root.style.setProperty('--ui-scale', String(clamp(Number(u.scale) || 1, 0.75, 1.4)));
   root.style.setProperty('--text-scale', String(clamp(Number(u.text) || 1, 0.85, 1.4)));
+  // 优化缩放：按视口宽度长字号；关掉就退回固定基准，交给 WebView
+  if (u.optimize === false) root.dataset.fitScale = '0';
+  else delete root.dataset.fitScale;
   const half = [50, 65, 80].includes(Number(u.half)) ? Number(u.half) : 0;
   root.style.setProperty('--half-k', String(half ? half / 100 : 1));
   if (half) root.dataset.half = String(half);

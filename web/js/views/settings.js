@@ -7,7 +7,7 @@ import {
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
 } from '../palette.js';
 import { todayStr as today, dateLabel, esc, uid } from '../util.js';
-import { toast, confirmDialog, openModal } from '../ui.js';
+import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
 import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
@@ -176,6 +176,11 @@ function uiSection() {
         <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="text">回到 100%</button>
       </div>`)}
+    ${group('优化缩放', '按视口宽度自动放大字号，适合教室大屏', `
+      <div class="erow pfx">
+        <button class="switch ${state().settings.ui.optimize === false ? '' : 'on'}" id="opt-scale"></button>
+        <span class="dim">关闭后交给 WebView 默认缩放</span>
+      </div>`)}
     ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
       <div class="erow pfx">
         <div class="seg" data-seg="half">
@@ -247,11 +252,12 @@ function boardSection() {
         <button class="switch ${state().settings.display.fill ? 'on' : ''}" id="fill-on"></button>
         <span class="dim">打开后卡片拉伸铺满整屏，允许内部留白</span>
       </div>`)}
-    ${group('退出密码', '4 位数字，防止同学在展示模式下乱点；留空表示不设', `
+    ${group('退出密码', '防止同学在展示模式下乱点；不设就不问', `
       <div class="erow pfx">
-        <input class="einput w-name" id="pin" inputmode="numeric" maxlength="4" placeholder="4 位数字"
-               value="${esc(state().settings.pin)}">
-        <span class="dim">最多 4 位</span>
+        <span class="elabel">密码</span>
+        <span class="dim" id="pin-state">${state().settings.pin ? `已设置 ${'●'.repeat(String(state().settings.pin).length)}` : '未设置'}</span>
+        <button class="btn small" data-act="pin-set">${state().settings.pin ? '修改' : '设置'}</button>
+        ${state().settings.pin ? '<button class="btn small" data-act="pin-clear">清除</button>' : ''}
       </div>`)}
     ${group('科目', '', `
       <div class="erow-list" id="ed-subjects">${subjectRows()}</div>
@@ -368,14 +374,6 @@ export function render(root) {
     scaleSlider.addEventListener('pointerdown', () => { scaleHeld = true; });
     bindScalePointer();
   }
-
-  const pin = root.querySelector('#pin');
-  pin?.addEventListener('change', () => {
-    const v = (pin.value || '').replace(/\D/g, '').slice(0, 4);
-    pin.value = v;
-    setSetting('pin', v);
-    toast(v ? '密码已更新' : '已取消密码');
-  });
 
   dataDir().then((p) => {
     const el = root.querySelector('#data-path');
@@ -660,6 +658,41 @@ export function onClick(e) {
     state().settings.display.layout = layoutBtn.dataset.layout;
     save();
     rootEl.querySelectorAll('[data-layout]').forEach((b) => b.classList.toggle('on', b === layoutBtn));
+    return;
+  }
+
+  const pinSet = e.target.closest('[data-act="pin-set"]');
+  if (pinSet) {
+    setPinFlow().then((v) => {
+      if (v === null) return;
+      setSetting('pin', v);
+      const pane = rootEl.querySelector('[data-pane="board"]');
+      if (pane) pane.innerHTML = boardSection();
+      toast('密码已更新');
+    });
+    return;
+  }
+
+  const pinClear = e.target.closest('[data-act="pin-clear"]');
+  if (pinClear) {
+    confirmDialog({ title: '清除密码？', message: '清除后退出展示和解除锁定都不再需要密码。', okText: '清除' })
+      .then((ok) => {
+        if (!ok) return;
+        setSetting('pin', '');
+        const pane = rootEl.querySelector('[data-pane="board"]');
+        if (pane) pane.innerHTML = boardSection();
+        toast('已清除密码');
+      });
+    return;
+  }
+
+  const optScale = e.target.closest('#opt-scale');
+  if (optScale) {
+    const on = !optScale.classList.contains('on');
+    state().settings.ui.optimize = on;
+    optScale.classList.toggle('on', on);
+    applyUi();
+    save();
     return;
   }
 
