@@ -1,6 +1,6 @@
-import { enabledSubjects, getDay, daySummary, estimateOn } from '../state.js';
+import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate } from '../state.js';
 import { RAMPS } from '../palette.js';
-import { todayStr, dateLabel, weekday, esc, dueText } from '../util.js';
+import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 
 export function subjVars(ramp) {
@@ -10,8 +10,11 @@ export function subjVars(ramp) {
   return `--c-bg:${bg};--c-fg:${fg};--c-ac:${ac};`;
 }
 
+let rootEl = null;
+
 export function render(root) {
-  const date = todayStr();
+  rootEl = root;
+  const date = viewDate();
   const day = getDay(date);
   const sum = daySummary(date);
   const subs = enabledSubjects();
@@ -42,7 +45,7 @@ export function render(root) {
 
   root.innerHTML = `
     <header class="bar">
-      <div class="bar-title">今日作业<span class="bar-sub">${dateLabel(date)} ${weekday(date)}</span></div>
+      <div class="bar-title">作业板<span class="bar-sub">${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}</span></div>
       <div class="bar-spacer"></div>
       <button class="btn ghost" data-go="#/notice">班级通知</button>
       <button class="btn primary" data-go="#/display" id="btn-show">展示页</button>
@@ -52,9 +55,25 @@ export function render(root) {
       <div class="grid-subjects">${cards}</div>
     </div>
     <footer class="statusbar">
-      <span>已布置 <b>${sum.subjects}</b> / ${subs.length} 科</span>
-      <span>共 ${sum.items} 项</span>
+      <div class="day-bar">
+        ${[-2, -1, 0, 1, 2].map((n) => {
+    const d = addDays(todayStr(), n);
+    const label = ['前天', '昨天', '今天', '明天', '后天'][n + 2];
+    return `<button class="day-chip${d === date ? ' on' : ''}" data-day="${d}">
+        <span>${label}</span><small>${d.slice(5).replace('-', '/')}</small>
+      </button>`;
+  }).join('')}
+      </div>
+      <span>共 <b>${sum.items}</b> 项</span>
       <span>今晚必交 <b>${sum.tonight}</b> 项</span>
-      <span class="dim" style="margin-left:auto">点科目卡片即可布置</span>
     </footer>`;
+}
+
+export function onClick(e) {
+  const chip = e.target.closest('[data-day]');
+  if (!chip) return;
+  const d = chip.dataset.day;
+  if (d === viewDate()) return;
+  setViewDate(d);
+  render(rootEl);
 }

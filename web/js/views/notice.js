@@ -1,4 +1,4 @@
-import { getNotices, setNotices } from '../state.js';
+import { getNotices, setNotices, viewDate } from '../state.js';
 import { NOTICE_TEMPLATES } from '../palette.js';
 import { todayStr, dateLabel, weekday, esc, uid } from '../util.js';
 import { toast, confirmDialog } from '../ui.js';
@@ -7,7 +7,7 @@ let rootEl = null;
 let list = [];
 
 export function init() {
-  list = getNotices(todayStr()).map((n) => ({ id: n.id || uid(), text: n.text }));
+  list = getNotices(viewDate()).map((n) => ({ id: n.id || uid(), text: n.text }));
   if (!list.length) list = [{ id: uid(), text: '' }];
 }
 
@@ -29,7 +29,7 @@ function refreshRows() {
 
 export function render(root) {
   rootEl = root;
-  const date = todayStr();
+  const date = viewDate();
   root.innerHTML = `
     <header class="bar">
       <button class="btn ghost" data-go="#/">← 返回</button>
@@ -91,7 +91,7 @@ export function onClick(e) {
 
   if (act === 'save') {
     const clean = list.map((n) => ({ ...n, text: (n.text || '').trim() })).filter((n) => n.text);
-    setNotices(todayStr(), clean);
+    setNotices(viewDate(), clean);
     toast(clean.length ? `已保存 ${clean.length} 条通知` : '通知已清空');
     location.hash = '#/display';
   }

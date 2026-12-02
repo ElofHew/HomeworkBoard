@@ -33,7 +33,7 @@ function defaults() {
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0 },
-      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [] },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false },
       estimateOn: true,
       notice: { pos: 'top', scale: 1, bg: '' },
     },
@@ -73,6 +73,16 @@ function migrateEditor(ed) {
 }
 
 let S = null;
+/** 当前正在看/编辑的那一天（主页底部可切近 5 天），不落盘 */
+let viewDay = null;
+
+export function viewDate() {
+  return viewDay || todayStr();
+}
+
+export function setViewDate(d) {
+  viewDay = d || null;
+}
 
 export function load() {
   const raw = store.read();

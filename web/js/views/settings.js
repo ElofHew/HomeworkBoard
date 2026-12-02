@@ -232,10 +232,19 @@ function boardSection() {
     ${group('排布方式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
-          <button data-layout="manual" class="${(state().settings.display.layout || 'manual') === 'manual' ? 'on' : ''}">手动拖动</button>
+          <button data-layout="manual" class="${(state().settings.display.layout || 'manual') === 'manual' ? 'on' : ''}">手动排布</button>
           <button data-layout="smart" class="${state().settings.display.layout === 'smart' ? 'on' : ''}">智能排布</button>
         </div>
-        <span class="dim">智能：条目多的科目排在前面</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">拖动</span>
+        <button class="switch ${state().settings.display.drag === false ? '' : 'on'}" id="drag-on"></button>
+        <span class="dim">手动排布时可拖动卡片换位置</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">填充</span>
+        <button class="switch ${state().settings.display.fill ? 'on' : ''}" id="fill-on"></button>
+        <span class="dim">打开后卡片拉伸铺满整屏，允许内部留白</span>
       </div>`)}
     ${group('退出密码', '4 位数字，防止同学在展示模式下乱点；留空表示不设', `
       <div class="erow pfx">
@@ -659,6 +668,24 @@ export function onClick(e) {
     state().settings.display.layout = layoutBtn.dataset.layout;
     save();
     rootEl.querySelectorAll('[data-layout]').forEach((b) => b.classList.toggle('on', b === layoutBtn));
+    return;
+  }
+
+  const dragBtn = e.target.closest('#drag-on');
+  if (dragBtn) {
+    const on = !dragBtn.classList.contains('on');
+    state().settings.display.drag = on;
+    dragBtn.classList.toggle('on', on);
+    save();
+    return;
+  }
+
+  const fillBtn = e.target.closest('#fill-on');
+  if (fillBtn) {
+    const on = !fillBtn.classList.contains('on');
+    state().settings.display.fill = on;
+    fillBtn.classList.toggle('on', on);
+    save();
     return;
   }
 
