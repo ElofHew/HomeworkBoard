@@ -1,6 +1,6 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
-  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn,
+  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
@@ -11,6 +11,7 @@ import {
   pressKey, applyKey, isDraftReady, guessType, estimateMinutes, lastRange,
 } from '../compose.js';
 import { toast, openModal, confirmDialog } from '../ui.js';
+import { icon } from '../icons.js';
 
 let draft = emptyDraft();
 let subjectId = 'chinese';
@@ -19,7 +20,7 @@ let editingId = null;
 let selTok = null;
 let rootEl = null;
 
-const date = () => todayStr();
+const date = () => viewDate();
 
 function accentOf(id) {
   const subj = subjectById(id);
@@ -304,9 +305,9 @@ export function render(root) {
           </div>
 
           <div class="build-tools">
-            <button class="mini" data-act="undo">撤销一块</button>
-            <button class="mini" data-act="clear">清空</button>
-            ${editingId ? '<button class="mini warning" data-act="cancel-edit">取消编辑</button>' : ''}
+            <button class="mini icon" data-act="undo" title="撤销一块">${icon('undo', '58%')}</button>
+            <button class="mini icon" data-act="clear" title="清空这一句">${icon('trash', '58%')}</button>
+            ${editingId ? `<button class="mini icon warning" data-act="cancel-edit" title="取消编辑">${icon('close', '58%')}</button>` : ''}
           </div>
 
           <div class="numpad-wrap" id="np">${numpadHTML()}</div>

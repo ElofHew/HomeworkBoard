@@ -8,6 +8,7 @@ import * as settings from './views/settings.js';
 
 const root = document.getElementById('app');
 let current = null;
+let viewEnterTimer = 0;
 function parseRoute() {
   const raw = location.hash.replace(/^#/, '');
   if (!raw || raw === '/') return { name: 'home' };
@@ -69,6 +70,9 @@ function render() {
   root.classList.remove('view-enter');
   void root.offsetWidth;
   root.classList.add('view-enter');
+  // 动画只放一次：留在类上会让后续局部重绘（如点条目编辑）重新播一遍
+  clearTimeout(viewEnterTimer);
+  viewEnterTimer = setTimeout(() => root.classList.remove('view-enter'), 420);
 }
 
 document.addEventListener('click', (e) => {
