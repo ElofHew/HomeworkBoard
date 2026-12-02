@@ -64,6 +64,7 @@ HomeworkBoard/
 │       ├── util.js           日期、转义、中文连写规则
 │       ├── ui.js             toast / 弹窗 / PIN / 全屏 / 防息屏
 │       └── views/            home · subject · display · notice · settings
+│           └── tpl/          每个页面一份骨架模板，只负责排版
 └── src-tauri/
     ├── Cargo.toml
     ├── tauri.conf.json
