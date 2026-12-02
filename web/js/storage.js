@@ -1,10 +1,9 @@
 /**
- * 存储层：数据落在本机数据目录的 board.json
- * 写入走 Rust 侧，原子替换（临时文件 + rename），每天首次写入前留一份快照。
- * 页面侧只维护内存副本，改动合并成一次落盘，避免频繁 IO。
+ * 存储层：
+ * - config/settings.json 存设置与最近用过的句子
+ * - days/YYYY-MM-DD.json 存每一天的通知与作业
+ * 页面侧只维护内存副本，改动合并成一次落盘；落盘时按天做 diff，只写变化的文件。
  */
-import { todayStr } from './util.js';
-
 const FLUSH_DELAY = 300;
 
 const core = window.__TAURI__.core;
@@ -14,11 +13,25 @@ let pending = null;
 let timer = null;
 let lastError = null;
 
+/** 上一次落盘的内容，用来做 diff */
+let lastSettings = null;
+let lastDays = new Map();
+
+function settingsPayload(obj) {
+  return JSON.stringify({ settings: obj.settings || {}, recent: obj.recent || [] });
+}
+
+function seedLast(obj) {
+  lastSettings = settingsPayload(obj);
+  lastDays = new Map(Object.entries(obj.days || {}).map(([k, v]) => [k, JSON.stringify(v)]));
+}
+
 /** 启动时调用一次，把数据读进内存 */
 export async function init() {
   try {
     const raw = await core.invoke('load_state');
     cache = raw ? JSON.parse(raw) : null;
+    if (cache) seedLast(cache);
   } catch (e) {
     lastError = e;
     console.warn('读取数据文件失败', e);
@@ -50,7 +63,25 @@ export async function flush() {
   if (!obj) return;
   pending = null;
   try {
-    await core.invoke('save_state', { payload: JSON.stringify(obj), day: todayStr() });
+    const sp = settingsPayload(obj);
+    if (sp !== lastSettings) {
+      await core.invoke('save_settings', { payload: sp });
+      lastSettings = sp;
+    }
+
+    const days = obj.days || {};
+    for (const [date, data] of Object.entries(days)) {
+      const str = JSON.stringify(data);
+      if (lastDays.get(date) === str) continue;
+      await core.invoke('save_day', { date, payload: str });
+      lastDays.set(date, str);
+    }
+
+    for (const date of [...lastDays.keys()]) {
+      if (date in days) continue;
+      await core.invoke('delete_day', { date });
+      lastDays.delete(date);
+    }
     lastError = null;
   } catch (e) {
     lastError = e;

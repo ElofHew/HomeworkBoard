@@ -60,31 +60,24 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn board_file(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(data_dir(app)?.join("board.json"))
-}
-
 /// 每天第一次写入前，把旧文件留一份到 snapshots/，用于回滚
-fn snapshot_once_per_day(dir: &Path, current: &Path, day: &str) -> Result<(), String> {
-    if !current.exists() || day.is_empty() {
+fn snapshot_once_per_day(dir: &Path, day: &str) -> Result<(), String> {
+    if day.is_empty() {
+        return Ok(());
+    }
+    let safe = safe_day(day);
+    if safe.is_empty() {
         return Ok(());
     }
     let snap_dir = dir.join("snapshots");
     fs::create_dir_all(&snap_dir).map_err(|e| e.to_string())?;
-
-    let safe_day: String = day
-        .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '-')
-        .collect();
-    if safe_day.is_empty() {
+    let target = snap_dir.join(format!("board-{safe}.json"));
+    if target.exists() {
         return Ok(());
     }
-
-    let target = snap_dir.join(format!("board-{safe_day}.json"));
-    if !target.exists() {
-        fs::copy(current, &target).map_err(|e| e.to_string())?;
-        prune_snapshots(&snap_dir);
-    }
+    let full = assemble(dir);
+    write_atomic(&target, &serde_json::to_string_pretty(&full).unwrap_or_default())?;
+    prune_snapshots(&snap_dir);
     Ok(())
 }
 
@@ -116,31 +109,191 @@ struct Snapshot {
 
 /* ---------------- 命令 ---------------- */
 
+/* ---------------- 存储：配置与按天数据分文件 ---------------- */
+
+fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = data_dir(app)?.join("config");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn days_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = data_dir(app)?.join("days");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn safe_day(day: &str) -> String {
+    day.chars()
+        .filter(|c| c.is_ascii_digit() || *c == '-')
+        .collect()
+}
+
+fn read_json(path: &Path) -> Option<serde_json::Value> {
+    let text = fs::read_to_string(path).ok()?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    serde_json::from_str(&text).ok()
+}
+
+fn write_atomic(path: &Path, payload: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, payload.as_bytes()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 校验后统一整理成好看点的 JSON，方便直接打开文件看
+fn pretty(payload: &str) -> Result<String, String> {
+    let v: serde_json::Value = serde_json::from_str(payload)
+        .map_err(|e| format!("数据格式不对：{e}"))?;
+    Ok(serde_json::to_string_pretty(&v).unwrap_or_else(|_| payload.to_string()))
+}
+
+/// 把 config + days 组装成一份完整状态，快照和导出都用它
+fn assemble(dir: &Path) -> serde_json::Value {
+    let mut root = serde_json::Map::new();
+    root.insert("schemaVersion".into(), serde_json::json!(1));
+
+    let cfg = read_json(&dir.join("config").join("settings.json"));
+    let (settings, recent) = match cfg {
+        Some(v) => (
+            v.get("settings").cloned().unwrap_or(serde_json::json!({})),
+            v.get("recent").cloned().unwrap_or(serde_json::json!([])),
+        ),
+        None => (serde_json::json!({}), serde_json::json!([])),
+    };
+    root.insert("settings".into(), settings);
+    root.insert("recent".into(), recent);
+
+    let mut days = serde_json::Map::new();
+    if let Ok(entries) = fs::read_dir(dir.join("days")) {
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.extension().map(|x| x == "json").unwrap_or(false) {
+                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                if let Some(v) = read_json(&path) {
+                    days.insert(name, v);
+                }
+            }
+        }
+    }
+    root.insert("days".into(), serde_json::Value::Object(days));
+    serde_json::Value::Object(root)
+}
+
+/// 老版本只有一个 board.json：首次启动时拆成 config/ 与 days/，原文件改名留底
+fn migrate_legacy(dir: &Path) -> Result<(), String> {
+    let legacy = dir.join("board.json");
+    if !legacy.exists() {
+        return Ok(());
+    }
+    let Some(v) = read_json(&legacy) else {
+        return Ok(());
+    };
+
+    if let Some(settings) = v.get("settings") {
+        let payload = serde_json::json!({
+            "settings": settings.clone(),
+            "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
+        });
+        write_atomic(
+            &dir.join("config").join("settings.json"),
+            &serde_json::to_string_pretty(&payload).unwrap_or_default(),
+        )?;
+    }
+    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
+        for (day, data) in days {
+            let name = safe_day(day);
+            if name.is_empty() {
+                continue;
+            }
+            write_atomic(
+                &dir.join("days").join(format!("{name}.json")),
+                &serde_json::to_string_pretty(data).unwrap_or_default(),
+            )?;
+        }
+    }
+    let _ = fs::rename(&legacy, dir.join("board.json.migrated"));
+    Ok(())
+}
+
 #[tauri::command]
 fn load_state(app: AppHandle) -> Result<Option<String>, String> {
-    let file = board_file(&app)?;
-    match fs::read_to_string(&file) {
-        Ok(s) if !s.trim().is_empty() => Ok(Some(s)),
-        Ok(_) => Ok(None),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    let dir = data_dir(&app)?;
+    fs::create_dir_all(dir.join("config")).map_err(|e| e.to_string())?;
+    fs::create_dir_all(dir.join("days")).map_err(|e| e.to_string())?;
+    migrate_legacy(&dir)?;
+
+    let has_settings = dir.join("config").join("settings.json").exists();
+    let has_days = fs::read_dir(dir.join("days"))
+        .map(|it| it.flatten().any(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)))
+        .unwrap_or(false);
+
+    if !has_settings && !has_days {
+        return Ok(None);
+    }
+    Ok(Some(assemble(&dir).to_string()))
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, payload: String) -> Result<(), String> {
+    let payload = pretty(&payload)?;
+    snapshot_once_per_day(&data_dir(&app)?, &today_hint())?;
+    write_atomic(&config_dir(&app)?.join("settings.json"), &payload)
+}
+
+#[tauri::command]
+fn save_day(app: AppHandle, date: String, payload: String) -> Result<(), String> {
+    let payload = pretty(&payload)?;
+    let name = safe_day(&date);
+    if name.is_empty() {
+        return Err("日期不对".into());
+    }
+    let dir = data_dir(&app)?;
+    snapshot_once_per_day(&dir, &today_hint())?;
+    write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)
+}
+
+#[tauri::command]
+fn delete_day(app: AppHandle, date: String) -> Result<(), String> {
+    let name = safe_day(&date);
+    if name.is_empty() {
+        return Ok(());
+    }
+    let path = days_dir(&app)?.join(format!("{name}.json"));
+    match fs::remove_file(path) {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),
     }
 }
 
-#[tauri::command]
-fn save_state(app: AppHandle, payload: String, day: String) -> Result<(), String> {
-    serde_json::from_str::<serde_json::Value>(&payload)
-        .map_err(|e| format!("数据格式不对：{e}"))?;
+/// 当前日期字符串，只用来给快照命名
+fn today_hint() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // 粗略换算：本地时区差异不重要，同一天保持一致即可
+    let days = now / 86400;
+    let (y, m, d) = civil_from_days(days as i64);
+    format!("{y:04}-{m:02}-{d:02}")
+}
 
-    let dir = data_dir(&app)?;
-    let file = dir.join("board.json");
-    let tmp = dir.join("board.json.tmp");
-
-    snapshot_once_per_day(&dir, &file, &day)?;
-
-    fs::write(&tmp, payload.as_bytes()).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &file).map_err(|e| e.to_string())?;
-    Ok(())
+/// 1970-01-01 起的天数换算成年月日（Howard Hinnant 的算法）
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy as u64 + 2) / 153;
+    let d = (doy as u64 - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 #[tauri::command]
@@ -263,7 +416,9 @@ fn main() {
         .manage(SelfCheck::default())
         .invoke_handler(tauri::generate_handler![
             load_state,
-            save_state,
+            save_settings,
+            save_day,
+            delete_day,
             list_snapshots,
             read_snapshot,
             open_data_dir,

@@ -81,7 +81,16 @@ HomeworkBoard/
 
 ## 数据模型
 
-位置：`%APPDATA%\top.danevan.homeworkboard\board.json`，写入走 `board.json.tmp` + rename。
+位置：`%APPDATA%\top.danevan.homeworkboard\`
+
+| 文件 | 内容 |
+|---|---|
+| `config/settings.json` | `{ settings, recent }` |
+| `days/YYYY-MM-DD.json` | `{ notices, assignments }`，一天一个文件 |
+| `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把「组装后的完整状态」存一份，保留 30 份 |
+| `board.json.migrated` | 老版本单文件，迁移后留底 |
+
+写入都是 `.tmp` + rename；前端 `storage.js` 维护 `lastSettings` / `lastDays` 快照，落盘时只写变化的文件（`save_settings` / `save_day` / `delete_day`）。
 
 ```jsonc
 {
@@ -130,7 +139,8 @@ HomeworkBoard/
 
 ## 桌面侧（`src-tauri/src/main.rs`）
 
-命令：`load_state` / `save_state` / `list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
+命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
+`list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 
 托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。
