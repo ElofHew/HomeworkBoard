@@ -238,22 +238,84 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, payload: String) -> Result<(), String> {
+fn save_settings(app: AppHandle, payload: String, today: String) -> Result<(), String> {
     let payload = pretty(&payload)?;
-    snapshot_once_per_day(&data_dir(&app)?, &today_hint())?;
+    snapshot_once_per_day(&data_dir(&app)?, &today)?;
     write_atomic(&config_dir(&app)?.join("settings.json"), &payload)
 }
 
 #[tauri::command]
-fn save_day(app: AppHandle, date: String, payload: String) -> Result<(), String> {
+fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Result<(), String> {
     let payload = pretty(&payload)?;
     let name = safe_day(&date);
     if name.is_empty() {
         return Err("日期不对".into());
     }
     let dir = data_dir(&app)?;
-    snapshot_once_per_day(&dir, &today_hint())?;
+    snapshot_once_per_day(&dir, &today)?;
     write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)
+}
+
+#[tauri::command]
+fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
+    let dir = data_dir(&app)?;
+    let count_json = |sub: &str| -> usize {
+        fs::read_dir(dir.join(sub))
+            .map(|it| {
+                it.flatten()
+                    .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+    let mut bytes = 0u64;
+    for sub in ["config", "days"] {
+        if let Ok(it) = fs::read_dir(dir.join(sub)) {
+            for e in it.flatten() {
+                bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            }
+        }
+    }
+    Ok(serde_json::json!({
+        "days": count_json("days"),
+        "snapshots": count_json("snapshots"),
+        "bytes": bytes,
+    }))
+}
+
+/// 把当前全部数据导出成一个文件，返回路径
+#[tauri::command]
+fn export_backup(app: AppHandle) -> Result<String, String> {
+    let dir = data_dir(&app)?;
+    let out = dir.join("exports");
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let full = assemble(&dir);
+    let stamp = today_hint();
+    let mut path = out.join(format!("backup-{stamp}.json"));
+    let mut i = 2;
+    while path.exists() {
+        path = out.join(format!("backup-{stamp}-{i}.json"));
+        i += 1;
+    }
+    write_atomic(&path, &serde_json::to_string_pretty(&full).unwrap_or_default())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// 清空所有作业与设置，清之前先自动导出一份
+#[tauri::command]
+fn clear_all(app: AppHandle) -> Result<String, String> {
+    let backup = export_backup(app.clone()).unwrap_or_default();
+    let dir = data_dir(&app)?;
+    let _ = fs::remove_file(dir.join("config").join("settings.json"));
+    if let Ok(it) = fs::read_dir(dir.join("days")) {
+        for e in it.flatten() {
+            let p = e.path();
+            if p.extension().map(|x| x == "json").unwrap_or(false) {
+                let _ = fs::remove_file(&p);
+            }
+        }
+    }
+    Ok(backup)
 }
 
 #[tauri::command]
@@ -419,6 +481,9 @@ fn main() {
             save_settings,
             save_day,
             delete_day,
+            data_stats,
+            export_backup,
+            clear_all,
             list_snapshots,
             read_snapshot,
             open_data_dir,

@@ -63,9 +63,12 @@ export async function flush() {
   if (!obj) return;
   pending = null;
   try {
+    const today = new Date();
+    const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
     const sp = settingsPayload(obj);
     if (sp !== lastSettings) {
-      await core.invoke('save_settings', { payload: sp });
+      await core.invoke('save_settings', { payload: sp, today: stamp });
       lastSettings = sp;
     }
 
@@ -73,7 +76,7 @@ export async function flush() {
     for (const [date, data] of Object.entries(days)) {
       const str = JSON.stringify(data);
       if (lastDays.get(date) === str) continue;
-      await core.invoke('save_day', { date, payload: str });
+      await core.invoke('save_day', { date, payload: str, today: stamp });
       lastDays.set(date, str);
     }
 
@@ -87,6 +90,15 @@ export async function flush() {
     lastError = e;
     console.warn('落盘失败', e);
   }
+}
+
+/** 清空数据后调用：把待写的改动丢掉，避免又把数据写回去 */
+export function dropPending() {
+  clearTimeout(timer);
+  pending = null;
+  cache = null;
+  lastSettings = null;
+  lastDays = new Map();
 }
 
 export function lastWriteError() {
@@ -135,6 +147,18 @@ export async function restoreSnapshot(name) {
   } catch (e) {
     return null;
   }
+}
+
+export async function dataStats() {
+  try { return await core.invoke('data_stats'); } catch { return null; }
+}
+
+export async function exportBackup() {
+  try { return await core.invoke('export_backup'); } catch { return ''; }
+}
+
+export async function clearAll() {
+  try { return await core.invoke('clear_all'); } catch { return ''; }
 }
 
 export async function setAutostart(on) {
