@@ -714,7 +714,7 @@ button {
 /* ============ 展示屏 ============ */
 .view-display {
   /* 教室后排也要看清：1080p 约 31px、1440p 约 41px，4K 到 64px 封顶 */
-  --dsp: calc(clamp(20px, 1.6vw, 64px) * var(--dsp-scale, 1));
+  --dsp: calc(clamp(24px, 3.5vh, 88px) * var(--dsp-scale, 1));
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -1575,6 +1575,23 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
   font-variant-numeric: tabular-nums;
 }
 .step-val.auto { color: var(--text-3); }
+
+
+/* 主页：通知按钮用强调色，比普通按钮显眼 */
+.notice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  font-weight: 500;
+}
+.notice-btn:hover { background: var(--accent-soft-2, var(--accent-soft)); filter: brightness(0.98); }
+.notice-btn svg { display: block; }
+
+/* 时间线挪到右下角 */
+.statusbar .day-bar { margin-left: auto; margin-right: 0; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

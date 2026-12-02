@@ -163,6 +163,7 @@ export function render(root) {
     dateLabel: dateLabel(today),
     weekday: weekday(today),
     controls: displayControls({ locked, icon }),
+    clock: disp.showClock === false ? '' : '<div class="dsp-clock" id="clock">--:--</div>',
     noticeTop,
     tonight: tonightHTML,
     board: boardHTML,
@@ -192,10 +193,10 @@ export function destroy() {
 }
 
 function tick() {
-  const el = document.getElementById('clock');
-  if (!el) return;
   const d = new Date();
-  el.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const el = document.getElementById('clock');
+  if (el) el.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  // 时钟可以关，但跨天刷新不能停
   const now = todayStr();
   if (now !== clockDay) {
     clockDay = now;
@@ -344,7 +345,7 @@ function fit() {
   boardEl.style.setProperty('--fit', String(base));
   let s = base;
   if (!over()) {
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 9; i += 1) {
       boardEl.style.setProperty('--fit', String(s + 0.05));
       if (over()) { boardEl.style.setProperty('--fit', String(s)); break; }
       s += 0.05;

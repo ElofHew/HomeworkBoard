@@ -4,7 +4,7 @@ export function homeTpl(p) {
     <header class="bar">
       <div class="bar-title">作业板<span class="bar-sub">${p.dateSub}</span></div>
       <div class="bar-spacer"></div>
-      <button class="btn ghost" data-go="#/notice">班级通知</button>
+      <button class="btn notice-btn" data-go="#/notice">${p.bell}<span>班级通知</span></button>
       <button class="btn primary" data-go="#/display" id="btn-show">展示页</button>
       <button class="btn ghost" data-go="#/settings">设置</button>
     </header>
@@ -12,8 +12,8 @@ export function homeTpl(p) {
       <div class="grid-subjects">${p.cards}</div>
     </div>
     <footer class="statusbar">
-      <div class="day-bar">${p.dayBar}</div>
       <span>共 <b>${p.sum.items}</b> 项</span>
       <span>今晚必交 <b>${p.sum.tonight}</b> 项</span>
+      <div class="day-bar">${p.dayBar}</div>
     </footer>`;
 }

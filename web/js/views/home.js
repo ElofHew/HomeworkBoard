@@ -1,6 +1,7 @@
 import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { homeTpl } from './tpl/home.tpl.js';
+import { icon } from '../icons.js';
 import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 
@@ -53,7 +54,7 @@ export function render(root) {
   }).join('');
 
   const dateSub = `${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}`;
-  root.innerHTML = homeTpl({ dateSub, cards, dayBar, sum });
+  root.innerHTML = homeTpl({ dateSub, cards, dayBar, sum, bell: icon('bell', '0.95em') });
 }
 
 export function onClick(e) {

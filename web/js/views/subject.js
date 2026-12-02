@@ -4,7 +4,7 @@ import {
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
-  todayStr, addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
+  addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
 } from '../util.js';
 import {
   emptyDraft, buildText, partsOf, pushToken, pushRange, removeToken,

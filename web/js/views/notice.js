@@ -1,6 +1,6 @@
 import { getNotices, setNotices, viewDate } from '../state.js';
 import { NOTICE_TEMPLATES } from '../palette.js';
-import { todayStr, dateLabel, weekday, esc, uid } from '../util.js';
+import { dateLabel, weekday, esc, uid } from '../util.js';
 import { toast, confirmDialog } from '../ui.js';
 import { noticeTpl } from './tpl/notice.tpl.js';
 

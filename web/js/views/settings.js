@@ -11,6 +11,7 @@ import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
 import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
+  dataStats, exportBackup, clearAll, dropPending,
 } from '../storage.js';
 
 let rootEl = null;
@@ -235,6 +236,12 @@ function boardSection() {
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
         <span class="dim">在卡片和底部显示预计用时</span>
       </div>`)}
+    ${group('显示', '', `
+      <div class="erow pfx">
+        <span class="elabel">时钟</span>
+        <button class="switch ${state().settings.display.showClock === false ? '' : 'on'}" id="clock-on"></button>
+        <span class="dim">日期始终显示，时钟可以关掉</span>
+      </div>`)}
     ${group('排布方式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
@@ -298,6 +305,12 @@ function dataSection() {
     ${group('数据目录', '', `
       <div class="setting">
         <div class="setting-main">
+          <div class="setting-title">数据概况</div>
+          <div class="setting-desc" id="data-stats">统计中…</div>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
           <div class="setting-title">本机数据</div>
           <div class="setting-desc" id="data-path">读取中…</div>
         </div>
@@ -310,7 +323,14 @@ function dataSection() {
         </div>
         <button class="btn" data-act="open-snap">查看</button>
       </div>`)}
-    ${group('导出', '', `
+    ${group('导出与备份', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">导出备份</div>
+          <div class="setting-desc">把设置和全部作业打包成一个 JSON，存到数据目录的 exports 里。</div>
+        </div>
+        <button class="btn" data-act="export">导出</button>
+      </div>
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">复制今天的作业</div>
@@ -325,6 +345,13 @@ function dataSection() {
           <div class="setting-desc">只删 ${dateLabel(today())} 这一天，历史记录不受影响。</div>
         </div>
         <button class="btn danger" data-act="wipe">清空</button>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title" style="color:var(--danger)">清除全部数据</div>
+          <div class="setting-desc">作业、通知、设置一起清掉，清之前会自动导出一份备份。</div>
+        </div>
+        <button class="btn danger" data-act="clear-all">清除</button>
       </div>`)}`;
 }
 
@@ -386,6 +413,15 @@ export function render(root) {
     const title = root.querySelector('#about-title');
     if (title) title.textContent = `班级作业板 ${prettyVersion(info.version)}`;
   });
+  dataStats().then((st) => {
+    const el = root.querySelector('#data-stats');
+    if (!el || !st) return;
+    const mb = st.bytes >= 1024 * 1024
+      ? `${(st.bytes / 1024 / 1024).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(st.bytes / 1024))} KB`;
+    el.textContent = `${st.days} 天记录 · ${mb} · ${st.snapshots} 份快照`;
+  });
+
   snapshots().then((list) => {
     const el = root.querySelector('#snap-info');
     if (!el) return;
@@ -686,6 +722,15 @@ export function onClick(e) {
     return;
   }
 
+  const clockBtn = e.target.closest('#clock-on');
+  if (clockBtn) {
+    const on = !clockBtn.classList.contains('on');
+    state().settings.display.showClock = on;
+    clockBtn.classList.toggle('on', on);
+    save();
+    return;
+  }
+
   const optScale = e.target.closest('#opt-scale');
   if (optScale) {
     const on = !optScale.classList.contains('on');
@@ -895,6 +940,28 @@ export function onClick(e) {
 
   if (act === 'open-dir' || act === 'open-snap') {
     openDataDir().then((p) => toast(p ? '已打开数据目录' : '打开失败'));
+    return;
+  }
+
+  if (act === 'export') {
+    exportBackup().then((p) => toast(p ? '已导出到数据目录 / exports' : '导出失败'));
+    return;
+  }
+
+  if (act === 'clear-all') {
+    confirmDialog({
+      title: '清除全部数据？',
+      message: '作业、通知和设置会一起清掉。清之前会自动导出一份备份到 exports。',
+      okText: '全部清除',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      clearAll().then(() => {
+        dropPending();
+        toast('已清除，正在重新加载');
+        setTimeout(() => location.reload(), 700);
+      });
+    });
     return;
   }
 

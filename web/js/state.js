@@ -33,7 +33,7 @@ function defaults() {
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
-      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true },
       estimateOn: true,
       notice: { pos: 'top', scale: 1, bg: '' },
     },

@@ -135,11 +135,13 @@ HomeworkBoard/
 - 瀑布流：`.board { column-count: 1|2|3 }` + `.card { break-inside: avoid }`，卡片按内容高度自理。
 - 填充模式：`.board.fill` 换成 grid，`grid-auto-rows: 1fr` 让卡片铺满。
 - 拖动：`position: fixed` 跟随指针，DOM 里换 `.card-ph` 占位块，松手后原地还原、不重绘。
-- 字号：`--dsp` × `--dsp-scale`（设置三档）× `--fit`（`fit()` 按溢出情况 0.7–1.25 自动调）。
+- 字号：`--dsp = clamp(24px, 3.5vh, 88px)` × `--dsp-scale`（设置三档）× `--fit`（`fit()` 按溢出情况 0.7–1.45 自动调）。
+  用 vh 而不是 vw，是因为窗口化时宽度不大，用 vw 会让字显得特别小。
 
 ## 桌面侧（`src-tauri/src/main.rs`）
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
+`data_stats` / `export_backup` / `clear_all` /
 `list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 
