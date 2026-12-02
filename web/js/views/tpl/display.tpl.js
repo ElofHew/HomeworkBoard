@@ -1,0 +1,30 @@
+/* 展示页骨架 */
+export function displayTpl(p) {
+  return `
+    <div class="view-display${p.locked ? ' is-locked' : ''}" style="${p.style}">
+      <header class="dsp-head">
+        <div class="dsp-date">${p.dateLabel}<small>${p.weekday}</small></div>
+        <div style="flex:1"></div>
+        <div class="dsp-clock" id="clock">--:--</div>
+        ${p.controls}
+      </header>
+      ${p.noticeTop}
+      ${p.tonight}
+      ${p.board}
+      ${p.noticeBottom}
+      <footer class="dsp-foot">
+        <span>共 ${p.sum.subjects} 科 · ${p.sum.items} 项</span>
+        ${p.minutes ? `<span>预计 ${p.minutes} 分钟</span>` : ''}
+        ${p.sum.tonight ? `<span class="foot-hot">今晚必交 ${p.sum.tonight} 项</span>` : '<span>今晚无必交作业</span>'}
+      </footer>
+    </div>`;
+}
+
+/* 右上角按钮：锁定时只剩主题和锁 */
+export function displayControls(p) {
+  return `<button class="lock-btn" data-act="theme" title="切换主题">${p.icon('sun')}</button>
+        ${p.locked ? '' : `<button class="lock-btn" data-act="zoom" title="字号">${p.icon('zoom')}</button>
+        <button class="lock-btn" data-act="fs" title="全屏">${p.icon('expand')}</button>
+        <button class="lock-btn" data-act="home" title="返回主页">${p.icon('home')}</button>`}
+        <button class="lock-btn" data-act="lock" title="${p.locked ? '解锁' : '锁定'}">${p.icon(p.locked ? 'unlock' : 'lock')}</button>`;
+}

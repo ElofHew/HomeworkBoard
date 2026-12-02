@@ -1,0 +1,58 @@
+/* 布置页骨架：预览、积木区、右侧列表都作为成品 HTML 传入 */
+export function subjectTpl(p) {
+  return `
+    <header class="bar">
+      <button class="btn ghost" data-go="#/">← 返回</button>
+      <div class="bar-title" style="color:${p.accent}">${p.name}<span class="bar-sub">${p.dateSub}</span></div>
+      <div class="bar-spacer"></div>
+      <button class="btn" data-act="copy-last">沿用上次</button>
+      <button class="btn primary" data-go="#/display">完成，去展示</button>
+    </header>
+
+    <div class="composer">
+      <section class="pane pane-compose">
+        <div class="preview${p.editing ? ' is-editing' : ''}">
+          <span class="preview-label">${p.editing ? '编辑中' : '预览'}</span>
+          <div class="preview-text" id="pv">${p.preview}</div>
+        </div>
+
+        <div id="build-area">
+          <div class="chip-stack">${p.chips}</div>
+
+          <div class="build-tools">
+            <button class="mini icon" data-act="undo" title="撤销一块">${p.icon('undo', '58%')}</button>
+            <button class="mini icon" data-act="clear" title="清空这一句">${p.icon('trash', '58%')}</button>
+            ${p.editing ? `<button class="mini icon warning" data-act="cancel-edit" title="取消编辑">${p.icon('close', '58%')}</button>` : ''}
+          </div>
+
+          <div class="numpad-wrap" id="np">${p.numpad}</div>
+        </div>
+
+        <div id="manual-area" hidden>
+          <textarea class="notice-input" id="manual-input" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段"></textarea>
+        </div>
+
+        <button class="big-add" id="btn-add" data-act="add">${p.editing ? '保存修改' : '加入这一条'}</button>
+      </section>
+
+      <aside class="side">
+        <div class="list-wrap">
+          <div class="list-head">
+            <span>已布置 <b id="cnt">0</b> 项</span>
+            <span>${p.editing ? '编辑中' : ''}</span>
+          </div>
+          <div class="list" id="list">${p.list}</div>
+        </div>
+
+        <div class="flags">
+          <div class="flag-line" style="justify-content:space-between">
+            <div class="seg" data-mode>
+              <button data-mode="build" class="${p.manual ? '' : 'on'}">拼句子</button>
+              <button data-mode="manual" class="${p.manual ? 'on' : ''}">直接写</button>
+            </div>
+          </div>
+          <div id="flags-body">${p.flags}</div>
+        </div>
+      </aside>
+    </div>`;
+}

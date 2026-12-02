@@ -1,5 +1,6 @@
 import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate } from '../state.js';
 import { RAMPS } from '../palette.js';
+import { homeTpl } from './tpl/home.tpl.js';
 import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 
@@ -43,30 +44,16 @@ export function render(root) {
       </button>`;
   }).join('');
 
-  root.innerHTML = `
-    <header class="bar">
-      <div class="bar-title">作业板<span class="bar-sub">${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}</span></div>
-      <div class="bar-spacer"></div>
-      <button class="btn ghost" data-go="#/notice">班级通知</button>
-      <button class="btn primary" data-go="#/display" id="btn-show">展示页</button>
-      <button class="btn ghost" data-go="#/settings">设置</button>
-    </header>
-    <div class="grid-wrap">
-      <div class="grid-subjects">${cards}</div>
-    </div>
-    <footer class="statusbar">
-      <div class="day-bar">
-        ${[-2, -1, 0, 1, 2].map((n) => {
+  const dayBar = [-2, -1, 0, 1, 2].map((n) => {
     const d = addDays(todayStr(), n);
     const label = ['前天', '昨天', '今天', '明天', '后天'][n + 2];
     return `<button class="day-chip${d === date ? ' on' : ''}" data-day="${d}">
         <span>${label}</span><small>${d.slice(5).replace('-', '/')}</small>
       </button>`;
-  }).join('')}
-      </div>
-      <span>共 <b>${sum.items}</b> 项</span>
-      <span>今晚必交 <b>${sum.tonight}</b> 项</span>
-    </footer>`;
+  }).join('');
+
+  const dateSub = `${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}`;
+  root.innerHTML = homeTpl({ dateSub, cards, dayBar, sum });
 }
 
 export function onClick(e) {

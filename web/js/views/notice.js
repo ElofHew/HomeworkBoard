@@ -2,6 +2,7 @@ import { getNotices, setNotices, viewDate } from '../state.js';
 import { NOTICE_TEMPLATES } from '../palette.js';
 import { todayStr, dateLabel, weekday, esc, uid } from '../util.js';
 import { toast, confirmDialog } from '../ui.js';
+import { noticeTpl } from './tpl/notice.tpl.js';
 
 let rootEl = null;
 let list = [];
@@ -30,22 +31,10 @@ function refreshRows() {
 export function render(root) {
   rootEl = root;
   const date = viewDate();
-  root.innerHTML = `
-    <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
-      <div class="bar-title">班级通知<span class="bar-sub">${dateLabel(date)} ${weekday(date)}</span></div>
-      <div class="bar-spacer"></div>
-      <button class="btn" data-act="add-notice">＋ 添加一条</button>
-      <button class="btn primary" data-act="save">保存并展示</button>
-    </header>
-    <div class="page-narrow">
-      <div class="narrow-inner">
-        <div id="notice-list">${rowsHTML()}</div>
-        <div class="tpl-list">
-          ${NOTICE_TEMPLATES.map((t) => `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`).join('')}
-        </div>
-      </div>
-    </div>`;
+  const dateSub = `${dateLabel(date)} ${weekday(date)}`;
+  const templates = NOTICE_TEMPLATES
+    .map((t) => `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`).join('');
+  root.innerHTML = noticeTpl({ dateSub, rows: rowsHTML(), templates });
 
   bindRows();
 }

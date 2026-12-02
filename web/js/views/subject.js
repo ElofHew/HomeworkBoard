@@ -12,6 +12,7 @@ import {
 } from '../compose.js';
 import { toast, openModal, confirmDialog } from '../ui.js';
 import { icon } from '../icons.js';
+import { subjectTpl } from './tpl/subject.tpl.js';
 
 let draft = emptyDraft();
 let subjectId = 'chinese';
@@ -279,67 +280,27 @@ export function render(root) {
   const subj = subjectById(subjectId);
   const d = date();
 
-  root.innerHTML = `
-    <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
-      <div class="bar-title" style="color:${accentOf(subjectId)}">${esc(subj?.name || '作业')}<span class="bar-sub">${dateLabel(d)} ${weekday(d)}</span></div>
-      <div class="bar-spacer"></div>
-      <button class="btn" data-act="copy-last">沿用上次</button>
-      <button class="btn primary" data-go="#/display">完成，去展示</button>
-    </header>
+  const chips = [
+    chipRow('行为', 'action', editor().actions, 'action'),
+    chipRow('材料', 'material', editor().materials, 'material'),
+    rangeRow(),
+    chipRow('补充', 'extra', editor().extras, 'extra'),
+    customRow(),
+  ].join('');
 
-    <div class="composer">
-      <section class="pane pane-compose">
-        <div class="preview${editingId ? ' is-editing' : ''}">
-          <span class="preview-label">${editingId ? '编辑中' : '预览'}</span>
-          <div class="preview-text" id="pv">${previewHTML()}</div>
-        </div>
-
-        <div id="build-area">
-          <div class="chip-stack">
-            ${chipRow('行为', 'action', editor().actions, 'action')}
-            ${chipRow('材料', 'material', editor().materials, 'material')}
-            ${rangeRow()}
-            ${chipRow('补充', 'extra', editor().extras, 'extra')}
-            ${customRow()}
-          </div>
-
-          <div class="build-tools">
-            <button class="mini icon" data-act="undo" title="撤销一块">${icon('undo', '58%')}</button>
-            <button class="mini icon" data-act="clear" title="清空这一句">${icon('trash', '58%')}</button>
-            ${editingId ? `<button class="mini icon warning" data-act="cancel-edit" title="取消编辑">${icon('close', '58%')}</button>` : ''}
-          </div>
-
-          <div class="numpad-wrap" id="np">${numpadHTML()}</div>
-        </div>
-
-        <div id="manual-area" hidden>
-          <textarea class="notice-input" id="manual-input" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段"></textarea>
-        </div>
-
-        <button class="big-add" id="btn-add" data-act="add">${editingId ? '保存修改' : '加入这一条'}</button>
-      </section>
-
-      <aside class="side">
-        <div class="list-wrap">
-          <div class="list-head">
-            <span>已布置 <b id="cnt">0</b> 项</span>
-            <span>${editingId ? '编辑中' : ''}</span>
-          </div>
-          <div class="list" id="list">${listHTML()}</div>
-        </div>
-
-        <div class="flags">
-          <div class="flag-line" style="justify-content:space-between">
-            <div class="seg" data-mode>
-              <button data-mode="build" class="${manual ? '' : 'on'}">拼句子</button>
-              <button data-mode="manual" class="${manual ? 'on' : ''}">直接写</button>
-            </div>
-          </div>
-          <div id="flags-body">${flagsHTML()}</div>
-        </div>
-      </aside>
-    </div>`;
+  root.innerHTML = subjectTpl({
+    accent: accentOf(subjectId),
+    name: esc(subj?.name || '作业'),
+    dateSub: `${dateLabel(d)} ${weekday(d)}`,
+    editing: !!editingId,
+    preview: previewHTML(),
+    chips,
+    numpad: numpadHTML(),
+    list: listHTML(),
+    flags: flagsHTML(),
+    manual,
+    icon,
+  });
 
   mountHalfLayer();
 

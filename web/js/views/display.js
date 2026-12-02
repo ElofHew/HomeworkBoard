@@ -6,6 +6,7 @@ import { RAMPS } from '../palette.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
 import { askPin, setAwake, goFullscreen, exitFullscreen, toast } from '../ui.js';
 import { icon } from '../icons.js';
+import { displayTpl, displayControls } from './tpl/display.tpl.js';
 import { estimateMinutes } from '../compose.js';
 
 let timer = null;
@@ -151,29 +152,24 @@ export function render(root) {
     (acc, x) => acc + x.a.items.reduce((m, it) => m + (it.minutes || estimateMinutes(it.text, it.type)), 0), 0
   );
 
-  root.innerHTML = `
-    <div class="view-display${locked ? ' is-locked' : ''}" style="--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}">
-      <header class="dsp-head">
-        <div class="dsp-date">${dateLabel(today)}<small>${weekday(today)}</small></div>
-        <div style="flex:1"></div>
-        <div class="dsp-clock" id="clock">--:--</div>
-        <button class="lock-btn" data-act="theme" title="切换主题">${icon('sun')}</button>
-        ${locked ? '' : `<button class="lock-btn" data-act="zoom" title="字号">${icon('zoom')}</button>
-        <button class="lock-btn" data-act="fs" title="全屏">${icon('expand')}</button>
-        <button class="lock-btn" data-act="home" title="返回主页">${icon('home')}</button>`}
-        <button class="lock-btn" data-act="lock" title="${locked ? '解锁' : '锁定'}">${icon(locked ? 'unlock' : 'lock')}</button>
-      </header>
-      ${noticeTop}
-      ${tonightHTML}
-      ${n ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
-        : '<div class="empty-board">今天还没有布置作业</div>'}
-      ${noticeBottom}
-      <footer class="dsp-foot">
-        <span>共 ${sum.subjects} 科 · ${sum.items} 项</span>
-        ${estimateOn() && disp.showMinutes && totalMin ? `<span>预计 ${totalMin} 分钟</span>` : ''}
-        ${sum.tonight ? `<span class="foot-hot">今晚必交 ${sum.tonight} 项</span>` : '<span>今晚无必交作业</span>'}
-      </footer>
-    </div>`;
+  const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
+  const boardHTML = n
+    ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
+    : '<div class="empty-board">今天还没有布置作业</div>';
+
+  root.innerHTML = displayTpl({
+    locked,
+    style,
+    dateLabel: dateLabel(today),
+    weekday: weekday(today),
+    controls: displayControls({ locked, icon }),
+    noticeTop,
+    tonight: tonightHTML,
+    board: boardHTML,
+    noticeBottom,
+    sum,
+    minutes: estimateOn() && disp.showMinutes && totalMin ? totalMin : 0,
+  });
 
   boardEl = root.querySelector('#board');
   tick();

@@ -8,6 +8,7 @@ import {
 } from '../palette.js';
 import { todayStr as today, dateLabel, esc, uid } from '../util.js';
 import { toast, confirmDialog, openModal } from '../ui.js';
+import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
 } from '../storage.js';
@@ -357,19 +358,10 @@ export function render(root) {
     `<section class="set-pane" data-pane="${id}" ${id === section ? '' : 'hidden'}>${fn()}</section>`
   )).join('');
 
-  root.innerHTML = `
-    <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
-      <div class="bar-title">设置</div>
-      <div class="bar-spacer"></div>
-      <span class="dim" style="font-size:.8rem">改动即时保存</span>
-    </header>
-    <div class="set-shell">
-      <nav class="set-nav">
-        ${SECTIONS.map(([id, name]) => `<button data-sec="${id}" class="${id === section ? 'on' : ''}">${name}</button>`).join('')}
-      </nav>
-      <div class="set-body" id="set-body">${body}</div>
-    </div>`;
+  const nav = SECTIONS
+    .map(([id, name]) => `<button data-sec="${id}" class="${id === section ? 'on' : ''}">${name}</button>`)
+    .join('');
+  root.innerHTML = settingsTpl({ nav, panes: body });
 
   const scaleSlider = root.querySelector('[data-ui="scale"]');
   if (scaleSlider) {
