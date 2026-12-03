@@ -13,6 +13,9 @@ export function homeTpl(p) {
       <div class="grid-subjects">${p.cards}</div>
     </div>
     <footer class="statusbar">
+      <button class="link-btn" data-go="#/week">本周</button>
+      <button class="link-btn" data-go="#/stats">统计</button>
+      <button class="link-btn" data-act="export-img">导图</button>
       <span>共 <b>${p.sum.items}</b> 项</span>
       <span>今晚必交 <b>${p.sum.tonight}</b> 项</span>
       <div class="day-bar">${p.dayBar}</div>

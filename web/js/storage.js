@@ -149,6 +149,14 @@ export async function restoreSnapshot(name) {
   }
 }
 
+export async function restoreSnapshotFile(name) {
+  try { return await core.invoke('restore_snapshot', { name }); } catch (e) { return ''; }
+}
+
+export async function savePng(name, bytes) {
+  try { return await core.invoke('save_png', { name, bytes: Array.from(bytes) }); } catch { return ''; }
+}
+
 export async function dataStats() {
   try { return await core.invoke('data_stats'); } catch { return null; }
 }

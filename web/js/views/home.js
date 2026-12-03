@@ -4,6 +4,9 @@ import { homeTpl } from './tpl/home.tpl.js';
 import { icon } from '../icons.js';
 import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
+import { drawDay } from '../export-image.js';
+import { savePng } from '../storage.js';
+import { toast } from '../ui.js';
 
 export function subjVars(ramp) {
   const r = RAMPS[ramp] || RAMPS.gray;
@@ -40,6 +43,7 @@ export function render(root) {
       <button class="subj-card ${filled ? 'filled' : ''}" style="${subjVars(s.ramp)}"
               data-go="#/s/${esc(s.id)}">
         <span class="subj-name">${esc(s.name)}</span>
+        ${filled ? '' : '<span class="subj-badge">未布置</span>'}
         <span class="subj-peek${filled ? '' : ' subj-empty'}">${esc(peek)}</span>
         <span class="subj-foot">${esc(foot)}</span>
       </button>`;
@@ -71,6 +75,12 @@ export function render(root) {
 }
 
 export function onClick(e) {
+  if (e.target.closest('[data-act="export-img"]')) {
+    const { name, blob } = drawDay(viewDate());
+    savePng(name, blob).then((p) => toast(p ? '已存到数据目录 / exports' : '导出失败'));
+    return;
+  }
+
   const chip = e.target.closest('[data-day]');
   if (!chip) return;
   const d = chip.dataset.day;

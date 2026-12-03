@@ -11,7 +11,7 @@ import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
 import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
-  dataStats, exportBackup, clearAll, dropPending,
+  dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
 } from '../storage.js';
 
 let rootEl = null;
@@ -325,7 +325,8 @@ function dataSection() {
           <div class="setting-desc" id="snap-info">每天首次改动前自动留一份，最多保留 30 天。</div>
         </div>
         <button class="btn" data-act="open-snap">查看</button>
-      </div>`)}
+      </div>
+      <div class="snap-list" id="snap-list"></div>`)}
     ${group('导出与备份', '', `
       <div class="setting">
         <div class="setting-main">
@@ -399,6 +400,24 @@ export function render(root) {
     .join('');
   root.innerHTML = settingsTpl({ nav, panes: body });
 
+  const search = root.querySelector('#set-search');
+  search?.addEventListener('input', () => {
+    const q = search.value.trim();
+    const pane = root.querySelector(`[data-pane="${section}"]`);
+    if (!pane) return;
+    pane.querySelectorAll('.egroup').forEach((g) => {
+      const title = g.querySelector('.egroup-title')?.textContent || '';
+      const groupHit = q && title.includes(q);
+      let hit = 0;
+      g.querySelectorAll('.setting, .erow').forEach((row) => {
+        const ok = !q || groupHit || (row.textContent || '').includes(q);
+        row.style.display = ok ? '' : 'none';
+        if (ok) hit += 1;
+      });
+      g.style.display = (!q || hit) ? '' : 'none';
+    });
+  });
+
   const scaleSlider = root.querySelector('[data-ui="scale"]');
   if (scaleSlider) {
     scaleSlider.addEventListener('pointerdown', () => { scaleHeld = true; });
@@ -427,10 +446,23 @@ export function render(root) {
 
   snapshots().then((list) => {
     const el = root.querySelector('#snap-info');
-    if (!el) return;
-    el.textContent = list && list.length
-      ? `已保留 ${list.length} 份，最近一份 ${list[0].name.replace('board-', '').replace('.json', '')}`
-      : '每天首次改动前自动留一份，最多保留 30 天。';
+    if (el) {
+      el.textContent = list && list.length
+        ? `已保留 ${list.length} 份，最近一份 ${list[0].name.replace('board-', '').replace('.json', '')}`
+        : '每天首次改动前自动留一份，最多保留 30 天。';
+    }
+    const box = root.querySelector('#snap-list');
+    if (!box) return;
+    const items = (list || []).slice(0, 6);
+    box.innerHTML = items.map((s) => {
+      const day = s.name.replace('board-', '').replace('.json', '');
+      const kb = Math.max(1, Math.round(s.size / 1024));
+      return `<div class="snap-row">
+        <span class="snap-day">${esc(day)}</span>
+        <span class="dim">${kb} KB</span>
+        <button class="btn small" data-snap="${esc(s.name)}">恢复</button>
+      </div>`;
+    }).join('');
   });
 }
 
@@ -598,6 +630,20 @@ export function onClick(e) {
     });
     rootEl.querySelector('#set-body').scrollTop = 0;
     const pane = rootEl.querySelector(`[data-pane="${section}"]`);
+    const q = (rootEl.querySelector('#set-search')?.value || '').trim();
+    if (pane && q) {
+      pane.querySelectorAll('.egroup').forEach((g) => {
+        const title = g.querySelector('.egroup-title')?.textContent || '';
+        const groupHit = title.includes(q);
+        let hit = 0;
+        g.querySelectorAll('.setting, .erow').forEach((row) => {
+          const ok = groupHit || (row.textContent || '').includes(q);
+          row.style.display = ok ? '' : 'none';
+          if (ok) hit += 1;
+        });
+        g.style.display = hit ? '' : 'none';
+      });
+    }
     if (pane) {
       pane.classList.remove('pane-in');
       void pane.offsetWidth;
@@ -708,6 +754,26 @@ export function onClick(e) {
       const pane = rootEl.querySelector('[data-pane="board"]');
       if (pane) pane.innerHTML = boardSection();
       toast('密码已更新');
+    });
+    return;
+  }
+
+  const snapBtn = e.target.closest('[data-snap]');
+  if (snapBtn) {
+    const name = snapBtn.dataset.snap;
+    const day = name.replace('board-', '').replace('.json', '');
+    confirmDialog({
+      title: `恢复到 ${day} 的快照？`,
+      message: '当前的作业和设置会被这份快照替换，恢复前会自动导出一份备份。',
+      okText: '恢复',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      restoreSnapshotFile(name).then((backup) => {
+        if (!backup) { toast('恢复失败'); return; }
+        toast('已恢复，正在重新加载');
+        setTimeout(() => location.reload(), 700);
+      });
     });
     return;
   }

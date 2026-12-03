@@ -5,6 +5,7 @@ export function settingsTpl(p) {
       <button class="btn ghost" data-go="#/">← 返回</button>
       <div class="bar-title">设置</div>
       <div class="bar-spacer"></div>
+      <input class="set-search" id="set-search" placeholder="搜索设置项">
       <span class="dim" style="font-size:.8rem">改动即时保存</span>
     </header>
     <div class="set-shell">

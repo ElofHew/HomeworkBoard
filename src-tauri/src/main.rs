@@ -256,6 +256,74 @@ fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Res
     write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)
 }
 
+/// 用某份快照覆盖当前数据；覆盖前自动导出一份备份
+#[tauri::command]
+fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
+    if name.contains('/') || name.contains('\\') || name.contains("..") {
+        return Err("非法文件名".into());
+    }
+    let dir = data_dir(&app)?;
+    let path = dir.join("snapshots").join(&name);
+    let Some(v) = read_json(&path) else {
+        return Err("快照读不出来".into());
+    };
+    let Some(settings) = v.get("settings") else {
+        return Err("快照内容不完整".into());
+    };
+
+    let backup = export_backup(app.clone()).unwrap_or_default();
+
+    // 先清掉现有按天文件，再按快照重建，保证不会残留快照里没有的日子
+    if let Ok(it) = fs::read_dir(dir.join("days")) {
+        for e in it.flatten() {
+            let p = e.path();
+            if p.extension().map(|x| x == "json").unwrap_or(false) {
+                let _ = fs::remove_file(&p);
+            }
+        }
+    }
+
+    let payload = serde_json::json!({
+        "settings": settings.clone(),
+        "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
+    });
+    write_atomic(
+        &config_dir(&app)?.join("settings.json"),
+        &serde_json::to_string_pretty(&payload).unwrap_or_default(),
+    )?;
+
+    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
+        for (day, data) in days {
+            let key = safe_day(day);
+            if key.is_empty() {
+                continue;
+            }
+            write_atomic(
+                &days_dir(&app)?.join(format!("{key}.json")),
+                &serde_json::to_string_pretty(data).unwrap_or_default(),
+            )?;
+        }
+    }
+    Ok(backup)
+}
+
+/// 把前端画好的 PNG 存到 exports/ 下
+#[tauri::command]
+fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
+    let out = data_dir(&app)?.join("exports");
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    if safe.is_empty() {
+        return Err("文件名不对".into());
+    }
+    let path = out.join(safe);
+    fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
     let dir = data_dir(&app)?;
@@ -482,6 +550,8 @@ fn main() {
             save_day,
             delete_day,
             data_stats,
+            restore_snapshot,
+            save_png,
             export_backup,
             clear_all,
             list_snapshots,
