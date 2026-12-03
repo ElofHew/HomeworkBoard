@@ -4,11 +4,12 @@ export function homeTpl(p) {
     <header class="bar">
       <div class="bar-title">作业板<span class="bar-sub">${p.dateSub}</span></div>
       <div class="bar-spacer"></div>
-      <button class="btn notice-btn" data-go="#/notice">${p.bell}<span>班级通知</span></button>
-      <button class="btn primary" data-go="#/display" id="btn-show">展示页</button>
-      <button class="btn ghost" data-go="#/settings">设置</button>
+      <button class="head-ico" data-go="#/notice" title="班级通知">${p.bell}</button>
+      <button class="head-ico" data-go="#/settings" title="设置">${p.gear}</button>
+      <button class="btn primary" data-go="#/display" id="btn-show">展示</button>
     </header>
     <div class="grid-wrap">
+      ${p.noticeCard}
       <div class="grid-subjects">${p.cards}</div>
     </div>
     <footer class="statusbar">

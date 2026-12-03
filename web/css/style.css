@@ -714,7 +714,7 @@ button {
 /* ============ 展示屏 ============ */
 .view-display {
   /* 教室后排也要看清：1080p 约 31px、1440p 约 41px，4K 到 64px 封顶 */
-  --dsp: calc(clamp(24px, 3.5vh, 88px) * var(--dsp-scale, 1));
+  --dsp: calc(clamp(26px, 3.6vh, 80px) * var(--dsp-scale, 1));
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -1166,7 +1166,7 @@ button {
 .toast {
   position: fixed;
   right: 1.25rem;
-  bottom: 1.25rem;
+  bottom: 3.4rem;
   transform: translateY(10px);
   opacity: 0;
   pointer-events: none;
@@ -1592,6 +1592,89 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 
 /* 时间线挪到右下角 */
 .statusbar .day-bar { margin-left: auto; margin-right: 0; }
+
+
+/* 附加类积木：和材料区分开，用中性色 */
+.tok[data-blk="additional"] { color: var(--blk-custom); background: var(--blk-custom-soft); }
+.chiprow[data-blk="additional"] { --blk: var(--blk-custom); --blk-soft: var(--blk-custom-soft); }
+
+/* 删除预设模式：积木右上角挂小叉 */
+.chip.chip-del {
+  background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--danger) 50%, transparent);
+  color: var(--text);
+}
+.chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin-left: 0.45em;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: 0.02em;
+}
+.mini.icon.on { color: var(--danger); border-color: var(--danger); }
+
+/* 快速加预设的类别选择 */
+.preset-cat { margin: 0.2rem 0 0.5rem; }
+
+
+/* 主页顶部图标按钮 */
+.head-ico {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.head-ico:hover { background: var(--surface-2); color: var(--text); }
+.head-ico:active { transform: scale(0.96); }
+
+/* 主页的通知长条 */
+.notice-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 0.7rem;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+.notice-card:hover { filter: brightness(0.98); }
+.notice-card:active { transform: scale(0.995); }
+.notice-card-tag {
+  flex: none;
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.notice-card-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+.notice-card-more { flex: none; font-size: 0.8rem; opacity: 0.8; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

@@ -1,4 +1,4 @@
-import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate } from '../state.js';
+import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate, getNotices } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { homeTpl } from './tpl/home.tpl.js';
 import { icon } from '../icons.js';
@@ -54,7 +54,20 @@ export function render(root) {
   }).join('');
 
   const dateSub = `${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}`;
-  root.innerHTML = homeTpl({ dateSub, cards, dayBar, sum, bell: icon('bell', '0.95em') });
+
+  const notes = getNotices(date);
+  const noticeCard = notes.length
+    ? `<button class="notice-card" data-go="#/notice">
+         <span class="notice-card-tag">通知</span>
+         <span class="notice-card-text">${esc(notes[0].text)}</span>
+         ${notes.length > 1 ? `<span class="notice-card-more">+${notes.length - 1}</span>` : ''}
+       </button>`
+    : '';
+  root.innerHTML = homeTpl({
+    dateSub, cards, dayBar, sum, noticeCard,
+    bell: icon('bell', '1.05em'),
+    gear: icon('gear', '1.05em'),
+  });
 }
 
 export function onClick(e) {

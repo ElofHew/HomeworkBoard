@@ -16,6 +16,7 @@ import {
 
 let rootEl = null;
 let section = 'look';
+let pinVisible = false;
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -203,6 +204,7 @@ function editorSection() {
     ${group('积木颜色', '', `<div class="erow-list">${colorEditor()}</div>`)}
     ${group('行为', '', chipListEditor('actions', editor().actions))}
     ${group('材料', '', chipListEditor('materials', editor().materials))}
+    ${group('附加', '写作业纸、翻译文章这类常挂的块', chipListEditor('additional', editor().additional))}
     ${group('补充', '', chipListEditor('extras', editor().extras))}
     ${group('范围', '', prefixEditor())}
     ${group('类型', '', typeEditor())}
@@ -262,7 +264,8 @@ function boardSection() {
     ${group('退出密码', '防止同学在展示模式下乱点；不设就不问', `
       <div class="erow pfx">
         <span class="elabel">密码</span>
-        <span class="dim" id="pin-state">${state().settings.pin ? `已设置 ${'●'.repeat(String(state().settings.pin).length)}` : '未设置'}</span>
+        <span class="dim" id="pin-state">${state().settings.pin ? `已设置 ${pinVisible ? state().settings.pin : '●'.repeat(String(state().settings.pin).length)}` : '未设置'}</span>
+        ${state().settings.pin ? `<button class="btn small" data-act="pin-show">${pinVisible ? '隐藏' : '显示'}</button>` : ''}
         <button class="btn small" data-act="pin-set">${state().settings.pin ? '修改' : '设置'}</button>
         ${state().settings.pin ? '<button class="btn small" data-act="pin-clear">清除</button>' : ''}
       </div>`)}
@@ -706,6 +709,14 @@ export function onClick(e) {
       if (pane) pane.innerHTML = boardSection();
       toast('密码已更新');
     });
+    return;
+  }
+
+  const pinShow = e.target.closest('[data-act="pin-show"]');
+  if (pinShow) {
+    pinVisible = !pinVisible;
+    const pane = rootEl.querySelector('[data-pane="board"]');
+    if (pane) pane.innerHTML = boardSection();
     return;
   }
 
