@@ -61,6 +61,7 @@ HomeworkBoard/
 │       ├── compose.js        造句机：积木序列、数字键、范围、估时
 │       ├── palette.js        色板与全部默认值（可被设置覆盖）
 │       ├── icons.js          SVG 图标
+│       ├── export-image.js   把一天作业画成 PNG（canvas）
 │       ├── util.js           日期、转义、中文连写规则
 │       ├── ui.js             toast / 弹窗 / PIN / 全屏 / 防息屏
 │       └── views/            home · subject · display · notice · settings
@@ -142,7 +143,7 @@ HomeworkBoard/
 ## 桌面侧（`src-tauri/src/main.rs`）
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
-`data_stats` / `export_backup` / `clear_all` /
+`data_stats` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
 `list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 
