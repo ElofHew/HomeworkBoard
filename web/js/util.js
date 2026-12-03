@@ -51,9 +51,9 @@ export function dueLabel(due, base = todayStr()) {
 /** 带时点的截止说法：今天+课前 → 「课前」，明天+课前 → 「明天课前」 */
 export function dueText(due, slot, base = todayStr()) {
   const n = diffDays(due, base);
-  const day = n === 0 ? '' : dueLabel(due, base).replace('交', '');
-  if (slot) return day ? `${day}${slot}` : slot;
-  return n === 0 ? '今晚' : day;
+  const day = n === 0 ? '今天' : dueLabel(due, base).replace('交', '');
+  if (slot) return `${day}${slot}`;
+  return day;
 }
 
 /** 中文连写规则：汉字之间不加空格，汉字与拉丁/数字之间加一个空格 */

@@ -50,7 +50,7 @@ function itemLine(it, today) {
   </div>`;
 }
 
-const SLOT_RANK = ['课前', '早饭后', '午休后', '晚饭后'];
+const SLOT_RANK = ['课前', '早读后', '午休后', '晚饭后', '放学后'];
 /** 类型优先级：书面 > 自学 > 整理 > 读背，其余按设置里的顺序排后面 */
 const TYPE_RANK = ['written', 'preview', 'organize', 'recite'];
 
@@ -330,7 +330,7 @@ function layoutTonight() {
   }
 }
 
-/** 内容超出屏幕时逐级缩小字号，最低到 0.7；内容很少时反过来放大，别留一屏空 */
+/** 内容超出屏幕时逐级缩小字号，最低到 0.7；不再自动放大，避免条目少时字大得突兀 */
 function fit() {
   if (!boardEl) return;
   layoutTonight();
@@ -344,13 +344,6 @@ function fit() {
   const base = 1;
   boardEl.style.setProperty('--fit', String(base));
   let s = base;
-  if (!over()) {
-    for (let i = 0; i < 9; i += 1) {
-      boardEl.style.setProperty('--fit', String(s + 0.05));
-      if (over()) { boardEl.style.setProperty('--fit', String(s)); break; }
-      s += 0.05;
-    }
-  }
 
   let guard = 0;
   while (over() && s > 0.7 && guard < 12) {
