@@ -1,6 +1,7 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
   subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save, state,
+  isBuiltinPreset,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
@@ -792,6 +793,10 @@ export function onClick(e) {
   if (add) {
     if (presetDel) {
       const key = add.dataset.add;
+      if (isBuiltinPreset(key, add.dataset.v)) {
+        toast('内置积木不能删，可以去设置里加自己的');
+        return;
+      }
       const cat = editor().cats.find((c) => c.id === key);
       const list = cat?.items;
       const i = Array.isArray(list) ? list.indexOf(add.dataset.v) : -1;

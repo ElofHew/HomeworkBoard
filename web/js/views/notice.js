@@ -1,7 +1,6 @@
-import { getNotices, setNotices, viewDate } from '../state.js';
-import { NOTICE_TEMPLATES } from '../palette.js';
+import { getNotices, setNotices, viewDate, noticeTemplates, saveNoticeTemplates } from '../state.js';
 import { dateLabel, weekday, esc, uid } from '../util.js';
-import { toast, confirmDialog } from '../ui.js';
+import { toast, confirmDialog, openModal } from '../ui.js';
 import { noticeTpl } from './tpl/notice.tpl.js';
 
 let rootEl = null;
@@ -32,7 +31,7 @@ export function render(root) {
   rootEl = root;
   const date = viewDate();
   const dateSub = `${dateLabel(date)} ${weekday(date)}`;
-  const templates = NOTICE_TEMPLATES
+  const templates = noticeTemplates()
     .map((t) => `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`).join('');
   root.innerHTML = noticeTpl({ dateSub, rows: rowsHTML(), templates });
 
@@ -69,6 +68,10 @@ export function onClick(e) {
   }
 
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'tpl-edit') {
+    templateModal();
+    return;
+  }
   if (act === 'add-notice') {
     list.push({ id: uid(), text: '' });
     refreshRows();
@@ -84,6 +87,60 @@ export function onClick(e) {
     toast(clean.length ? `已保存 ${clean.length} 条通知` : '通知已清空');
     location.hash = '#/display';
   }
+}
+
+/** 管理预设文案：这里允许改内置的，因为文案随时会变 */
+function templateModal() {
+  const open = () => {
+    const items = noticeTemplates();
+    openModal(
+      `<h3>通知预设</h3>
+       <p class="dim" style="font-size:.82rem;margin:0 0 .5rem">点文字直接改，右侧可删除；最后一行加新的。</p>
+       <div class="tpl-manage">
+         ${items.map((t, i) => `<div class="tpl-manage-row">
+           <input class="einput" data-tpl-text="${i}" value="${esc(t)}">
+           <button class="icon-btn" data-tpl-remove="${i}" title="删掉">×</button>
+         </div>`).join('')}
+         <div class="erow add">
+           <input class="einput" id="tpl-new" placeholder="再加一条预设">
+           <button class="btn small" data-tpl-add>添加</button>
+         </div>
+       </div>
+       <div class="modal-actions"><button class="btn primary" data-k="done">完成</button></div>`,
+      (box, close) => {
+        const collect = () => [...box.querySelectorAll('[data-tpl-text]')]
+          .map((inp) => inp.value.trim())
+          .filter(Boolean);
+
+        box.addEventListener('click', (e) => {
+          const rm = e.target.closest('[data-tpl-remove]');
+          if (rm) {
+            saveNoticeTemplates(collect().filter((_, i) => i !== Number(rm.dataset.tplRemove)));
+            close();
+            render(rootEl);
+            return;
+          }
+          if (e.target.closest('[data-tpl-add]')) {
+            const inp = box.querySelector('#tpl-new');
+            const v = (inp?.value || '').trim();
+            if (!v) { inp?.focus(); return; }
+            const next = [...collect(), v];
+            saveNoticeTemplates(next);
+            close();
+            render(rootEl);
+            return;
+          }
+          if (e.target.closest('[data-k="done"]')) {
+            const next = collect();
+            if (next.length) saveNoticeTemplates(next);
+            close();
+            render(rootEl);
+          }
+        });
+      }
+    );
+  };
+  open();
 }
 
 /** 重绘条目后重新挂监听 */

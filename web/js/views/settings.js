@@ -1,5 +1,6 @@
 import {
   state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
+  isBuiltinPreset, isBuiltinItem, isBuiltinCat,
 } from '../state.js';
 import {
   RAMP_NAMES, RAMP_LABELS,
@@ -30,10 +31,13 @@ function group(title, hint, body) {
 }
 
 function chipListEditor(key, list) {
-  const tags = list.map((v, i) => `<span class="etag">
-      <button class="etag-txt" data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字">${esc(v)}</button>
-      <button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>
-    </span>`).join('');
+  const tags = list.map((v, i) => {
+    const fixed = isBuiltinPreset(key, v);
+    return `<span class="etag${fixed ? ' is-builtin' : ''}">
+      <button class="etag-txt" ${fixed ? 'data-fixed="1" title="内置块，不能改"' : `data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字"`}>${esc(v)}</button>
+      ${fixed ? '' : `<button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>`}
+    </span>`;
+  }).join('');
   return `<div id="ed-${key}">
       <div class="etags">${tags}</div>
       <div class="erow add">
@@ -45,10 +49,13 @@ function chipListEditor(key, list) {
 
 function prefixEditor() {
   const rows = editor().prefixes.map((p, i) => `<div class="erow pfx">
-      <input class="einput w-name" data-pfx="${i}" data-field="label" value="${esc(p.label)}" placeholder="显示名">
-      <input class="einput w-sm" data-pfx="${i}" data-field="before" value="${esc(p.before)}" placeholder="前">
-      <input class="einput w-sm" data-pfx="${i}" data-field="after" value="${esc(p.after)}" placeholder="后">
-      <button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>
+      <input class="einput w-name" data-pfx="${i}" data-field="label" value="${esc(p.label)}" placeholder="显示名"
+        ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
+      <input class="einput w-sm" data-pfx="${i}" data-field="before" value="${esc(p.before)}" placeholder="前"
+        ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
+      <input class="einput w-sm" data-pfx="${i}" data-field="after" value="${esc(p.after)}" placeholder="后"
+        ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
+      ${isBuiltinItem('prefixes', p.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>`}
     </div>`).join('');
   return `<div class="elist" id="ed-prefixes">${rows}
     <div class="erow add">
@@ -60,9 +67,11 @@ function prefixEditor() {
 
 function typeEditor() {
   const rows = editor().types.map((t, i) => `<div class="erow pfx">
-      <input class="einput w-name" data-type-idx="${i}" data-field="name" value="${esc(t.name)}" placeholder="类型名">
-      <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字">
-      <button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>
+      <input class="einput w-name" data-type-idx="${i}" data-field="name" value="${esc(t.name)}" placeholder="类型名"
+        ${isBuiltinItem('types', t.id) ? 'readonly title="内置类型，不能改名"' : ''}>
+      <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字"
+        ${isBuiltinItem('types', t.id) ? 'readonly' : ''}>
+      ${isBuiltinItem('types', t.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>`}
     </div>`).join('');
   return `<div class="elist" id="ed-types">${rows}
     <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
@@ -72,8 +81,9 @@ function typeEditor() {
 
 function markEditor() {
   const rows = editor().marks.map((m, i) => `<div class="erow pfx">
-      <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名">
-      <button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>
+      <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名"
+        ${isBuiltinItem('marks', m.id) ? 'readonly title="内置处置，不能改名"' : ''}>
+      ${isBuiltinItem('marks', m.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>`}
     </div>`).join('');
   return `<div class="elist" id="ed-marks">${rows}
     <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
@@ -125,12 +135,15 @@ function colorEditor() {
 
 function subjectRows() {
   return subjects().map((s) => `<div class="erow pfx">
-      <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}">
-      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp">
+      <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}"
+        ${s.builtin ? 'readonly title="内置科目，不能改名"' : ''}>
+      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" ${s.builtin ? 'disabled title="内置科目，颜色固定"' : ''}>
         ${RAMP_NAMES.map((r) => `<option value="${r}" ${s.ramp === r ? 'selected' : ''}>${RAMP_LABELS[r]}</option>`).join('')}
       </select>
       <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示屏和编辑台显示"></button>
-      <button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>
+      ${s.builtin
+        ? '<span class="builtin-tag" title="内置项，只能停用不能删">内置</span>'
+        : `<button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>`}
     </div>`).join('');
 }
 
@@ -220,9 +233,12 @@ function editorSection() {
     ${group('积木类别', '行为、材料这些大块可以改名、删除，也可以自己加一个', `
       ${editor().cats.map((c) => `<div class="cat-block" id="cat-${c.id}">
         <div class="erow">
-          <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}">
+          <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}"
+            ${c.builtin ? 'readonly title="内置类别，不能改名"' : ''}>
           <span class="dim">${c.items.length} 块</span>
-          <button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>
+          ${c.builtin
+            ? '<span class="builtin-tag" title="内置类别，不能删">内置</span>'
+            : `<button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>`}
         </div>
         ${chipListEditor(c.id, c.items)}
       </div>`).join('')}
@@ -737,6 +753,9 @@ export function onClick(e) {
     return;
   }
 
+  const fixedTag = e.target.closest('[data-fixed]');
+  if (fixedTag) { toast('内置块不能改'); return; }
+
   const editTag = e.target.closest('[data-edit-list]');
   if (editTag) {
     const list = listOf(editTag.dataset.editList);
@@ -880,6 +899,7 @@ export function onClick(e) {
     const id = catDel.dataset.catDel;
     const cat = catOf(id);
     if (!cat) return;
+    if (cat.builtin) { toast('内置类别不能删'); return; }
     if (editor().cats.length <= 1) { toast('至少留一个类别'); return; }
     confirmDialog({ title: `删掉「${cat.name}」？`, message: '这一类的预设块会一起删掉，已经布置过的作业不受影响。', okText: '删除', danger: true })
       .then((ok) => {
@@ -986,7 +1006,16 @@ export function onClick(e) {
 
   const del = e.target.closest('[data-del-list]');
   if (del) {
-    const list = listOf(del.dataset.delList);
+    const key = del.dataset.delList;
+    const idx = Number(del.dataset.idx);
+    const arr = listOf(key) || [];
+    if (key === 'prefixes' || key === 'types' || key === 'marks') {
+      if (isBuiltinItem(key, arr[idx]?.id)) { toast('内置项不能删'); return; }
+    } else if (isBuiltinPreset(key, arr[idx])) {
+      toast('内置块不能删');
+      return;
+    }
+    const list = arr;
     if (Array.isArray(list) && list.length > 1) {
       list.splice(Number(del.dataset.idx), 1);
       save();
@@ -1037,6 +1066,7 @@ export function onClick(e) {
     const id = subjDel.dataset.subjDel;
     const s = subjects().find((x) => x.id === id);
     if (!s) return;
+    if (s.builtin) { toast('内置科目不能删，可以停用'); return; }
     if (subjects().length <= 1) { toast('至少要留一个科目'); return; }
     confirmDialog({
       title: `删掉「${s.name}」？`,

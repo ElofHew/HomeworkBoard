@@ -105,7 +105,7 @@ export const DEFAULT_MINUTES = {
 };
 
 /** 班长通知模板 */
-export const NOTICE_TEMPLATES = [
+export const DEFAULT_NOTICE_TEMPLATES = [
   '明早体检，记得空腹',
   '下周一升旗仪式，7:20 操场集合',
   '周五下午大扫除，自带抹布',
@@ -117,3 +117,6 @@ export const NOTICE_TEMPLATES = [
   '值日生放学后擦黑板、倒垃圾',
   '雨天路滑，上下楼梯慢一点',
 ];
+
+/** 兼容旧名 */
+export const NOTICE_TEMPLATES = DEFAULT_NOTICE_TEMPLATES;

@@ -1,6 +1,6 @@
 import { store } from './storage.js';
 import {
-  DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
+  DEFAULT_NOTICE_TEMPLATES, DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
 } from './palette.js';
@@ -44,6 +44,7 @@ function defaults() {
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true },
       estimateOn: true,
       templates: [],
+      noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       notice: { pos: 'top', scale: 1, bg: '' },
     },
@@ -66,6 +67,7 @@ function mergeEditor(src) {
         id: String(c.id),
         name: String(c.name || `类别${i + 1}`),
         items: Array.isArray(c.items) ? c.items.map(String) : [],
+        builtin: DEFAULT_CATS.some((d) => d.id === c.id),
       }));
   }
   delete out.actions;
@@ -148,7 +150,14 @@ export function load() {
       name: String(s.name || '未命名'),
       ramp: RAMPS[s.ramp] ? s.ramp : 'gray',
       on: s.on !== false,
+      // 内置科目不可改名/删色，只能停用；用户自己加的才随便改
+      builtin: DEFAULT_SUBJECTS.some((d) => d.id === s.id),
     }));
+
+  if (!Array.isArray(S.settings.noticeTemplates) || !S.settings.noticeTemplates.length) {
+    S.settings.noticeTemplates = clone(DEFAULT_NOTICE_TEMPLATES);
+  }
+  S.settings.noticeTemplates = S.settings.noticeTemplates.map(String);
 
   S.settings.editor = mergeEditor(S.settings.editor);
   migrateEditor(S.settings.editor);
@@ -299,6 +308,43 @@ export function getDay(date) {
 }
 
 /** 课堂勾选：只记当天，写进当天的 checks 里 */
+/* ---------- 内置项：软件自带的不可删改，用户新增的才可以 ---------- */
+
+const BUILTIN_PRESETS = {
+  action: DEFAULT_ACTIONS,
+  material: DEFAULT_MATERIALS,
+  additional: DEFAULT_ADDITIONAL,
+  extra: DEFAULT_EXTRAS,
+};
+
+export function isBuiltinSubject(id) {
+  return DEFAULT_SUBJECTS.some((s) => s.id === id);
+}
+
+export function isBuiltinCat(id) {
+  return DEFAULT_CATS.some((c) => c.id === id);
+}
+
+export function isBuiltinPreset(catId, value) {
+  return (BUILTIN_PRESETS[catId] || []).includes(value);
+}
+
+export function isBuiltinItem(key, id) {
+  if (key === 'prefixes') return DEFAULT_PREFIXES.some((x) => x.id === id);
+  if (key === 'types') return DEFAULT_TYPES.some((x) => x.id === id);
+  if (key === 'marks') return DEFAULT_MARKS.some((x) => x.id === id);
+  return false;
+}
+
+export function noticeTemplates() {
+  return state().settings.noticeTemplates;
+}
+
+export function saveNoticeTemplates(list) {
+  state().settings.noticeTemplates = list;
+  save();
+}
+
 export function getChecks(date) {
   return getDay(date).checks || [];
 }
