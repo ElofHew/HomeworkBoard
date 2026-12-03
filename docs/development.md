@@ -126,7 +126,9 @@ HomeworkBoard/
 }
 ```
 
-- `due` 挂在**单条作业**上，这是「分天交」的基础。
+- `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
+- `checks` 是当天的勾选列表，只存 item id，重启后仍在。
+- `editor.cats` 是可配置的积木类别；老数据的 `actions/materials/additional/extras` 在 `mergeEditor` 里自动折进 cats。
 - `tokens` 是积木快照，编辑条目时用它还原积木；`manual: true` 的条目没有 tokens，编辑时回到「直接写」。
 - 老数据只有 `settings.enabled` 数组、`day.notice` 单条通知，加载时自动迁移（`state.js`）。
 - 编辑词表有一次性的 `editor.migrate` 标记，用来同步默认值调整。
