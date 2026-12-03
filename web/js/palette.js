@@ -56,6 +56,10 @@ export const DEFAULT_MATERIALS = [
 ];
 
 /** 补充：把前后内容连起来的虚词与标点 */
+export const DEFAULT_ADDITIONAL = [
+  '写到作业纸上', '翻译文章', '整理笔记', '写在积累本上',
+];
+
 export const DEFAULT_EXTRAS = [
   '和', '或', '并', '其一', '部分', '跟上', '写到', '补齐',
   '，', '；', '、', '“', '”', '（', '）',

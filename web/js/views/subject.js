@@ -1,6 +1,6 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
-  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate,
+  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
@@ -19,6 +19,7 @@ let subjectId = 'chinese';
 let manual = false;
 let editingId = null;
 let selTok = null;
+let presetDel = false;
 let rootEl = null;
 
 const date = () => viewDate();
@@ -108,7 +109,9 @@ function editCustom(tk) {
   openModal(
     `<h3>改这一块</h3>
      <textarea class="notice-input" id="tok-input">${esc(tk.text)}</textarea>
+     <p class="dim" style="font-size:.82rem">清空内容再保存，等于删掉这一块</p>
      <div class="modal-actions">
+       <button class="btn ghost danger" data-k="del">删除这块</button>
        <button class="btn ghost" data-k="cancel">取消</button>
        <button class="btn primary" data-k="ok">保存</button>
      </div>`,
@@ -118,11 +121,12 @@ function editCustom(tk) {
       const commit = () => {
         const v = ta.value.trim();
         close();
-        if (!v) return;
+        if (!v) { dropToken(tk.id); return; }
         tk.text = v;
         refreshDraftUI();
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
+      box.querySelector('[data-k="del"]').onclick = () => { close(); dropToken(tk.id); };
       box.querySelector('[data-k="cancel"]').onclick = () => close();
     }
   );
@@ -158,12 +162,72 @@ function previewHTML() {
 
 function chipRow(label, blk, list, kind) {
   const chips = list.map(
-    (v) => `<button class="chip" data-add="${kind}" data-v="${esc(v)}">${esc(v)}</button>`
+    (v) => `<button class="chip${presetDel ? ' chip-del' : ''}" data-add="${kind}" data-v="${esc(v)}"
+      ${presetDel ? `title="点一下删掉这个预设"` : ''}>${esc(v)}${presetDel ? '<i class="chip-x">×</i>' : ''}</button>`
   ).join('');
   return `<div class="chiprow" data-blk="${blk}">
     <span class="row-label">${label}</span>
     <div class="chiprow-scroll">${chips}</div>
   </div>`;
+}
+
+function chipStackHTML() {
+  const ed = editor();
+  return [
+    chipRow('行为', 'action', ed.actions, 'action'),
+    chipRow('材料', 'material', ed.materials, 'material'),
+    chipRow('附加', 'additional', ed.additional, 'additional'),
+    rangeRow(),
+    chipRow('补充', 'extra', ed.extras, 'extra'),
+  ].join('');
+}
+
+function refreshChips() {
+  const box = rootEl.querySelector('.chip-stack');
+  if (box) box.innerHTML = chipStackHTML();
+}
+
+/** 快速加一个预设块：选类别 + 起名 */
+function addPresetModal() {
+  const cats = [
+    ['actions', '行为'], ['materials', '材料'], ['extras', '补充'], ['additional', '附加'],
+  ];
+  openModal(
+    `<h3>加一个预设块</h3>
+     <div class="seg preset-cat">
+       ${cats.map(([k, name], i) => `<button data-cat="${k}" class="${i === 0 ? 'on' : ''}">${name}</button>`).join('')}
+     </div>
+     <input class="einput" id="preset-name" placeholder="块的名字，比如「写到作业纸上」">
+     <div class="modal-actions">
+       <button class="btn ghost" data-k="cancel">取消</button>
+       <button class="btn primary" data-k="ok">添加</button>
+     </div>`,
+    (box, close) => {
+      const inp = box.querySelector('#preset-name');
+      let cat = 'actions';
+      setTimeout(() => inp.focus(), 30);
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cat]');
+        if (!b) return;
+        cat = b.dataset.cat;
+        box.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x === b));
+      });
+      const commit = () => {
+        const v = inp.value.trim();
+        if (!v) { inp.focus(); return; }
+        const list = editor()[cat];
+        if (list.includes(v)) { toast('已经有一个了'); return; }
+        list.push(v);
+        save();
+        close();
+        refreshChips();
+        toast(`已加到「${cats.find(([k]) => k === cat)[1]}」`);
+      };
+      box.querySelector('[data-k="ok"]').onclick = commit;
+      box.querySelector('[data-k="cancel"]').onclick = () => close();
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
+    }
+  );
 }
 
 function rangeRow() {
@@ -176,15 +240,6 @@ function rangeRow() {
     <div class="chiprow-scroll">
       ${chips}
       <span class="range-tip">↓ 用数字键</span>
-    </div>
-  </div>`;
-}
-
-function customRow() {
-  return `<div class="chiprow" data-blk="custom">
-    <span class="row-label">自定义</span>
-    <div class="chiprow-scroll">
-      <button class="chip custom-add" data-act="custom">＋ 临时一块</button>
     </div>
   </div>`;
 }
@@ -223,7 +278,7 @@ function flagsHTML() {
     const d = addDays(t, n);
     return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${['今天', '明天', '后天'][n]}</button>`;
   }).join('');
-  const slotChips = ['课前', '早饭后', '午休后', '晚饭后'].map(
+  const slotChips = ['课前', '早读后', '午休后', '晚饭后', '放学后'].map(
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(buildText(draft), draft.type);
@@ -282,21 +337,14 @@ export function render(root) {
   const subj = subjectById(subjectId);
   const d = date();
 
-  const chips = [
-    chipRow('行为', 'action', editor().actions, 'action'),
-    chipRow('材料', 'material', editor().materials, 'material'),
-    rangeRow(),
-    chipRow('补充', 'extra', editor().extras, 'extra'),
-    customRow(),
-  ].join('');
-
   root.innerHTML = subjectTpl({
     accent: accentOf(subjectId),
     name: esc(subj?.name || '作业'),
     dateSub: `${dateLabel(d)} ${weekday(d)}`,
     editing: !!editingId,
     preview: previewHTML(),
-    chips,
+    chips: chipStackHTML(),
+    presetDel,
     numpad: numpadHTML(),
     list: listHTML(),
     flags: flagsHTML(),
@@ -582,6 +630,18 @@ export function onClick(e) {
 
   const add = t.closest('[data-add]');
   if (add) {
+    if (presetDel) {
+      const key = add.dataset.add;
+      const list = editor()[key];
+      const i = Array.isArray(list) ? list.indexOf(add.dataset.v) : -1;
+      if (i >= 0) {
+        list.splice(i, 1);
+        save();
+        refreshChips();
+        toast('已删掉这个预设');
+      }
+      return;
+    }
     pushToken(draft, add.dataset.add, add.dataset.v);
     refreshDraftUI();
     return;
@@ -674,6 +734,14 @@ export function onClick(e) {
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'add') addCurrent();
   else if (act === 'custom') addCustom();
+  else if (act === 'preset-add') addPresetModal();
+  else if (act === 'preset-del') {
+    presetDel = !presetDel;
+    refreshChips();
+    const btn = rootEl.querySelector('[data-act="preset-del"]');
+    if (btn) btn.classList.toggle('on', presetDel);
+    toast(presetDel ? '点积木即可删除' : '已退出删除模式');
+  }
   else if (act === 'copy-last') copyLast();
   else if (act === 'cancel-edit') stopEdit();
   else if (act === 'undo') {

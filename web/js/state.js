@@ -1,6 +1,6 @@
 import { store } from './storage.js';
 import {
-  DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_EXTRAS,
+  DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
 } from './palette.js';
 import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
@@ -14,6 +14,7 @@ function defaultEditor() {
   return {
     actions: clone(DEFAULT_ACTIONS),
     materials: clone(DEFAULT_MATERIALS),
+    additional: clone(DEFAULT_ADDITIONAL),
     extras: clone(DEFAULT_EXTRAS),
     prefixes: clone(DEFAULT_PREFIXES),
     types: clone(DEFAULT_TYPES),
@@ -46,7 +47,7 @@ function mergeEditor(src) {
   const d = defaultEditor();
   if (!src || typeof src !== 'object') return d;
   const out = { ...d, ...src };
-  for (const key of ['actions', 'materials', 'extras', 'prefixes', 'types', 'marks']) {
+  for (const key of ['actions', 'materials', 'additional', 'extras', 'prefixes', 'types', 'marks']) {
     if (Array.isArray(src[key])) out[key] = src[key];
   }
   out.colors = { ...d.colors, ...(src.colors || {}) };
