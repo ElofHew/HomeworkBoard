@@ -51,6 +51,7 @@ export function dueLabel(due, base = todayStr()) {
 /** 带时点的截止说法：今天+课前 → 「课前」，明天+课前 → 「明天课前」 */
 export function dueText(due, slot, base = todayStr()) {
   const n = diffDays(due, base);
+  if (n < 0) return `${dateLabel(due)}已过`;
   const day = n === 0 ? '今天' : dueLabel(due, base).replace('交', '');
   if (slot) return `${day}${slot}`;
   return day;

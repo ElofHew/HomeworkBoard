@@ -37,6 +37,8 @@ export function init(id) {
     draft = emptyDraft();
     manual = false;
     editingId = null;
+    selTok = null;
+    presetDel = false;
   }
   draft.due = draft.due || date();
 }

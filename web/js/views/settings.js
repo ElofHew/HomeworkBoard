@@ -3,7 +3,7 @@ import {
 } from '../state.js';
 import {
   RAMP_NAMES, RAMP_LABELS,
-  DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_EXTRAS,
+  DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
 } from '../palette.js';
 import { todayStr as today, dateLabel, esc, uid } from '../util.js';
@@ -893,7 +893,7 @@ export function onClick(e) {
   if (act === 'editor-reset') {
     confirmDialog({
       title: '恢复默认积木？',
-      message: '行为、材料、补充、范围、类型、处置、颜色与估算规则都会回到初始状态。',
+      message: '行为、材料、附加、补充、范围、类型、处置、颜色与估算规则都会回到初始状态。',
       okText: '恢复',
       danger: true,
     }).then((ok) => {
@@ -901,6 +901,7 @@ export function onClick(e) {
       const eds = editor();
       eds.actions = clone(DEFAULT_ACTIONS);
       eds.materials = clone(DEFAULT_MATERIALS);
+      eds.additional = clone(DEFAULT_ADDITIONAL);
       eds.extras = clone(DEFAULT_EXTRAS);
       eds.prefixes = clone(DEFAULT_PREFIXES);
       eds.types = clone(DEFAULT_TYPES);
