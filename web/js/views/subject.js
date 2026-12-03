@@ -1,6 +1,6 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
-  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save,
+  subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save, state,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import {
@@ -136,7 +136,12 @@ function editCustom(tk) {
 
 function sortedItems() {
   const order = types().map((t) => t.id);
-  return getItems(date(), subjectId).slice().sort(
+  const items = getItems(date(), subjectId).slice();
+  // 手动拖过顺序的，就按 order 排；没拖过的仍按截止 + 类型
+  if (items.some((i) => typeof i.order === 'number')) {
+    return items.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
+  }
+  return items.sort(
     (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : order.indexOf(a.type) - order.indexOf(b.type))
   );
 }
@@ -187,6 +192,81 @@ function chipStackHTML() {
 function refreshChips() {
   const box = rootEl.querySelector('.chip-stack');
   if (box) box.innerHTML = chipStackHTML();
+}
+
+/** 作业模板：把这一科的一整组作业存下来，下次一键铺上 */
+function templateModal() {
+  const all = state().settings.templates || [];
+  const mine = all.filter((t) => t.subjectId === subjectId);
+  const rows = mine.length
+    ? mine.map((t) => `<div class="tpl-row">
+        <span class="tpl-name">${esc(t.name)}</span>
+        <span class="dim">${t.items.length} 项</span>
+        <button class="btn small" data-tpl-apply="${t.id}">套用</button>
+        <button class="btn small danger" data-tpl-del="${t.id}">删</button>
+      </div>`).join('')
+    : '<p class="dim">还没有模板。把今天的作业存成模板，下次一点就有。</p>';
+
+  openModal(
+    `<h3>作业模板</h3>
+     ${rows}
+     <div class="erow" style="margin-top:.6rem">
+       <input class="einput" id="tpl-name" placeholder="模板名字，比如「常规练习册」">
+       <button class="btn primary" data-k="save">存为模板</button>
+     </div>
+     <div class="modal-actions"><button class="btn ghost" data-k="close">关闭</button></div>`,
+    (box, close) => {
+      box.addEventListener('click', (e) => {
+        const ap = e.target.closest('[data-tpl-apply]');
+        if (ap) {
+          const tpl = all.find((x) => x.id === ap.dataset.tplApply);
+          if (tpl) applyTemplate(tpl);
+          close();
+          return;
+        }
+        const del = e.target.closest('[data-tpl-del]');
+        if (del) {
+          state().settings.templates = all.filter((x) => x.id !== del.dataset.tplDel);
+          save();
+          close();
+          toast('已删除模板');
+          return;
+        }
+        if (e.target.closest('[data-k="save"]')) {
+          const name = (box.querySelector('#tpl-name')?.value || '').trim();
+          const items = getItems(date(), subjectId);
+          if (!items.length) { toast('这一科还没有作业'); return; }
+          if (!name) { box.querySelector('#tpl-name')?.focus(); return; }
+          state().settings.templates = [
+            ...(state().settings.templates || []),
+            {
+              id: uid(),
+              name,
+              subjectId,
+              items: items.map(({ id, order, ...rest }) => rest),
+            },
+          ];
+          save();
+          close();
+          toast('已存为模板');
+        }
+      });
+      box.querySelector('[data-k="close"]').onclick = () => close();
+      setTimeout(() => box.querySelector('#tpl-name')?.focus(), 30);
+    }
+  );
+}
+
+/** 套用模板：条目复制一份，截止日改成当前正在看的那天 */
+function applyTemplate(tpl) {
+  const now = getItems(date(), subjectId).slice();
+  for (const it of tpl.items) {
+    now.push({ ...it, id: uid(), due: date(), order: undefined });
+  }
+  putAssignment(date(), subjectId, now);
+  refreshList();
+  syncCount();
+  toast(`已套用「${tpl.name}」`);
 }
 
 /** 快速加一个预设块：选类别 + 起名 */
@@ -251,7 +331,7 @@ function itemRow(it) {
   const mk = itemMarks(it);
   const mins = it.minutes || estimateMinutes(it.text, it.type);
   const on = editingId === it.id;
-  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条">
+  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" draggable="true" title="点一下编辑这一条，按住可拖动排序">
     <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
@@ -373,6 +453,88 @@ export function render(root) {
   bindFlags();
   syncCount();
   syncAddBtn();
+  bindKeys();
+  bindListDrag();
+}
+
+/** 右侧列表可以拖动排序；拖完把顺序写进每条作业的 order */
+function bindListDrag() {
+  const list = rootEl.querySelector('#list');
+  if (!list) return;
+  let dragId = null;
+
+  list.addEventListener('dragstart', (e) => {
+    const row = e.target.closest('.item-row');
+    if (!row) return;
+    dragId = row.dataset.edit;
+    row.classList.add('is-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragId);
+  });
+
+  list.addEventListener('dragend', () => {
+    dragId = null;
+    list.querySelectorAll('.item-row').forEach((r) => r.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+  });
+
+  list.addEventListener('dragover', (e) => {
+    const row = e.target.closest('.item-row');
+    if (!row || !dragId || row.dataset.edit === dragId) return;
+    e.preventDefault();
+    const r = row.getBoundingClientRect();
+    const before = e.clientY < r.top + r.height / 2;
+    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+    row.classList.add(before ? 'drop-before' : 'drop-after');
+  });
+
+  list.addEventListener('drop', (e) => {
+    const row = e.target.closest('.item-row');
+    if (!row || !dragId) return;
+    e.preventDefault();
+    const r = row.getBoundingClientRect();
+    const before = e.clientY < r.top + r.height / 2;
+    const items = sortedItems().filter((i) => i.id !== dragId);
+    const moved = getItems(date(), subjectId).find((i) => i.id === dragId);
+    if (!moved) return;
+    const idx = items.findIndex((i) => i.id === row.dataset.edit);
+    items.splice(before ? Math.max(0, idx) : idx + 1, 0, moved);
+    items.forEach((it, i) => { it.order = i; });
+    putAssignment(date(), subjectId, items);
+    dragId = null;
+    refreshList();
+    toast('顺序已保存');
+  });
+}
+
+/** 编辑器快捷键：Enter 加入 / 保存，Backspace 退格，Esc 取消编辑或取消选中 */
+function bindKeys() {
+  if (rootEl._keysBound) return;
+  rootEl._keysBound = true;
+  document.addEventListener('keydown', (e) => {
+    if (!rootEl || !document.body.contains(rootEl)) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (e.key === 'Enter') {
+      const btn = rootEl.querySelector('#btn-add');
+      if (btn && !btn.disabled) { e.preventDefault(); addCurrent(); }
+      return;
+    }
+    if (e.key === 'Backspace') {
+      if (manual) return;
+      e.preventDefault();
+      const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'range');
+      if (sel) applyKey(sel, 'back'); else pressKey(draft, 'back');
+      refreshDraftUI();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (document.documentElement.dataset.halfPeek) return;
+      if (editingId) { e.preventDefault(); stopEdit(); }
+      else if (selTok) { selTok = null; refreshDraftUI(); }
+    }
+  });
 }
 
 function bindFlags() {
@@ -737,6 +899,7 @@ export function onClick(e) {
   if (act === 'add') addCurrent();
   else if (act === 'custom') addCustom();
   else if (act === 'preset-add') addPresetModal();
+  else if (act === 'tpl') templateModal();
   else if (act === 'preset-del') {
     presetDel = !presetDel;
     refreshChips();

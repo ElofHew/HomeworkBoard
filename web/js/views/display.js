@@ -13,10 +13,14 @@ let timer = null;
 let boardEl = null;
 let currentDate = '';
 let clockDay = '';
+let pageTimer = null;
+const PER_PAGE = 6;
 let locked = false;
 let isFs = false;
 let dragAbort = null;
 let tonightData = [];
+/* 课堂上勾的「已交」只存在内存里，关掉页面就清空，不改原始数据 */
+const doneSet = new Set();
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
@@ -43,7 +47,8 @@ function itemLine(it, today) {
     .map((id) => `<span class="cflag${id === 'submit' ? ' hot' : ''}">${esc(markName(id))}</span>`)
     .join('');
   const late = it.due < today;
-  return `<div class="line${late ? ' overdue' : ''}">
+  const done = doneSet.has(`${today}:${it.id}`);
+  return `<div class="line${late ? ' overdue' : ''}${done ? ' done' : ''}" data-item="${esc(it.id)}">
     <span class="badge" data-type="${esc(it.type)}" title="${esc(ty?.name || '')}作业">${esc(ty?.short || '·')}</span>
     <span class="txt">${esc(it.text)}</span>
     <span class="cflags">${flags}</span>
@@ -178,6 +183,7 @@ export function render(root) {
   timer = setInterval(tick, 1000);
   fit();
   bindDrag(root);
+  setupPaging();
   setAwake(true);
   window.removeEventListener('resize', fit);
   window.addEventListener('resize', fit);
@@ -186,6 +192,8 @@ export function render(root) {
 export function destroy() {
   clearInterval(timer);
   timer = null;
+  clearInterval(pageTimer);
+  pageTimer = null;
   window.removeEventListener('resize', fit);
   dragAbort?.abort();
   dragAbort = null;
@@ -261,32 +269,34 @@ function bindDrag(root) {
     }
     ghost.style.left = `${e.clientX - offX}px`;
     ghost.style.top = `${e.clientY - offY}px`;
+
+    // 指针压到别的卡片上就把原位卡片挪过去，其它卡片顺势让位
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card');
+    if (!under || under === card || under.classList.contains('drag-ghost')) return;
+    const r = under.getBoundingClientRect();
+    const before = e.clientX < r.left || (e.clientX <= r.right && e.clientY < r.top + r.height / 2);
+    const board = card.parentNode;
+    if (before) {
+      if (card.nextSibling !== under) board.insertBefore(card, under);
+    } else if (under.nextSibling !== card) {
+      board.insertBefore(card, under.nextSibling);
+    }
   };
 
-  const onUp = (e) => {
+  const onUp = () => {
     if (!card) return;
     if (!moved) { card = null; return; }
-    const others = cards.filter((c) => c !== card);
-    // 按阅读顺序找插入点：先看落在哪一列，同一列再比上下
-    let index = others.length;
-    for (let i = 0; i < others.length; i += 1) {
-      const r = others[i].getBoundingClientRect();
-      if (e.clientX < r.left) { index = i; break; }
-      if (e.clientX > r.right) continue;
-      if (e.clientY < r.top + r.height / 2) { index = i; break; }
-    }
-    const sids = others.map((c) => c.dataset.sid);
-    sids.splice(index, 0, card.dataset.sid);
     ghost?.remove();
     ghost = null;
     card.classList.remove('is-dragging');
+    const order = [...root.querySelectorAll('.card')].map((c) => c.dataset.sid);
     card = null;
     moved = false;
-    const current = [...root.querySelectorAll('.card')].map((c) => c.dataset.sid);
-    if (sids.join() === current.join()) return;
-    state().settings.display.order = sids;
+    const before = state().settings.display.order || [];
+    if (order.join() === before.join()) return;
+    state().settings.display.order = order;
     save();
-    render(document.getElementById('app'));
+    fit();
   };
 
   dragAbort = new AbortController();
@@ -295,6 +305,39 @@ function bindDrag(root) {
   window.addEventListener('pointermove', onMove, opt);
   window.addEventListener('pointerup', onUp, opt);
   window.addEventListener('pointercancel', onUp, opt);
+}
+
+/** 科目多到一屏放不下时，按每页 6 张轮播，底部给一排小点 */
+function setupPaging() {
+  clearInterval(pageTimer);
+  pageTimer = null;
+  if (!boardEl) return;
+  const cards = Array.from(boardEl.querySelectorAll('.card'));
+  if (cards.length <= PER_PAGE) return;
+
+  const pages = Math.ceil(cards.length / PER_PAGE);
+  let page = 0;
+
+  const dots = document.createElement('div');
+  dots.className = 'board-pager';
+  dots.innerHTML = Array.from({ length: pages }, (_, i) => `<i data-p="${i}" class="${i === 0 ? 'on' : ''}"></i>`).join('');
+  boardEl.after(dots);
+
+  const show = (p) => {
+    page = p;
+    cards.forEach((c, i) => {
+      c.style.display = i >= p * PER_PAGE && i < (p + 1) * PER_PAGE ? '' : 'none';
+    });
+    dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === p));
+    fit();
+  };
+
+  show(0);
+  dots.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-p]');
+    if (d) show(Number(d.dataset.p));
+  });
+  pageTimer = setInterval(() => show((page + 1) % pages), 12000);
 }
 
 /** 「今晚必交」：先按条目文字排；放不下就只留科目 + 项数；再放不下才收成 +N */
@@ -359,6 +402,14 @@ function fit() {
 }
 
 export async function onClick(e) {
+  const line = e.target.closest('[data-item]');
+  if (line && !locked) {
+    const key = `${currentDate}:${line.dataset.item}`;
+    if (doneSet.has(key)) doneSet.delete(key); else doneSet.add(key);
+    line.classList.toggle('done', doneSet.has(key));
+    return;
+  }
+
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'theme') {
     const next = state().settings.theme === 'dark' ? 'light' : 'dark';

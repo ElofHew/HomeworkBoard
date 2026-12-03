@@ -42,6 +42,7 @@ export function subjectTpl(p) {
         <div class="list-wrap">
           <div class="list-head">
             <span>已布置 <b id="cnt">0</b> 项</span>
+            <button class="mini" data-act="tpl" title="作业模板">模板</button>
             <span>${p.editing ? '编辑中' : ''}</span>
           </div>
           <div class="list" id="list">${p.list}</div>

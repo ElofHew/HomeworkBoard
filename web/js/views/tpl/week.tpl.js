@@ -1,0 +1,13 @@
+/* 周视图骨架：一周七列，列出每天各科条数和必交数 */
+export function weekTpl(p) {
+  return `
+    <header class="bar">
+      <button class="btn ghost" data-go="#/">← 返回</button>
+      <div class="bar-title">本周作业<span class="bar-sub">${p.range}</span></div>
+      <div class="bar-spacer"></div>
+      <span class="dim" style="font-size:.8rem">点某一天切过去</span>
+    </header>
+    <div class="week-wrap">
+      <div class="week-grid">${p.columns}</div>
+    </div>`;
+}
