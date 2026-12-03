@@ -808,6 +808,18 @@ button {
 .board.cols-2 { column-count: 2; }
 .board.cols-1 { column-count: 1; }
 .board.drag-on .card { cursor: grab; touch-action: none; }
+/* 拖动中：原卡片留在原地但变淡，浮动副本跟手 */
+.card.is-dragging { opacity: 0.28; }
+.card.drag-ghost {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.96;
+  animation: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  transform: scale(1.02);
+}
 .card.dragging {
   opacity: 0.92;
   cursor: grabbing;

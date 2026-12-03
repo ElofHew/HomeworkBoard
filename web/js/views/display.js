@@ -220,8 +220,7 @@ function bindDrag(root) {
   boardEl?.classList.add('drag-on');
 
   let card = null;
-  let ph = null;
-  let origStyle = '';
+  let ghost = null;
   let startX = 0;
   let startY = 0;
   let offX = 0;
@@ -242,14 +241,15 @@ function bindDrag(root) {
   };
 
   const lift = () => {
-    origStyle = card.getAttribute('style') || '';
-    ph = document.createElement('div');
-    ph.className = 'card-ph';
-    ph.style.height = `${rect.height}px`;
-    card.parentNode.insertBefore(ph, card);
-    card.classList.add('dragging');
-    card.setAttribute('style', `${origStyle}position:fixed;left:${rect.left}px;top:${rect.top}px;`
-      + `width:${rect.width}px;height:${rect.height}px;margin:0;pointer-events:none;z-index:50;animation:none;`);
+    // 原卡片留在原地占位（只变淡），用一份浮动副本跟手，布局就不会跳动
+    ghost = card.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    document.body.appendChild(ghost);
+    card.classList.add('is-dragging');
   };
 
   const onMove = (e) => {
@@ -259,29 +259,34 @@ function bindDrag(root) {
       moved = true;
       lift();
     }
-    card.style.left = `${e.clientX - offX}px`;
-    card.style.top = `${e.clientY - offY}px`;
-    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card');
-    if (under && under !== card) {
-      const b = under.getBoundingClientRect();
-      const before = e.clientY < b.top + b.height / 2;
-      under.parentNode.insertBefore(ph, before ? under : under.nextSibling);
-    }
+    ghost.style.left = `${e.clientX - offX}px`;
+    ghost.style.top = `${e.clientY - offY}px`;
   };
 
-  const onUp = () => {
+  const onUp = (e) => {
     if (!card) return;
     if (!moved) { card = null; return; }
-    ph.replaceWith(card);
-    card.classList.remove('dragging');
-    card.setAttribute('style', origStyle);
-    const order = Array.from(root.querySelectorAll('.card')).map((c) => c.dataset.sid);
-    state().settings.display.order = order;
-    save();
-    fit();
-    ph = null;
+    const others = cards.filter((c) => c !== card);
+    // 按阅读顺序找插入点：先看落在哪一列，同一列再比上下
+    let index = others.length;
+    for (let i = 0; i < others.length; i += 1) {
+      const r = others[i].getBoundingClientRect();
+      if (e.clientX < r.left) { index = i; break; }
+      if (e.clientX > r.right) continue;
+      if (e.clientY < r.top + r.height / 2) { index = i; break; }
+    }
+    const sids = others.map((c) => c.dataset.sid);
+    sids.splice(index, 0, card.dataset.sid);
+    ghost?.remove();
+    ghost = null;
+    card.classList.remove('is-dragging');
     card = null;
     moved = false;
+    const current = [...root.querySelectorAll('.card')].map((c) => c.dataset.sid);
+    if (sids.join() === current.join()) return;
+    state().settings.display.order = sids;
+    save();
+    render(document.getElementById('app'));
   };
 
   dragAbort = new AbortController();
