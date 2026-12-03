@@ -1,4 +1,4 @@
-import { load, applyTheme, setViewDate, viewDate } from './state.js';
+import { load, applyTheme, setViewDate, viewDate, state } from './state.js';
 import { todayStr } from './util.js';
 import { init as initStorage, flush } from './storage.js';
 import * as home from './views/home.js';
@@ -101,6 +101,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !document.documentElement.dataset.halfPeek) return;
   delete document.documentElement.dataset.halfPeek;
 });
+
+// 自动深浅色：每分钟按时间段重算一次（只在开关打开时做事）
+setInterval(() => {
+  if (!state()?.settings?.autoTheme?.on) return;
+  applyTheme();
+}, 60000);
 
 // 跨天：把「正在看的那天」收回今天，否则第二天早上首页还停在昨天
 let dayStamp = todayStr();

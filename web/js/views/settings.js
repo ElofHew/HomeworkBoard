@@ -1,9 +1,9 @@
 import {
-  state, save, setSetting, plainText, subjects, editor, applyColors, applyUi,
+  state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
 } from '../state.js';
 import {
   RAMP_NAMES, RAMP_LABELS,
-  DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
+  DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS, DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
 } from '../palette.js';
 import { todayStr as today, dateLabel, esc, uid } from '../util.js';
@@ -142,29 +142,36 @@ function lookSection() {
     ${group('主题', '', `
       <div class="setting">
         <div class="setting-main">
-          <div class="setting-title">配色</div>
-          <div class="setting-desc">晚自习时用深色，屏幕不会太刺眼。</div>
+          <div class="setting-title">主题</div>
+          <div class="setting-desc">深色适合晚自习，浅色适合白天。</div>
         </div>
         <div class="seg" data-seg="theme">
           <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
           <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
         </div>
       </div>`)}
-    ${group('开机自启', '', `
+    ${group('自动深浅色', '按时间段自动切换，白天浅色、晚上深色', `
       <div class="setting">
         <div class="setting-main">
-          <div class="setting-title">随系统启动</div>
-          <div class="setting-desc">开机后自动缩到托盘，按 Ctrl+Alt+H 或点托盘图标唤起。</div>
+          <div class="setting-title">按时间段自动切换</div>
+          <div class="setting-desc">打开后忽略上面的手动选择，按下面两段时间切换。</div>
         </div>
-        <button class="switch" id="autostart"></button>
-      </div>`)}`;
+        <button class="switch ${s.autoTheme?.on ? 'on' : ''}" id="auto-theme"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">浅色从</span>
+        <input type="time" class="einput w-name" data-auto="lightFrom" value="${esc(s.autoTheme?.lightFrom || '07:00')}">
+        <span class="elabel">深色从</span>
+        <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
+      </div>`)}
+`;
 }
 
 function uiSection() {
   const u = state().settings.ui;
   const accents = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
   return `
-    ${group('页面缩放', '', `
+    ${group('整体缩放', '', `
       <div class="erow pfx">
         <span class="elabel">缩放</span>
         <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(u.scale) || 1}" data-ui="scale" class="erange">
@@ -178,10 +185,18 @@ function uiSection() {
         <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="text">回到 100%</button>
       </div>`)}
-    ${group('优化缩放', '按视口宽度自动放大字号，适合教室大屏', `
+    ${group('优化缩放', '按窗口高度自动放大字号，适合教室大屏', `
       <div class="erow pfx">
         <button class="switch ${state().settings.ui.optimize === false ? '' : 'on'}" id="opt-scale"></button>
         <span class="dim">关闭后交给 WebView 默认缩放</span>
+      </div>`)}
+    ${group('开机自启', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">随系统启动</div>
+          <div class="setting-desc">开机后自动缩到托盘，按 Ctrl+Alt+H 或点托盘图标唤起。</div>
+        </div>
+        <button class="switch" id="autostart"></button>
       </div>`)}
     ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
       <div class="erow pfx">
@@ -202,10 +217,19 @@ function uiSection() {
 function editorSection() {
   return `
     ${group('积木颜色', '', `<div class="erow-list">${colorEditor()}</div>`)}
-    ${group('行为', '', chipListEditor('actions', editor().actions))}
-    ${group('材料', '', chipListEditor('materials', editor().materials))}
-    ${group('附加', '写作业纸、翻译文章这类常挂的块', chipListEditor('additional', editor().additional))}
-    ${group('补充', '', chipListEditor('extras', editor().extras))}
+    ${group('积木类别', '行为、材料这些大块可以改名、删除，也可以自己加一个', `
+      ${editor().cats.map((c) => `<div class="cat-block" id="cat-${c.id}">
+        <div class="erow">
+          <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}">
+          <span class="dim">${c.items.length} 块</span>
+          <button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>
+        </div>
+        ${chipListEditor(c.id, c.items)}
+      </div>`).join('')}
+      <div class="erow add">
+        <input class="einput" id="new-cat" placeholder="新类别名字，比如「实验」">
+        <button class="btn small" data-cat-add>添加类别</button>
+      </div>`)}
     ${group('范围', '', prefixEditor())}
     ${group('类型', '', typeEditor())}
     ${group('处置', '', markEditor())}
@@ -218,7 +242,7 @@ function editorSection() {
 function boardSection() {
   const d = state().settings.display;
   return `
-    ${group('展示屏外观', '', `
+    ${group('字号与背景', '', `
       <div class="erow pfx">
         <span class="elabel">字号</span>
         <input type="range" min="0.7" max="1.5" step="0.05" value="${Number(d.scale) || 1}" data-disp="scale" class="erange">
@@ -418,6 +442,24 @@ export function render(root) {
     });
   });
 
+  root.querySelectorAll('[data-cat-name]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const cat = catOf(inp.dataset.catName);
+      const v = (inp.value || '').trim();
+      if (!cat || !v) { inp.value = cat?.name || ''; return; }
+      cat.name = v;
+      save();
+    });
+  });
+
+  root.querySelectorAll('[data-auto]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      state().settings.autoTheme[inp.dataset.auto] = inp.value || '00:00';
+      applyTheme();
+      save();
+    });
+  });
+
   const scaleSlider = root.querySelector('[data-ui="scale"]');
   if (scaleSlider) {
     scaleSlider.addEventListener('pointerdown', () => { scaleHeld = true; });
@@ -473,11 +515,36 @@ function refresh(selector, html) {
 }
 
 /** 增删词表条目后，只重画那一组 */
+function defaultItems(kind) {
+  if (kind === 'action') return DEFAULT_ACTIONS;
+  if (kind === 'material') return DEFAULT_MATERIALS;
+  if (kind === 'additional') return DEFAULT_ADDITIONAL;
+  if (kind === 'extra') return DEFAULT_EXTRAS;
+  return [];
+}
+
+function catOf(key) {
+  return editor().cats.find((c) => c.id === key);
+}
+
+/** 统一取列表：类别从 cats 里找，其余还是 prefixes/types/marks */
+function listOf(key) {
+  const cat = catOf(key);
+  return cat ? cat.items : editor()[key];
+}
+
 function refreshListEditor(key) {
   if (key === 'prefixes') refresh('#ed-prefixes', prefixEditor());
   else if (key === 'types') refresh('#ed-types', typeEditor());
   else if (key === 'marks') refresh('#ed-marks', markEditor());
-  else refresh(`#ed-${key}`, chipListEditor(key, editor()[key]));
+  else {
+    refresh(`#ed-${key}`, chipListEditor(key, listOf(key)));
+    const cat = catOf(key);
+    if (cat) {
+      const count = rootEl.querySelector(`#cat-${key} .dim`);
+      if (count) count.textContent = `${cat.items.length} 块`;
+    }
+  }
 }
 
 /* ---------- 输入 ---------- */
@@ -672,7 +739,7 @@ export function onClick(e) {
 
   const editTag = e.target.closest('[data-edit-list]');
   if (editTag) {
-    const list = editor()[editTag.dataset.editList];
+    const list = listOf(editTag.dataset.editList);
     const i = Number(editTag.dataset.editIdx);
     const cur = list?.[i];
     if (cur === undefined) return;
@@ -808,6 +875,48 @@ export function onClick(e) {
     return;
   }
 
+  const catDel = e.target.closest('[data-cat-del]');
+  if (catDel) {
+    const id = catDel.dataset.catDel;
+    const cat = catOf(id);
+    if (!cat) return;
+    if (editor().cats.length <= 1) { toast('至少留一个类别'); return; }
+    confirmDialog({ title: `删掉「${cat.name}」？`, message: '这一类的预设块会一起删掉，已经布置过的作业不受影响。', okText: '删除', danger: true })
+      .then((ok) => {
+        if (!ok) return;
+        const eds = editor();
+        eds.cats = eds.cats.filter((c) => c.id !== id);
+        save();
+        const pane = rootEl.querySelector('[data-pane="editor"]');
+        if (pane) pane.innerHTML = editorSection();
+        toast('已删除类别');
+      });
+    return;
+  }
+
+  const catAdd = e.target.closest('[data-cat-add]');
+  if (catAdd) {
+    const inp = rootEl.querySelector('#new-cat');
+    const name = (inp?.value || '').trim();
+    if (!name) { inp?.focus(); return; }
+    editor().cats.push({ id: `cat-${uid()}`, name, items: [] });
+    save();
+    const pane = rootEl.querySelector('[data-pane="editor"]');
+    if (pane) pane.innerHTML = editorSection();
+    toast('已添加类别');
+    return;
+  }
+
+  const autoTheme = e.target.closest('#auto-theme');
+  if (autoTheme) {
+    const on = !autoTheme.classList.contains('on');
+    state().settings.autoTheme.on = on;
+    autoTheme.classList.toggle('on', on);
+    applyTheme();
+    save();
+    return;
+  }
+
   const optScale = e.target.closest('#opt-scale');
   if (optScale) {
     const on = !optScale.classList.contains('on');
@@ -877,7 +986,7 @@ export function onClick(e) {
 
   const del = e.target.closest('[data-del-list]');
   if (del) {
-    const list = editor()[del.dataset.delList];
+    const list = listOf(del.dataset.delList);
     if (Array.isArray(list) && list.length > 1) {
       list.splice(Number(del.dataset.idx), 1);
       save();
@@ -902,9 +1011,10 @@ export function onClick(e) {
       const input = rootEl.querySelector(`#add-${key}`);
       const v = (input?.value || '').trim();
       if (!v) { input?.focus(); return; }
-      if (!Array.isArray(eds[key])) return;
-      if (eds[key].includes(v)) { toast('已经有了'); return; }
-      eds[key].push(v);
+      const list = listOf(key);
+      if (!Array.isArray(list)) return;
+      if (list.includes(v)) { toast('已经有了'); return; }
+      list.push(v);
     }
     save();
     refreshListEditor(key);
@@ -965,10 +1075,7 @@ export function onClick(e) {
     }).then((ok) => {
       if (!ok) return;
       const eds = editor();
-      eds.actions = clone(DEFAULT_ACTIONS);
-      eds.materials = clone(DEFAULT_MATERIALS);
-      eds.additional = clone(DEFAULT_ADDITIONAL);
-      eds.extras = clone(DEFAULT_EXTRAS);
+      eds.cats = DEFAULT_CATS.map((c) => ({ ...c, items: clone(defaultItems(c.id)) }));
       eds.prefixes = clone(DEFAULT_PREFIXES);
       eds.types = clone(DEFAULT_TYPES);
       eds.marks = clone(DEFAULT_MARKS);

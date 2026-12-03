@@ -1,5 +1,6 @@
 import {
   getDay, tonightItems, daySummary, state, setSetting, itemMarks, save, viewDate,
+  getChecks, toggleCheck,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
@@ -19,8 +20,8 @@ let locked = false;
 let isFs = false;
 let dragAbort = null;
 let tonightData = [];
-/* 课堂上勾的「已交」只存在内存里，关掉页面就清空，不改原始数据 */
-const doneSet = new Set();
+/* 课堂勾选写在当天的 checks 里，重启后仍然在 */
+let renderDate = '';
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
@@ -47,15 +48,14 @@ function itemLine(it, today) {
     .map((id) => `<span class="cflag${id === 'submit' ? ' hot' : ''}">${esc(markName(id))}</span>`)
     .join('');
   const late = it.due < today;
-  const done = doneSet.has(`${today}:${it.id}`);
+  const done = (getChecks(today) || []).includes(it.id);
   return `<div class="line${late ? ' overdue' : ''}${done ? ' done' : ''}" data-item="${esc(it.id)}">
     <span class="badge" data-type="${esc(it.type)}" title="${esc(ty?.name || '')}作业">${esc(ty?.short || '·')}</span>
-    <span class="txt">${esc(it.text)}</span>
-    <span class="cflags">${flags}</span>
+    <span class="txt-wrap"><span class="cflags">${flags}</span><span class="txt">${esc(it.text)}</span></span>
   </div>`;
 }
 
-const SLOT_RANK = ['课前', '早读后', '午休后', '晚饭后', '放学后'];
+const SLOT_RANK = ['课前', '早读', '午后', '饭后', '晚上'];
 /** 类型优先级：书面 > 自学 > 整理 > 读背，其余按设置里的顺序排后面 */
 const TYPE_RANK = ['written', 'preview', 'organize', 'recite'];
 
@@ -118,6 +118,7 @@ function orderFor(list) {
 
 export function render(root) {
   const today = viewDate();
+  renderDate = today;
   clockDay = todayStr();
   currentDate = today;
   const day = getDay(today);
@@ -136,7 +137,7 @@ export function render(root) {
   tonightData = tonight;
   const tonightHTML = tonight.length
     ? `<div class="tonight">
-         <span class="tonight-tag">今晚必交 ${tonight.length} 项</span>
+         <span class="tonight-tag">今日必交 ${tonight.length} 项</span>
          <div class="tonight-list" id="tonight-list"></div>
        </div>`
     : '';
@@ -404,9 +405,8 @@ function fit() {
 export async function onClick(e) {
   const line = e.target.closest('[data-item]');
   if (line && !locked) {
-    const key = `${currentDate}:${line.dataset.item}`;
-    if (doneSet.has(key)) doneSet.delete(key); else doneSet.add(key);
-    line.classList.toggle('done', doneSet.has(key));
+    const on = toggleCheck(renderDate, line.dataset.item);
+    line.classList.toggle('done', on);
     return;
   }
 

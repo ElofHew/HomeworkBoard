@@ -56,6 +56,14 @@ export const DEFAULT_MATERIALS = [
 ];
 
 /** 补充：把前后内容连起来的虚词与标点 */
+/** 积木类别：可增删改名，每类自带一组预设块 */
+export const DEFAULT_CATS = [
+  { id: 'action', name: '行为', items: [] },
+  { id: 'material', name: '材料', items: [] },
+  { id: 'additional', name: '附加', items: [] },
+  { id: 'extra', name: '补充', items: [] },
+];
+
 export const DEFAULT_ADDITIONAL = [
   '写到作业纸上', '翻译文章', '整理笔记', '写在积累本上',
 ];

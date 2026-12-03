@@ -1,6 +1,7 @@
 import { store } from './storage.js';
 import {
   DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
+  DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
 } from './palette.js';
 import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
@@ -10,12 +11,18 @@ const KEEP_DAYS = 60;
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
+/** 老版本把预设按 kind 存在四个数组里，默认值也从那儿来 */
+function editorItems(kind) {
+  if (kind === 'action') return DEFAULT_ACTIONS;
+  if (kind === 'material') return DEFAULT_MATERIALS;
+  if (kind === 'additional') return DEFAULT_ADDITIONAL;
+  if (kind === 'extra') return DEFAULT_EXTRAS;
+  return [];
+}
+
 function defaultEditor() {
   return {
-    actions: clone(DEFAULT_ACTIONS),
-    materials: clone(DEFAULT_MATERIALS),
-    additional: clone(DEFAULT_ADDITIONAL),
-    extras: clone(DEFAULT_EXTRAS),
+    cats: DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) })),
     prefixes: clone(DEFAULT_PREFIXES),
     types: clone(DEFAULT_TYPES),
     marks: clone(DEFAULT_MARKS),
@@ -37,6 +44,7 @@ function defaults() {
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true },
       estimateOn: true,
       templates: [],
+      autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       notice: { pos: 'top', scale: 1, bg: '' },
     },
     days: {},
@@ -48,7 +56,24 @@ function mergeEditor(src) {
   const d = defaultEditor();
   if (!src || typeof src !== 'object') return d;
   const out = { ...d, ...src };
-  for (const key of ['actions', 'materials', 'additional', 'extras', 'prefixes', 'types', 'marks']) {
+  // 老数据是 actions/materials/additional/extras 四份独立数组，迁到统一的 cats 里
+  if (!Array.isArray(out.cats) || !out.cats.length) {
+    out.cats = DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) }));
+  } else {
+    out.cats = out.cats
+      .filter((c) => c && c.id)
+      .map((c, i) => ({
+        id: String(c.id),
+        name: String(c.name || `类别${i + 1}`),
+        items: Array.isArray(c.items) ? c.items.map(String) : [],
+      }));
+  }
+  delete out.actions;
+  delete out.materials;
+  delete out.additional;
+  delete out.extras;
+
+  for (const key of ['prefixes', 'types', 'marks']) {
     if (Array.isArray(src[key])) out[key] = src[key];
   }
   out.colors = { ...d.colors, ...(src.colors || {}) };
@@ -131,6 +156,17 @@ export function load() {
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
+  S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
+
+  // 时点改过名字：老数据里的叫法统一迁到新叫法
+  const slotMap = { 早饭后: '早读', 早读后: '早读', 午休后: '午后', 晚饭后: '饭后', 放学后: '晚上' };
+  for (const day of Object.values(S.days || {})) {
+    for (const a of day.assignments || []) {
+      for (const it of a.items || []) {
+        if (it.slot && slotMap[it.slot]) it.slot = slotMap[it.slot];
+      }
+    }
+  }
   // 退出密码固定 4 位，历史数据里更长的直接截断
   S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
   S.days = S.days || {};
@@ -170,8 +206,24 @@ function mix(hex, to, amount) {
 }
 
 /** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
+/** 自动深浅色：按时间段决定当前用哪套配色 */
+export function resolveTheme() {
+  const cfg = state().settings.autoTheme || {};
+  if (!cfg.on) return state().settings.theme === 'dark' ? 'dark' : 'light';
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = (v, fallback) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+  };
+  const light = toMin(cfg.lightFrom, 7 * 60);
+  const dark = toMin(cfg.darkFrom, 19 * 60);
+  const isLight = light <= dark ? (mins >= light && mins < dark) : (mins >= light || mins < dark);
+  return isLight ? 'light' : 'dark';
+}
+
 export function applyTheme() {
-  const t = state().settings.theme === 'dark' ? 'dark' : 'light';
+  const t = resolveTheme();
   document.documentElement.dataset.theme = t;
   applyColors();
   applyUi();
@@ -240,7 +292,24 @@ export function enabledSubjects() {
 /* ---------- 按天存取 ---------- */
 
 export function getDay(date) {
-  return state().days[date] || { notice: null, notices: [], assignments: [] };
+  const day = state().days[date];
+  if (!day) return { notice: null, notices: [], assignments: [], checks: [] };
+  if (!Array.isArray(day.checks)) day.checks = [];
+  return day;
+}
+
+/** 课堂勾选：只记当天，写进当天的 checks 里 */
+export function getChecks(date) {
+  return getDay(date).checks || [];
+}
+
+export function toggleCheck(date, id) {
+  const day = dayOf(date, true);
+  if (!Array.isArray(day.checks)) day.checks = [];
+  const i = day.checks.indexOf(id);
+  if (i >= 0) day.checks.splice(i, 1); else day.checks.push(id);
+  save();
+  return day.checks.includes(id);
 }
 
 function dayOf(date, create = false) {
@@ -315,7 +384,7 @@ export function daySummary(date) {
   const day = getDay(date);
   const subjectCount = day.assignments.length;
   const items = day.assignments.reduce((n, a) => n + a.items.length, 0);
-  // 只有带「上交」的才算今晚必交；其他标记只是说明怎么处理
+  // 只有带「上交」的才算今天必交；其他标记只是说明怎么处理
   const tonight = day.assignments.reduce(
     (n, a) => n + a.items.filter((i) => i.due === date && itemMarks(i).includes('submit')).length, 0
   );

@@ -880,7 +880,19 @@ button {
   align-self: center;
 }
 [data-theme="dark"] .line .badge { background: rgba(0, 0, 0, 0.22); }
-.line .txt { flex: 1; min-width: 0; word-break: break-word; }
+.line .txt-wrap { flex: 1; min-width: 0; word-break: break-word; }
+.line .txt { display: inline; }
+
+/* 标签浮到首行右侧：只有首行让位，后面的行照常占满整行 */
+.line .cflags {
+  float: right;
+  margin-left: 0.45em;
+  margin-top: 0.1em;
+  max-width: 55%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-direction: row;
+}
 
 .cflags { display: flex; flex-direction: row; gap: 0.2em; flex: none; font-size: 0.7em; }
 .cflag {
@@ -1819,6 +1831,7 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 /* 展示页：课堂上勾掉的条目 */
 .line.done .txt { text-decoration: line-through; opacity: 0.45; }
 .line.done .cflags { opacity: 0.4; }
+.line.done .txt { text-decoration: line-through; opacity: 0.5; }
 .line { cursor: pointer; }
 
 
@@ -1833,6 +1846,19 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
   cursor: pointer;
 }
 .board-pager i.on { opacity: 1; background: var(--text); }
+
+
+/* 自定义类别：沿用“自定义块”的中性配色 */
+.chiprow[data-blk^="cat-"] { --blk: var(--blk-custom); --blk-soft: var(--blk-custom-soft); }
+.tok[data-blk^="cat-"] { color: var(--blk-custom); background: var(--blk-custom-soft); }
+
+/* 设置里的类别块 */
+.cat-block {
+  padding: 0.55rem 0 0.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.cat-block:last-of-type { border-bottom: none; }
+.cat-block .erow { margin-bottom: 0.35rem; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

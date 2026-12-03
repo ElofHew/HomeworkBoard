@@ -179,14 +179,11 @@ function chipRow(label, blk, list, kind) {
 }
 
 function chipStackHTML() {
-  const ed = editor();
-  return [
-    chipRow('行为', 'action', ed.actions, 'action'),
-    chipRow('材料', 'material', ed.materials, 'material'),
-    chipRow('附加', 'additional', ed.additional, 'additional'),
-    rangeRow(),
-    chipRow('补充', 'extra', ed.extras, 'extra'),
-  ].join('');
+  const rows = editor().cats.map((c) => chipRow(c.name, c.id, c.items, c.id));
+  // 「范围」是特殊机制（带数字键），固定插在中间那一行之后
+  const at = Math.min(rows.length, 2);
+  rows.splice(at, 0, rangeRow());
+  return rows.join('');
 }
 
 function refreshChips() {
@@ -271,9 +268,7 @@ function applyTemplate(tpl) {
 
 /** 快速加一个预设块：选类别 + 起名 */
 function addPresetModal() {
-  const cats = [
-    ['actions', '行为'], ['materials', '材料'], ['extras', '补充'], ['additional', '附加'],
-  ];
+  const cats = editor().cats.map((c) => [c.id, c.name]);
   openModal(
     `<h3>加一个预设块</h3>
      <div class="seg preset-cat">
@@ -297,7 +292,8 @@ function addPresetModal() {
       const commit = () => {
         const v = inp.value.trim();
         if (!v) { inp.focus(); return; }
-        const list = editor()[cat];
+        const target = editor().cats.find((c) => c.id === cat);
+        const list = target?.items || [];
         if (list.includes(v)) { toast('已经有一个了'); return; }
         list.push(v);
         save();
@@ -360,7 +356,7 @@ function flagsHTML() {
     const d = addDays(t, n);
     return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${['今天', '明天', '后天'][n]}</button>`;
   }).join('');
-  const slotChips = ['课前', '早读后', '午休后', '晚饭后', '放学后'].map(
+  const slotChips = ['课前', '早读', '午后', '饭后', '晚上'].map(
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(buildText(draft), draft.type);
@@ -796,7 +792,8 @@ export function onClick(e) {
   if (add) {
     if (presetDel) {
       const key = add.dataset.add;
-      const list = editor()[key];
+      const cat = editor().cats.find((c) => c.id === key);
+      const list = cat?.items;
       const i = Array.isArray(list) ? list.indexOf(add.dataset.v) : -1;
       if (i >= 0) {
         list.splice(i, 1);
