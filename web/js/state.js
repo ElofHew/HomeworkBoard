@@ -36,6 +36,7 @@ function defaults() {
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true },
       estimateOn: true,
+      templates: [],
       notice: { pos: 'top', scale: 1, bg: '' },
     },
     days: {},
@@ -85,9 +86,24 @@ export function setViewDate(d) {
   viewDay = d || null;
 }
 
+/**
+ * 接受任何版本的存档：版本比当前新就只警告、不丢数据；比当前旧则走迁移。
+ * 以前的实现是 `schemaVersion === SCHEMA` 才用，版本一变就会把整份数据当空档覆盖掉。
+ */
+function adopt(raw) {
+  if (!raw || typeof raw !== 'object') return defaults();
+  const v = Number(raw.schemaVersion) || 0;
+  if (v > SCHEMA) {
+    console.warn(`数据版本 ${v} 比程序支持的 ${SCHEMA} 新，按兼容方式读取`);
+  }
+  // 预留：v < SCHEMA 时在这里补字段迁移
+  raw.schemaVersion = SCHEMA;
+  return raw;
+}
+
 export function load() {
   const raw = store.read();
-  S = raw && raw.schemaVersion === SCHEMA ? raw : defaults();
+  S = adopt(raw);
   const d = defaults();
   S.settings = { ...d.settings, ...(S.settings || {}) };
 

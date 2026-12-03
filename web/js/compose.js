@@ -82,7 +82,7 @@ export function applyKey(tk, k) {
   if (!tk) return;
   if (k === 'back') { tk.num = tk.num.slice(0, -1); return; }
   if (k === 'clear') { tk.num = ''; return; }
-  if (tk.num.length >= 14) return;
+  if (tk.num.length >= 40) return;
   if (k === '-' && (tk.num === '' || tk.num.endsWith('-'))) return;
   if (k === '、' && (tk.num === '' || tk.num.endsWith('、'))) return;
   tk.num += k;

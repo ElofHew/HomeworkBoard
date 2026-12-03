@@ -1,10 +1,13 @@
-import { load, applyTheme } from './state.js';
+import { load, applyTheme, setViewDate, viewDate } from './state.js';
+import { todayStr } from './util.js';
 import { init as initStorage, flush } from './storage.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
 import * as display from './views/display.js';
 import * as notice from './views/notice.js';
 import * as settings from './views/settings.js';
+import * as week from './views/week.js';
+import * as stats from './views/stats.js';
 
 const root = document.getElementById('app');
 let current = null;
@@ -15,6 +18,8 @@ function parseRoute() {
   if (raw === '/display') return { name: 'display' };
   if (raw === '/notice') return { name: 'notice' };
   if (raw === '/settings') return { name: 'settings' };
+  if (raw === '/week') return { name: 'week' };
+  if (raw === '/stats') return { name: 'stats' };
   if (raw.startsWith('/s/')) return { name: 'subject', id: raw.slice(3) };
   return { name: 'home' };
 }
@@ -47,6 +52,14 @@ function render() {
     case 'settings':
       settings.render(root);
       current = settings;
+      break;
+    case 'week':
+      week.render(root);
+      current = week;
+      break;
+    case 'stats':
+      stats.render(root);
+      current = stats;
       break;
     default:
       home.render(root);
@@ -88,6 +101,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !document.documentElement.dataset.halfPeek) return;
   delete document.documentElement.dataset.halfPeek;
 });
+
+// 跨天：把「正在看的那天」收回今天，否则第二天早上首页还停在昨天
+let dayStamp = todayStr();
+setInterval(() => {
+  const now = todayStr();
+  if (now === dayStamp) return;
+  dayStamp = now;
+  if (viewDate() !== now) {
+    setViewDate(null);
+    render();
+  }
+}, 30000);
 
 window.addEventListener('hashchange', () => {
   render();
