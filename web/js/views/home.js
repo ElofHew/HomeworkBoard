@@ -65,8 +65,8 @@ export function render(root) {
     : '';
   root.innerHTML = homeTpl({
     dateSub, cards, dayBar, sum, noticeCard,
-    bell: icon('bell', '1.05em'),
-    gear: icon('gear', '1.05em'),
+    bell: icon('bell', '1.35em'),
+    gear: icon('gear', '1.35em'),
   });
 }
 

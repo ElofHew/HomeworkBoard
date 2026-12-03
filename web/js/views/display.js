@@ -138,7 +138,7 @@ export function render(root) {
 
   const notes = getNotices(today);
   const ncfg = state().settings.notice;
-  const noteStyle = `${ncfg.bg ? `background:${esc(ncfg.bg)};color:${readableInk(ncfg.bg)};` : ''}font-size:${Number(ncfg.scale) || 1}em;`;
+  const noteStyle = `${ncfg.bg ? `background:${esc(ncfg.bg)};color:${readableInk(ncfg.bg)};` : ''}font-size:calc(var(--dsp) * var(--dsp-scale, 1) * ${Number(ncfg.scale) || 1});`;
   const noticeHTML = (ncfg.pos !== 'none' && notes.length)
     ? notes.map((nt) => `<div class="tonight notice-bar" style="${noteStyle}">
          <span class="tonight-tag">通知</span>
