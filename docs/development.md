@@ -22,6 +22,12 @@
 
 ## 构建
 
+release profile 用 `lto = false` + `codegen-units = 16` + `incremental = true`：
+改前端后重编约 20–25 秒，代价是二进制大 0.1 MB 左右、跨 crate 内联少一点。
+之前 fat LTO + 单 codegen 单元要 2–5 分钟，改动频繁时太难受。
+
+## 构建
+
 ```bash
 cd src-tauri
 cargo build --release
@@ -128,6 +134,8 @@ HomeworkBoard/
 
 - `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
 - `checks` 是当天的勾选列表，只存 item id，重启后仍在。
+- 内置项带 `builtin` 标记（科目、类别）或按默认 id/文本判定（类型、处置、范围、预设块），前端据此隐藏删除/改名入口，处理器里也做了兜底。
+- `settings.noticeTemplates` 存通知预设，默认取 `DEFAULT_NOTICE_TEMPLATES`，这一项允许全量编辑。
 - `editor.cats` 是可配置的积木类别；老数据的 `actions/materials/additional/extras` 在 `mergeEditor` 里自动折进 cats。
 - `tokens` 是积木快照，编辑条目时用它还原积木；`manual: true` 的条目没有 tokens，编辑时回到「直接写」。
 - 老数据只有 `settings.enabled` 数组、`day.notice` 单条通知，加载时自动迁移（`state.js`）。
