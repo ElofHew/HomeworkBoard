@@ -1825,7 +1825,14 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 .tok.tok-over { outline: 2px dashed var(--accent); outline-offset: 2px; }
 
 /* 统计页 */
-.bar .seg { flex: none; }
+.stats-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.stats-toolbar .seg { flex: none; }
+.toolbar-label { font-size: 0.82rem; color: var(--text-3); }
 .stats-wrap { flex: 1; min-height: 0; overflow: auto; padding: 0.8rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .stats-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
 .stat-card {
@@ -1841,8 +1848,8 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 .stat-card span { color: var(--text-2); font-size: 0.82rem; }
 .stats-block { border: 1px solid var(--line); border-radius: var(--r-md); padding: 0.7rem 0.9rem 0.8rem; background: var(--surface); }
 .stats-title { font-size: 0.85rem; color: var(--text-2); margin-bottom: 0.5rem; }
-.stats-bars { display: flex; align-items: flex-end; gap: 0.35rem; height: 9rem; }
-.bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; height: 100%; }
+.stats-bars { display: flex; align-items: flex-end; justify-content: flex-start; gap: 0.35rem; height: 9rem; }
+.bar-col { flex: 1 1 0; max-width: 2.6rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; height: 100%; }
 .bar-fill { width: 100%; background: var(--accent-soft); border-radius: 0.25rem 0.25rem 0 0; min-height: 2px; }
 .bar-day { font-size: 0.68rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .stats-subject { display: flex; flex-direction: column; gap: 0.35rem; }
@@ -2058,10 +2065,10 @@ html[data-bg="image"] body { background-color: transparent; }
 html[data-theme="dark"][data-dsp-image="1"] .view-display { background-blend-mode: multiply; background-color: rgba(0, 0, 0, 0.55); }
 
 /* ===== 毛玻璃 ===== */
+/* 只给本身有底色和圆角的容器加玻璃；.pane / .side / .list-wrap 只是布局壳，
+   给它们加底色会多出一层直角面板，看着像画面被切开 */
 html[data-glass="1"] .bar,
-html[data-glass="1"] .pane,
 html[data-glass="1"] .preview,
-html[data-glass="1"] .list-wrap,
 html[data-glass="1"] .flags,
 html[data-glass="1"] .setting,
 html[data-glass="1"] .stat-card,
@@ -2069,13 +2076,36 @@ html[data-glass="1"] .stats-block,
 html[data-glass="1"] .week-col,
 html[data-glass="1"] .modal,
 html[data-glass="1"] .export-menu,
-html[data-glass="1"] .chiprow {
+html[data-glass="1"] .chiprow,
+html[data-glass="1"] .snap-row {
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
 }
+html[data-glass="1"] .list-wrap {
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+}
+html[data-glass="1"] .build-tools {
+  align-self: flex-start;
+  padding: 0.2rem 0.4rem;
+  border-radius: 999px;
+  backdrop-filter: blur(var(--glass-blur, 14px));
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+}
 html[data-glass="1"] .week-col.is-today {
   background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+
+
+/* 统计切筛选时，数据区的淡入（顶栏的 seg 自己会做颜色过渡） */
+#stats-body.stats-in { animation: statsIn 0.18s ease; }
+@keyframes statsIn {
+  from { opacity: 0.35; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ============ 窄窗：单列排版 ============ */

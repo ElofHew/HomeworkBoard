@@ -111,23 +111,56 @@ export function render(root) {
       <div class="stat-card"><b>${Math.round(totalItems / Math.max(1, days.length))}</b><span>项 / 天</span></div>
       <div class="stat-card"><b>${totalSubmit}</b><span>项要上交</span></div>`;
 
+  const body = `
+      <div class="stats-cards">${cards}</div>
+      <div class="stats-block">
+        <div class="stats-title">每日总量</div>
+        <div class="stats-bars">${daily}</div>
+      </div>
+      <div class="stats-block">
+        <div class="stats-title">各科累计${totalItems ? '' : ' · 这段时间还没有作业记录'}</div>
+        <div class="stats-subject">${subjectRows}</div>
+      </div>`;
+
   root.innerHTML = statsTpl({
     range: `${dateLabel(days[0])} — ${dateLabel(days[days.length - 1])} · ${weekday(today)}`,
-    cards,
-    daily,
-    subjects: subjectRows,
+    body,
     icon: (n, sz) => icon(n, sz),
     rangeSeg: RANGES.map(([k, label]) =>
       `<button data-range="${k}" class="${range === k ? 'on' : ''}">${label}</button>`).join(''),
     sortSeg: [['count', '条目数'], ['mins', '总时长']].map(([k, label]) =>
       `<button data-sort="${k}" class="${sortBy === k ? 'on' : ''}">${label}</button>`).join(''),
-    empty: totalItems ? '' : '这段时间还没有作业记录',
   });
+}
+
+/** 只换数据区：顶栏的筛选项留在原地，CSS 过渡才有得看 */
+function refreshBody() {
+  const saved = lastRoot;
+  const tmp = document.createElement('div');
+  render(tmp);
+  lastRoot = saved;
+
+  const fresh = tmp.querySelector('#stats-body');
+  const cur = lastRoot.querySelector('#stats-body');
+  if (!fresh || !cur) return;
+  cur.innerHTML = fresh.innerHTML;
+  cur.classList.remove('stats-in');
+  void cur.offsetWidth;
+  cur.classList.add('stats-in');
 }
 
 export function onClick(e) {
   const r = e.target.closest('[data-range]');
-  if (r) { range = r.dataset.range; render(lastRoot); return; }
+  if (r && range !== r.dataset.range) {
+    range = r.dataset.range;
+    lastRoot.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('on', b === r));
+    refreshBody();
+    return;
+  }
   const s = e.target.closest('[data-sort]');
-  if (s) { sortBy = s.dataset.sort; render(lastRoot); return; }
+  if (s && sortBy !== s.dataset.sort) {
+    sortBy = s.dataset.sort;
+    lastRoot.querySelectorAll('[data-sort]').forEach((b) => b.classList.toggle('on', b === s));
+    refreshBody();
+  }
 }

@@ -649,6 +649,16 @@ function listOf(key) {
   return cat ? cat.items : editor()[key];
 }
 
+/** 分段按钮：先把强调态挪过去，CSS 过渡才看得见 */
+function segPick(btn, attr) {
+  rootEl.querySelectorAll(attr).forEach((b) => b.classList.toggle('on', b === btn));
+}
+
+/** 等过渡差不多走完再重绘，避免刚点亮就被整块替换掉 */
+function later(fn) {
+  setTimeout(fn, 160);
+}
+
 /** 重新渲染某个分区（改了会影响布局的设置后调用） */
 function rerender(secs) {
   for (const sec of secs) {
@@ -1032,18 +1042,20 @@ export function onClick(e) {
   const bgKind = e.target.closest('[data-bg-kind]');
   if (bgKind) {
     state().settings.background.kind = bgKind.dataset.bgKind;
+    segPick(bgKind, '[data-bg-kind]');
     save();
     applyBackground();
-    rerender(['look']);
+    later(() => rerender(['look']));
     return;
   }
 
   const bgFit = e.target.closest('[data-bg-fit]');
   if (bgFit) {
     state().settings.background.fit = bgFit.dataset.bgFit;
+    segPick(bgFit, '[data-bg-fit]');
     save();
     applyBackground();
-    rerender(['look']);
+    later(() => rerender(['look']));
     return;
   }
 
@@ -1072,18 +1084,20 @@ export function onClick(e) {
   const dbgMode = e.target.closest('[data-dbg-mode]');
   if (dbgMode) {
     state().settings.display.bgMode = dbgMode.dataset.dbgMode;
+    segPick(dbgMode, '[data-dbg-mode]');
     save();
     applyDisplayBackground();
-    rerender(['board']);
+    later(() => rerender(['board']));
     return;
   }
 
   const dbgFit = e.target.closest('[data-dbg-fit]');
   if (dbgFit) {
-    state().settings.display.bgFit = dbgFit.dataset.dbgFit;
+    state().settings.display.bgFit = dbgFit.dataset.bgFit;
+    segPick(dbgFit, '[data-dbg-fit]');
     save();
     applyDisplayBackground();
-    rerender(['board']);
+    later(() => rerender(['board']));
     return;
   }
 
