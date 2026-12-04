@@ -1,4 +1,4 @@
-import { store } from './storage.js';
+import { store, loadBackground } from './storage.js';
 import {
   DEFAULT_NOTICE_TEMPLATES, DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_CATS,
@@ -45,6 +45,8 @@ function defaults() {
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false },
       estimateOn: true,
       motion: true,
+      glass: { on: false, blur: 14, alpha: 0.62 },
+      background: { kind: 'color', color: '', image: '', fit: 'cover' },
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
@@ -170,6 +172,9 @@ export function load() {
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
+  S.settings.ui.glass = { ...d.settings.ui.glass, ...(S.settings.ui.glass || {}) };
+  S.settings.background = { ...d.settings.background, ...(S.settings.background || {}) };
+  S.settings.display.bgMode = S.settings.display.bgMode || 'follow';
 
   // 时点改过名字：老数据里的叫法统一迁到新叫法
   const slotMap = {
@@ -240,11 +245,55 @@ export function toggleTheme() {
   return next;
 }
 
+/** 全局背景：纯色 / 图片（读成 data URL 塞进 CSS） */
+export async function applyBackground() {
+  const b = state().settings.background || {};
+  const root = document.documentElement;
+  const fallback = themeName() === 'dark' ? '#14151A' : '#F4F3EF';
+  root.style.setProperty('--app-bg', b.color || fallback);
+
+  if (b.kind === 'image' && b.image) {
+    const url = await loadBackground(b.image);
+    if (url) {
+      root.dataset.bg = 'image';
+      root.style.setProperty('--app-bg-image', `url("${url}")`);
+      root.style.setProperty('--app-bg-fit', b.fit || 'cover');
+      return;
+    }
+  }
+  root.dataset.bg = 'color';
+  root.style.removeProperty('--app-bg-image');
+}
+
+/** 展示屏背景：跟随全局就留空，让 body 的层透出来 */
+export async function applyDisplayBackground() {
+  const root = document.documentElement;
+  const d = state().settings.display;
+  delete root.dataset.dspImage;
+  root.style.removeProperty('--dsp-bg-image');
+  if (d.bgMode === 'color') {
+    root.style.setProperty('--dsp-bg-color', d.bg || (themeName() === 'dark' ? '#14151A' : '#F4F3EF'));
+  } else if (d.bgMode === 'image' && d.bgImage) {
+    const url = await loadBackground(d.bgImage);
+    root.style.setProperty('--dsp-bg-color', 'transparent');
+    if (url) {
+      root.dataset.dspImage = '1';
+      root.style.setProperty('--dsp-bg-image', `url("${url}")`);
+      root.style.setProperty('--dsp-bg-fit', d.bgFit || 'cover');
+    }
+    return;
+  } else {
+    root.style.setProperty('--dsp-bg-color', 'transparent');
+  }
+  root.style.removeProperty('--dsp-bg-image');
+}
+
 export function applyTheme() {
   const t = resolveTheme();
   document.documentElement.dataset.theme = t;
   applyColors();
   applyUi();
+  applyBackground();
 }
 
 /** 页面缩放、正文字号、强调色 */
@@ -267,6 +316,15 @@ export function applyUi() {
   root.style.setProperty('--accent-fg', readableInk(accent));
   if (u.motion === false) root.dataset.motion = 'off';
   else delete root.dataset.motion;
+
+  const g = u.glass || {};
+  if (g.on) {
+    root.dataset.glass = '1';
+    root.style.setProperty('--glass-blur', `${Math.max(0, Math.min(40, Number(g.blur) || 14))}px`);
+    root.style.setProperty('--glass-alpha', String(Math.max(0.2, Math.min(0.95, Number(g.alpha) || 0.62))));
+  } else {
+    delete root.dataset.glass;
+  }
 }
 
 /** 这个底色上用白字还是深字 */

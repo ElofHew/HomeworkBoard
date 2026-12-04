@@ -81,12 +81,14 @@ function bindTplDrag() {
     const el = e.target.closest('[data-idx]');
     if (!el || dragIdx === null) return;
     e.preventDefault();
+    const from = dragIdx;
     const to = Number(el.dataset.idx);
+    dragIdx = null;
+    if (Number.isNaN(to) || from === to) { refreshTplList(); return; }
     const arr = [...noticeTemplates()];
-    const [moved] = arr.splice(dragIdx, 1);
+    const [moved] = arr.splice(from, 1);
     arr.splice(to, 0, moved);
     saveNoticeTemplates(arr);
-    dragIdx = null;
     refreshTplList();
   });
 }
@@ -96,8 +98,21 @@ let tplEdit = false;
 let dragIdx = null;
 
 export function onClick(e) {
+  // 叉号在预设里面，必须先判，否则会被下面的填充逻辑吃掉
+  const delTpl = e.target.closest('[data-tpl-del]');
+  if (delTpl) {
+    e.stopPropagation();
+    const i = Number(delTpl.dataset.tplDel);
+    const arr = [...noticeTemplates()];
+    arr.splice(i, 1);
+    if (!arr.length) { toast('至少留一条预设'); return; }
+    saveNoticeTemplates(arr);
+    refreshTplList();
+    return;
+  }
+
   const tpl = e.target.closest('[data-tpl]');
-  if (tpl) {
+  if (tpl && !tplEdit) {
     const i = Math.min(lastFocused, list.length - 1);
     list[i].text = tpl.dataset.tpl;
     const ta = rootEl.querySelector(`.notice-item[data-idx="${i}"]`);
@@ -119,17 +134,6 @@ export function onClick(e) {
     } else {
       drop();
     }
-    return;
-  }
-
-  const delTpl = e.target.closest('[data-tpl-del]');
-  if (delTpl) {
-    const i = Number(delTpl.dataset.tplDel);
-    const arr = [...noticeTemplates()];
-    arr.splice(i, 1);
-    if (!arr.length) { toast('至少留一条预设'); return; }
-    saveNoticeTemplates(arr);
-    refreshTplList();
     return;
   }
 

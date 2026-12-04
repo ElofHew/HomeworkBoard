@@ -1,6 +1,6 @@
 import {
   getDay, tonightItems, daySummary, state, setSetting, itemMarks, save, viewDate,
-  getChecks, toggleCheck,
+  getChecks, toggleCheck, applyDisplayBackground,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
@@ -183,6 +183,7 @@ export function render(root) {
   timer = setInterval(tick, 1000);
   fit();
   bindDrag(root);
+  applyDisplayBackground(root);
   setupPaging();
   setAwake(true);
   window.removeEventListener('resize', fit);

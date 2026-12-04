@@ -173,6 +173,14 @@ export async function importDataZip() {
   try { return await core.invoke('import_data_zip'); } catch (e) { return ''; }
 }
 
+export async function pickBackground() {
+  try { return await core.invoke('pick_background'); } catch { return ''; }
+}
+
+export async function loadBackground(name) {
+  try { return await core.invoke('load_background', { name }); } catch { return ''; }
+}
+
 export async function dataStats() {
   try { return await core.invoke('data_stats'); } catch { return null; }
 }

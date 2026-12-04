@@ -1,5 +1,6 @@
 import {
   state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
+  applyBackground, applyDisplayBackground,
   isBuiltinPreset, isBuiltinItem, isBuiltinCat,
 } from '../state.js';
 import {
@@ -14,7 +15,7 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip,
+  exportDataZip, importDataZip, pickBackground,
 } from '../storage.js';
 
 let rootEl = null;
@@ -155,6 +156,7 @@ function subjectRows() {
 
 function lookSection() {
   const s = state().settings;
+  const bg = s.background || {};
   return `
     ${group('主题', '', `
       <div class="setting">
@@ -180,6 +182,41 @@ function lookSection() {
         <input type="time" class="einput w-name" data-auto="lightFrom" value="${esc(s.autoTheme?.lightFrom || '07:00')}">
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
+      </div>`)}
+    ${group('背景', '纯色或者一张自己的图；图片会复制进数据目录', `
+      <div class="erow pfx">
+        <div class="seg" data-seg="bgkind">
+          <button data-bg-kind="color" class="${bg.kind === 'image' ? '' : 'on'}">纯色</button>
+          <button data-bg-kind="image" class="${bg.kind === 'image' ? 'on' : ''}">图片</button>
+        </div>
+        <input type="color" class="ecolor" data-bg="color" value="${esc(bg.color || themeBg())}">
+        <span class="dim">纯色底（图片加载不出来时也用它）</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">图片</span>
+        <button class="btn small" data-act="bg-pick">选择图片…</button>
+        <span class="dim" id="bg-name" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bg.image ? esc(bg.image) : '还没选'}</span>
+        ${bg.image ? '<button class="icon-btn" data-act="bg-clear" title="清除图片">×</button>' : ''}
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">显示方式</span>
+        <div class="seg" data-seg="bgfit">
+          ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
+    `<button data-bg-fit="${v}" class="${(bg.fit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>`)}
+    ${group('毛玻璃', '面板半透明 + 模糊，配背景图更沉浸', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">启用毛玻璃</div>
+          <div class="setting-desc">纯色背景下也能用，只是效果不明显。</div>
+        </div>
+        <button class="switch ${state().settings.ui.glass?.on ? 'on' : ''}" id="glass-on"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">程度</span>
+        <input type="range" min="0" max="30" step="1" value="${Number(state().settings.ui.glass?.blur) || 14}" data-glass="blur" class="erange">
+        <b id="glass-val">${Math.round(Number(state().settings.ui.glass?.blur) || 14)}</b>
       </div>`)}
     ${group('强调色', '按钮、选中态、高亮都用它', `
       <div class="erow pfx">
@@ -286,9 +323,25 @@ function boardSection() {
       </div>
       <div class="erow pfx">
         <span class="elabel">背景</span>
+        <div class="seg" data-seg="dbg">
+          ${[['follow', '跟随全局'], ['color', '纯色'], ['image', '独立图片']].map(([v, n]) =>
+    `<button data-dbg-mode="${v}" class="${(d.bgMode || 'follow') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>
+      ${(d.bgMode || 'follow') === 'color' ? `<div class="erow pfx">
+        <span class="elabel">颜色</span>
         <input type="color" class="ecolor" data-disp="bg" value="${esc(d.bg || '#14151A')}">
         <button class="btn small" data-act="bg-reset">用主题底色</button>
-      </div>
+      </div>` : ''}
+      ${(d.bgMode === 'image') ? `<div class="erow pfx">
+        <span class="elabel">图片</span>
+        <button class="btn small" data-act="dbg-pick">选择图片…</button>
+        <span class="dim" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.bgImage ? esc(d.bgImage) : '还没选'}</span>
+        <div class="seg" data-seg="dbgfit">
+          ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
+    `<button data-dbg-fit="${v}" class="${(d.bgFit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>` : ''}
       <div class="erow pfx">
         <span class="elabel">用时</span>
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
@@ -596,6 +649,16 @@ function listOf(key) {
   return cat ? cat.items : editor()[key];
 }
 
+/** 重新渲染某个分区（改了会影响布局的设置后调用） */
+function rerender(secs) {
+  for (const sec of secs) {
+    const pane = rootEl.querySelector(`[data-pane="${sec}"]`);
+    if (!pane) continue;
+    const html = sec === 'look' ? lookSection() : sec === 'board' ? boardSection() : null;
+    if (html) pane.innerHTML = html;
+  }
+}
+
 function refreshListEditor(key) {
   if (key === 'prefixes') refresh('#ed-prefixes', prefixEditor());
   else if (key === 'types') refresh('#ed-types', typeEditor());
@@ -709,6 +772,22 @@ export function onInput(e) {
       // 选了预设色就清掉自定义色，否则自定义色会一直盖着
       if (d.field === 'ramp') delete s.color;
     }
+    save();
+    return;
+  }
+
+  if (d.bg === 'color') {
+    st.settings.background.color = el.value;
+    save();
+    applyBackground();
+    return;
+  }
+
+  if (d.glass === 'blur') {
+    st.settings.ui.glass.blur = num(el.value, 14);
+    const tag = rootEl.querySelector('#glass-val');
+    if (tag) tag.textContent = String(Math.round(num(el.value, 14)));
+    applyUi();
     save();
     return;
   }
@@ -947,6 +1026,88 @@ export function onClick(e) {
         if (pane) pane.innerHTML = boardSection();
         toast('已清除密码');
       });
+    return;
+  }
+
+  const bgKind = e.target.closest('[data-bg-kind]');
+  if (bgKind) {
+    state().settings.background.kind = bgKind.dataset.bgKind;
+    save();
+    applyBackground();
+    rerender(['look']);
+    return;
+  }
+
+  const bgFit = e.target.closest('[data-bg-fit]');
+  if (bgFit) {
+    state().settings.background.fit = bgFit.dataset.bgFit;
+    save();
+    applyBackground();
+    rerender(['look']);
+    return;
+  }
+
+  const bgPick = e.target.closest('[data-act="bg-pick"]');
+  if (bgPick) {
+    pickBackground().then((name) => {
+      if (!name) { toast('已取消'); return; }
+      Object.assign(state().settings.background, { kind: 'image', image: name });
+      save();
+      applyBackground();
+      rerender(['look']);
+      toast('背景图已换上');
+    });
+    return;
+  }
+
+  const bgClear = e.target.closest('[data-act="bg-clear"]');
+  if (bgClear) {
+    Object.assign(state().settings.background, { image: '', kind: 'color' });
+    save();
+    applyBackground();
+    rerender(['look']);
+    return;
+  }
+
+  const dbgMode = e.target.closest('[data-dbg-mode]');
+  if (dbgMode) {
+    state().settings.display.bgMode = dbgMode.dataset.dbgMode;
+    save();
+    applyDisplayBackground();
+    rerender(['board']);
+    return;
+  }
+
+  const dbgFit = e.target.closest('[data-dbg-fit]');
+  if (dbgFit) {
+    state().settings.display.bgFit = dbgFit.dataset.dbgFit;
+    save();
+    applyDisplayBackground();
+    rerender(['board']);
+    return;
+  }
+
+  const dbgPick = e.target.closest('[data-act="dbg-pick"]');
+  if (dbgPick) {
+    pickBackground().then((name) => {
+      if (!name) { toast('已取消'); return; }
+      state().settings.display.bgImage = name;
+      state().settings.display.bgMode = 'image';
+      save();
+      applyDisplayBackground();
+      rerender(['board']);
+      toast('展示屏背景已换上');
+    });
+    return;
+  }
+
+  const glassBtn = e.target.closest('#glass-on');
+  if (glassBtn) {
+    const on = !glassBtn.classList.contains('on');
+    state().settings.ui.glass.on = on;
+    glassBtn.classList.toggle('on', on);
+    applyUi();
+    save();
     return;
   }
 

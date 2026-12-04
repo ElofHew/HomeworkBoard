@@ -166,7 +166,7 @@ function previewHTML() {
     const cat = editor().cats.find((c) => c.id === p.kind);
     const ink = catInk(cat?.color || (p.kind === 'range' ? 'range' : p.kind));
     const style = p.kind === 'range' ? '' : `style="color:${ink.ink};background:${ink.soft}"`;
-    out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" ${style}
+    out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" draggable="true" ${style}
       >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
     if (!p.empty) prev = text;
   }
@@ -467,6 +467,49 @@ export function render(root) {
   syncAddBtn();
   bindKeys();
   bindListDrag();
+  bindPvDrag();
+}
+
+/** 预览里的积木可以拖动换顺序 */
+function bindPvDrag() {
+  const pv = rootEl.querySelector('#pv');
+  if (!pv) return;
+  let dragId = null;
+
+  pv.addEventListener('dragstart', (e) => {
+    const tok = e.target.closest('[data-tok]');
+    if (!tok) return;
+    dragId = tok.dataset.tok;
+    tok.classList.add('tok-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragId);
+  });
+
+  pv.addEventListener('dragend', () => {
+    dragId = null;
+    pv.querySelectorAll('.tok').forEach((t) => t.classList.remove('tok-dragging', 'tok-over'));
+  });
+
+  pv.addEventListener('dragover', (e) => {
+    const tok = e.target.closest('[data-tok]');
+    if (!tok || !dragId || tok.dataset.tok === dragId) return;
+    e.preventDefault();
+    pv.querySelectorAll('.tok').forEach((t) => t.classList.toggle('tok-over', t === tok));
+  });
+
+  pv.addEventListener('drop', (e) => {
+    const tok = e.target.closest('[data-tok]');
+    if (!tok || !dragId) return;
+    e.preventDefault();
+    const from = draft.tokens.findIndex((t) => t.id === dragId);
+    const to = draft.tokens.findIndex((t) => t.id === tok.dataset.tok);
+    if (from < 0 || to < 0) return;
+    const [moved] = draft.tokens.splice(from, 1);
+    draft.tokens.splice(to, 0, moved);
+    dragId = null;
+    refreshDraftUI();
+    toast('顺序已调整');
+  });
 }
 
 /** 右侧列表可以拖动排序；拖完把顺序写进每条作业的 order */

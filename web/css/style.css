@@ -729,7 +729,11 @@ button {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background-color: var(--dsp-bg-color, transparent);
+  background-image: var(--dsp-bg-image, none);
+  background-size: var(--dsp-bg-fit, cover);
+  background-position: center;
+  background-repeat: no-repeat;
   font-size: calc(var(--dsp) * 0.86);
   padding: 0.55em 0.8em 0.45em;
   gap: 0.45em;
@@ -1768,7 +1772,13 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 
 /* 周视图 */
 .week-wrap { flex: 1; min-height: 0; padding: 0.6rem 0.8rem 0.8rem; overflow: auto; }
-.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; height: 100%; }
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+  height: 100%;
+  align-items: center;
+}
 .week-col {
   display: flex;
   flex-direction: column;
@@ -1780,6 +1790,8 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
   background: var(--surface);
   min-height: 0;
   overflow: hidden;
+  height: 56%;
+  align-self: center;
 }
 .week-col.is-today { border-color: var(--accent); background: var(--accent-soft); }
 .week-col.is-cur { box-shadow: 0 0 0 2px var(--accent); }
@@ -1800,8 +1812,20 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
   font-size: 0.8em;
 }
 .week-empty { color: var(--text-3); font-size: 0.8rem; }
+.week-dow {
+  margin-top: auto;
+  font-size: 0.78rem;
+  color: var(--text-3);
+  align-self: flex-start;
+}
+
+/* 预览积木拖拽 */
+.tok { cursor: grab; }
+.tok-dragging { opacity: 0.4; }
+.tok.tok-over { outline: 2px dashed var(--accent); outline-offset: 2px; }
 
 /* 统计页 */
+.bar .seg { flex: none; }
 .stats-wrap { flex: 1; min-height: 0; overflow: auto; padding: 0.8rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .stats-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
 .stat-card {
@@ -1953,14 +1977,20 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 
 /* 通知预设：页面内编辑态 */
 .tpl.editing {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.35em;
   cursor: grab;
+  padding-right: 1.1em;
 }
 .tpl .tpl-x {
-  width: 1.05em;
-  height: 1.05em;
+  position: absolute;
+  top: -0.55rem;
+  right: -0.55rem;
+  z-index: 2;
+  cursor: pointer;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   background: var(--danger);
   color: #fff;
@@ -1970,7 +2000,11 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
+.tpl-x:hover { transform: scale(1.15); }
+.tpl-list { padding-top: 0.55rem; row-gap: 0.75rem; }
+.tpl.editing:active { cursor: grabbing; }
 .tpl.tpl-add {
   border: 1px dashed var(--line);
   color: var(--text-2);
@@ -2002,6 +2036,46 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 [data-motion="off"] *::after {
   transition: none !important;
   animation: none !important;
+}
+
+
+/* ===== 全局背景：纯色铺底，图片盖在上面 ===== */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--app-bg, #F4F3EF);
+  background-image: var(--app-bg-image, none);
+  background-size: var(--app-bg-fit, cover);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* 深色模式把背景图整体压暗，浅色保持原样 */
+html[data-theme="dark"][data-bg="image"] body::before { filter: brightness(0.52) saturate(0.92); }
+html[data-bg="image"] body { background-color: transparent; }
+/* 展示页自带图片时也压暗，避免黑板字被亮图顶掉 */
+html[data-theme="dark"][data-dsp-image="1"] .view-display { background-blend-mode: multiply; background-color: rgba(0, 0, 0, 0.55); }
+
+/* ===== 毛玻璃 ===== */
+html[data-glass="1"] .bar,
+html[data-glass="1"] .pane,
+html[data-glass="1"] .preview,
+html[data-glass="1"] .list-wrap,
+html[data-glass="1"] .flags,
+html[data-glass="1"] .setting,
+html[data-glass="1"] .stat-card,
+html[data-glass="1"] .stats-block,
+html[data-glass="1"] .week-col,
+html[data-glass="1"] .modal,
+html[data-glass="1"] .export-menu,
+html[data-glass="1"] .chiprow {
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+}
+html[data-glass="1"] .week-col.is-today {
+  background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 
 /* ============ 窄窗：单列排版 ============ */

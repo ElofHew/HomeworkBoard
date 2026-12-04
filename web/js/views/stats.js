@@ -1,19 +1,55 @@
-import { getDay, enabledSubjects, itemMarks, estimateOn } from '../state.js';
+import { getDay, enabledSubjects, itemMarks, estimateOn, state } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
 import { icon } from '../icons.js';
 
-const SPAN = 14;
+/** 统计页的临时状态：切页面会重置，回到默认 */
+let range = 'week';
+let sortBy = 'count';
+let lastRoot = null;
+
+const RANGES = [
+  ['today', '今天'],
+  ['week', '本周'],
+  ['month', '本月'],
+  ['all', '全部'],
+];
 
 function minsOf(it) {
   if (!estimateOn()) return 0;
   return it.minutes || estimateMinutes(it.text, it.type);
 }
 
+/** 本周一：周日记成第 0 天，避免把周一算到上周 */
+function mondayOf(date) {
+  const d = new Date(`${date}T00:00:00`);
+  return addDays(date, -((d.getDay() + 6) % 7));
+}
+
+function daysOf(kind, today) {
+  if (kind === 'today') return [today];
+  if (kind === 'week') {
+    const mon = mondayOf(today);
+    const n = Math.max(1, (new Date(`${today}T00:00:00`) - new Date(`${mon}T00:00:00`)) / 86400000 + 1);
+    return Array.from({ length: n }, (_, i) => addDays(mon, i));
+  }
+  if (kind === 'month') {
+    const first = `${today.slice(0, 7)}-01`;
+    const n = Number(today.slice(8));
+    return Array.from({ length: n }, (_, i) => addDays(first, i));
+  }
+  const all = Object.keys(state().days || {}).sort();
+  if (!all.length) return [today];
+  const from = all[0] <= today ? all[0] : today;
+  const n = Math.round((new Date(`${today}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1;
+  return Array.from({ length: Math.max(1, Math.min(n, 180)) }, (_, i) => addDays(today, i - (Math.min(n, 180) - 1)));
+}
+
 export function render(root) {
+  lastRoot = root;
   const today = todayStr();
-  const days = Array.from({ length: SPAN }, (_, i) => addDays(today, i - (SPAN - 1)));
+  const days = daysOf(range, today);
 
   let totalItems = 0;
   let totalMins = 0;
@@ -28,15 +64,16 @@ export function render(root) {
     let hot = 0;
     for (const a of day.assignments) {
       for (const it of a.items) {
+        const mm = minsOf(it);
         n += 1;
-        m += minsOf(it);
+        m += mm;
         if (itemMarks(it).includes('submit')) {
           hot += 1;
           totalSubmit += 1;
         }
         const cur = bySubj.get(a.subjectId) || { n: 0, m: 0 };
         cur.n += 1;
-        cur.m += minsOf(it);
+        cur.m += mm;
         bySubj.set(a.subjectId, cur);
       }
     }
@@ -45,30 +82,33 @@ export function render(root) {
     byDay.push({ d, n, m, hot });
   }
 
-  const peak = Math.max(1, ...byDay.map((x) => x.n));
-  const daily = byDay.map((x) => `
-      <div class="bar-col" title="${dateLabel(x.d)}：${x.n} 项，约 ${x.m} 分">
+  // 天数多的时候柱状图挤成一团，只画最近 30 天
+  const chartDays = byDay.slice(-30);
+  const peak = Math.max(1, ...chartDays.map((x) => x.n));
+  const daily = chartDays.map((x) => `
+      <div class="bar-col" title="${dateLabel(x.d)}：${x.n} 项${x.m ? `，约 ${x.m} 分` : ''}">
         <div class="bar-fill" style="height:${Math.round((x.n / peak) * 100)}%"></div>
         <span class="bar-day">${Number(x.d.slice(8))}</span>
       </div>`).join('');
 
-  const subjects = enabledSubjects().map((s) => {
-    const st = bySubj.get(s.id) || { n: 0, m: 0 };
-    return { s, st };
-  }).sort((a, b) => b.st.n - a.st.n);
+  const list = enabledSubjects().map((s) => ({ s, st: bySubj.get(s.id) || { n: 0, m: 0 } }));
+  list.sort((a, b) => (sortBy === 'mins' ? b.st.m - a.st.m : b.st.n - a.st.n));
 
-  const maxN = Math.max(1, ...subjects.map((x) => x.st.n));
-  const subjectRows = subjects.map(({ s, st }) => `
+  const maxVal = Math.max(1, ...list.map((x) => (sortBy === 'mins' ? x.st.m : x.st.n)));
+  const subjectRows = list.map(({ s, st }) => {
+    const val = sortBy === 'mins' ? st.m : st.n;
+    return `
       <div class="subj-stat">
         <span class="subj-stat-name">${esc(s.name)}</span>
-        <span class="subj-stat-bar"><i style="width:${Math.round((st.n / maxN) * 100)}%"></i></span>
+        <span class="subj-stat-bar"><i style="width:${Math.round((val / maxVal) * 100)}%"></i></span>
         <span class="subj-stat-val">${st.n} 项${st.m ? ` · ${st.m} 分` : ''}</span>
-      </div>`).join('');
+      </div>`;
+  }).join('');
 
   const cards = `
       <div class="stat-card"><b>${totalItems}</b><span>项作业</span></div>
       <div class="stat-card"><b>${estimateOn() ? totalMins : '—'}</b><span>${estimateOn() ? '分钟总计' : '用时已关闭'}</span></div>
-      <div class="stat-card"><b>${Math.round(totalItems / SPAN)}</b><span>项 / 天</span></div>
+      <div class="stat-card"><b>${Math.round(totalItems / Math.max(1, days.length))}</b><span>项 / 天</span></div>
       <div class="stat-card"><b>${totalSubmit}</b><span>项要上交</span></div>`;
 
   root.innerHTML = statsTpl({
@@ -77,5 +117,17 @@ export function render(root) {
     daily,
     subjects: subjectRows,
     icon: (n, sz) => icon(n, sz),
+    rangeSeg: RANGES.map(([k, label]) =>
+      `<button data-range="${k}" class="${range === k ? 'on' : ''}">${label}</button>`).join(''),
+    sortSeg: [['count', '条目数'], ['mins', '总时长']].map(([k, label]) =>
+      `<button data-sort="${k}" class="${sortBy === k ? 'on' : ''}">${label}</button>`).join(''),
+    empty: totalItems ? '' : '这段时间还没有作业记录',
   });
+}
+
+export function onClick(e) {
+  const r = e.target.closest('[data-range]');
+  if (r) { range = r.dataset.range; render(lastRoot); return; }
+  const s = e.target.closest('[data-sort]');
+  if (s) { sortBy = s.dataset.sort; render(lastRoot); return; }
 }

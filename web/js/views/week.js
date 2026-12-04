@@ -44,6 +44,7 @@ export function render(root) {
     return `<button class="${cls}" data-day="${d}">
         <span class="week-head">${weekday(d)}<small>${dateLabel(d)}</small></span>
         <span class="week-body">${rows || '<span class="week-empty">没有作业</span>'}</span>
+        <span class="week-dow">${weekday(d).slice(-1)}</span>
       </button>`;
   }).join('');
 
