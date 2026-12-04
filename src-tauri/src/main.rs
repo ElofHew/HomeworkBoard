@@ -417,6 +417,55 @@ fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, Stri
     Ok(path.to_string_lossy().into_owned())
 }
 
+/* ---------------- 背景图 ---------------- */
+
+fn bg_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = data_dir(app)?.join("backgrounds");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// 选一张图片，复制进数据目录，返回文件名
+#[tauri::command]
+fn pick_background(app: AppHandle) -> Result<String, String> {
+    let Some(src) = rfd::FileDialog::new()
+        .add_filter("图片", &["jpg", "jpeg", "png", "webp"])
+        .pick_file() else {
+        return Ok(String::new());
+    };
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("png").to_lowercase();
+    if !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+        return Err("只支持 jpg / jpeg / png / webp".into());
+    }
+    let name = format!("bg-{}.{ext}", today_hint().replace('-', ""));
+    let dst = bg_dir(&app)?.join(&name);
+    fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
+/// 把背景图读成 data URL，前端直接塞进 CSS
+#[tauri::command]
+fn load_background(app: AppHandle, name: String) -> Result<String, String> {
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    if safe.is_empty() {
+        return Ok(String::new());
+    }
+    let path = bg_dir(&app)?.join(&safe);
+    let Ok(bytes) = fs::read(&path) else { return Ok(String::new()) };
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("png").to_lowercase();
+    let mime = match ext.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        _ => "image/png",
+    };
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:{mime};base64,{b64}"))
+}
+
 /// 写一个导出文件（HTML 之类）到 exports/ 并返回路径
 #[tauri::command]
 fn save_export(app: AppHandle, name: String, content: String) -> Result<String, String> {
@@ -677,6 +726,8 @@ fn main() {
             open_exports,
             export_data_zip,
             import_data_zip,
+            pick_background,
+            load_background,
             export_backup,
             clear_all,
             list_snapshots,

@@ -17,6 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 数据打包/恢复：用系统文件对话框选位置
 rfd = "0.15"
+base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [profile.release]
