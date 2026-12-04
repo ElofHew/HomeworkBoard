@@ -1989,9 +1989,9 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 }
 .tpl-last span { flex: 1; color: var(--text-2); }
 
-/* 截止的第二行（时点）轻微缩进，表明是子项 */
-.flag-line.sub-line { padding-left: 2.2rem; }
-.flag-line.sub-line .flag-label { opacity: 0.7; }
+/* 时点单独一行，和「截止」左对齐；功能上仍是一组可选时点 */
+.flag-line.sub-line { padding-left: 0; }
+.flag-line.sub-line .flag-label { opacity: 1; }
 
 .big-add { display: flex; align-items: center; justify-content: center; gap: 0.4em; }
 
