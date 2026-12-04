@@ -307,6 +307,99 @@ fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
     Ok(backup)
 }
 
+/* ---------------- 数据打包 / 恢复 ---------------- */
+
+fn zip_dir(dir: &Path, out: &Path) -> Result<(), String> {
+    let file = fs::File::create(out).map_err(|e| e.to_string())?;
+    let mut zw = zip::ZipWriter::new(file);
+    let opts: zip::write::FileOptions<'_, ()> =
+        zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+
+    fn walk(base: &Path, dir: &Path, zw: &mut zip::ZipWriter<fs::File>, opts: &zip::write::FileOptions<'_, ()>) -> Result<(), String> {
+        for e in fs::read_dir(dir).map_err(|x| x.to_string())?.flatten() {
+            let p = e.path();
+            let rel = p.strip_prefix(base).map_err(|x| x.to_string())?;
+            let name = rel.to_string_lossy().replace('\\', "/");
+            if p.is_dir() {
+                zw.add_directory(format!("{name}/"), *opts).map_err(|x| x.to_string())?;
+                walk(base, &p, zw, opts)?;
+            } else if p.extension().map(|x| x == "json").unwrap_or(false) || p.extension().map(|x| x == "png").unwrap_or(false) {
+                zw.start_file(name, *opts).map_err(|x| x.to_string())?;
+                use std::io::Write;
+                zw.write_all(&fs::read(&p).map_err(|x| x.to_string())?).map_err(|x| x.to_string())?;
+            }
+        }
+        Ok(())
+    }
+
+    walk(dir, dir, &mut zw, &opts)?;
+    zw.finish().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn export_data_zip(app: AppHandle) -> Result<String, String> {
+    let dir = data_dir(&app)?;
+    let stamp = today_hint();
+    let target = rfd::FileDialog::new()
+        .set_file_name(format!("homework-board-{stamp}.zip"))
+        .add_filter("Zip", &["zip"])
+        .save_file();
+    let Some(target) = target else { return Ok(String::new()) };
+
+    let tmp = dir.join("board-export.zip");
+    zip_dir(&dir, &tmp)?;
+    fs::copy(&tmp, &target).map_err(|e| e.to_string())?;
+    let _ = fs::remove_file(&tmp);
+    Ok(target.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn import_data_zip(app: AppHandle) -> Result<String, String> {
+    let Some(src) = rfd::FileDialog::new().add_filter("Zip", &["zip"]).pick_file() else {
+        return Ok(String::new());
+    };
+    let dir = data_dir(&app)?;
+
+    // 先把当前数据打成一份保险，再解压覆盖
+    let backup = dir.join("exports").join(format!("before-import-{}.zip", today_hint()));
+    fs::create_dir_all(dir.join("exports")).ok();
+    let _ = zip_dir(&dir, &backup);
+
+    let file = fs::File::open(&src).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let staging = dir.join("import-tmp");
+    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    zip.extract(&staging).map_err(|e| e.to_string())?;
+
+    // 只接受带 config 或 days 的包，避免把无关 zip 解到数据目录
+    if !staging.join("config").exists() && !staging.join("days").exists() {
+        let _ = fs::remove_dir_all(&staging);
+        return Err("这个压缩包里没有 config/ 或 days/，不像作业板的数据".into());
+    }
+
+    for sub in ["config", "days"] {
+        let from = staging.join(sub);
+        let to = dir.join(sub);
+        if !from.exists() {
+            continue;
+        }
+        let _ = fs::remove_dir_all(&to);
+        fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+        for e in fs::read_dir(&from).map_err(|e| e.to_string())?.flatten() {
+            let p = e.path();
+            if p.is_file() {
+                if let Some(name) = p.file_name() {
+                    let _ = fs::copy(&p, to.join(name));
+                }
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&staging);
+    Ok(src.to_string_lossy().into_owned())
+}
+
 /// 把前端画好的 PNG 存到 exports/ 下
 #[tauri::command]
 fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
@@ -322,6 +415,34 @@ fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, Stri
     let path = out.join(safe);
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// 写一个导出文件（HTML 之类）到 exports/ 并返回路径
+#[tauri::command]
+fn save_export(app: AppHandle, name: String, content: String) -> Result<String, String> {
+    let out = data_dir(&app)?.join("exports");
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    if safe.is_empty() {
+        return Err("文件名不对".into());
+    }
+    let path = out.join(safe);
+    fs::write(&path, content.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn open_exports(app: AppHandle) -> Result<String, String> {
+    let out = data_dir(&app)?.join("exports");
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    std::process::Command::new("explorer")
+        .arg(out.as_os_str())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(out.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -552,6 +673,10 @@ fn main() {
             data_stats,
             restore_snapshot,
             save_png,
+            save_export,
+            open_exports,
+            export_data_zip,
+            import_data_zip,
             export_backup,
             clear_all,
             list_snapshots,
