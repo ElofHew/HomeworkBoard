@@ -1995,6 +1995,15 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 
 .big-add { display: flex; align-items: center; justify-content: center; gap: 0.4em; }
 
+
+/* 关闭动效：只去动画，不影响布局 */
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */
 @media (max-width: 1100px) {

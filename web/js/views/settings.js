@@ -3,7 +3,7 @@ import {
   isBuiltinPreset, isBuiltinItem, isBuiltinCat,
 } from '../state.js';
 import {
-  RAMP_NAMES, RAMP_LABELS,
+  RAMPS, RAMP_NAMES, RAMP_LABELS,
   DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS, DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
 } from '../palette.js';
@@ -139,9 +139,11 @@ function subjectRows() {
   return subjects().map((s) => `<div class="erow pfx">
       <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}"
         ${s.builtin ? 'readonly title="内置科目，不能改名"' : ''}>
-      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" title="标记色">
+      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" title="预设色（选了会清掉自定义色）">
         ${RAMP_NAMES.map((r) => `<option value="${r}" ${s.ramp === r ? 'selected' : ''}>${RAMP_LABELS[r]}</option>`).join('')}
       </select>
+      <input type="color" class="ecolor" data-subj-color="${esc(s.id)}"
+        value="${esc(s.color || rampHex(RAMPS[s.ramp] || RAMPS.gray))}" title="自定义标记色">
       <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示屏和编辑台显示"></button>
       ${s.builtin
         ? '<span class="builtin-tag" title="内置项，只能停用不能删">内置</span>'
@@ -179,12 +181,28 @@ function lookSection() {
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
       </div>`)}
+    ${group('强调色', '按钮、选中态、高亮都用它', `
+      <div class="erow pfx">
+        ${ACCENTS.map((c) => `<button class="swatch ${String(state().settings.ui.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
+          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
+        <input type="color" class="ecolor" data-ui="accent" value="${esc(state().settings.ui.accent || '#185FA5')}">
+        <span class="dim">也可以自己取色</span>
+      </div>`)}
+    ${group('动效', '关掉后切页、按钮都不再有过渡，老机器更跟手', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">界面过渡动画</div>
+          <div class="setting-desc">关闭只是去掉动画，功能不受影响。</div>
+        </div>
+        <button class="switch ${state().settings.ui.motion === false ? '' : 'on'}" id="motion-on"></button>
+      </div>`)}
 `;
 }
 
+const ACCENTS = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
+
 function uiSection() {
   const u = state().settings.ui;
-  const accents = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
   return `
     ${group('整体缩放', '', `
       <div class="erow pfx">
@@ -220,13 +238,7 @@ function uiSection() {
     `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
       </div>`)}
-    ${group('配色方案', '', `
-      <div class="erow pfx">
-        ${accents.map((c) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
-          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
-        <input type="color" class="ecolor" data-ui="accent" value="${esc(u.accent)}">
-        <span class="dim">也可以自己取色</span>
-      </div>`)}`;
+`;
 }
 
 function editorSection() {
@@ -238,10 +250,8 @@ function editorSection() {
           <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}"
             ${c.builtin ? 'readonly title="内置类别，不能改名"' : ''}>
           <span class="dim">${c.items.length} 块</span>
-          <select class="esel w-sm" data-cat-color="${c.id}" title="这一类积木的颜色">
-            ${[['action', '蓝'], ['material', '绿'], ['extra', '黄'], ['range', '紫'], ['custom', '灰']]
-              .map(([k, n]) => `<option value="${k}" ${(c.color || 'custom') === k ? 'selected' : ''}>${n}</option>`).join('')}
-          </select>
+          <input type="color" class="ecolor" data-cat-color="${c.id}"
+            value="${esc(catHex(c.color))}" title="这一类的颜色，随便挑">
           ${c.builtin
             ? '<span class="builtin-tag" title="内置类别，不能删">内置</span>'
             : `<button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>`}
@@ -494,16 +504,6 @@ export function render(root) {
     });
   });
 
-  rootEl.querySelectorAll('[data-cat-color]').forEach((sel) => {
-    sel.addEventListener('change', () => {
-      const cat = catOf(sel.dataset.catColor);
-      if (!cat) return;
-      cat.color = sel.value;
-      save();
-      toast('颜色已更新');
-    });
-  });
-
   root.querySelectorAll('[data-auto]').forEach((inp) => {
     inp.addEventListener('change', () => {
       state().settings.autoTheme[inp.dataset.auto] = inp.value || '00:00';
@@ -573,6 +573,17 @@ function defaultItems(kind) {
   if (kind === 'additional') return DEFAULT_ADDITIONAL;
   if (kind === 'extra') return DEFAULT_EXTRAS;
   return [];
+}
+
+/** 类别颜色统一成 hex：命名色从 CSS 变量里读当前主题的值 */
+function catHex(color) {
+  if (/^#[0-9a-fA-F]{6}$/.test(color || '')) return color;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--blk-${color || 'custom'}`).trim();
+  return v || '#6B6B66';
+}
+
+function rampHex(ramp) {
+  return ramp[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'][2];
 }
 
 function catOf(key) {
@@ -677,9 +688,27 @@ export function onInput(e) {
     return;
   }
 
+  if (d.subjColor) {
+    const s = subjects().find((x) => x.id === d.subjColor);
+    if (s) s.color = el.value;
+    save();
+    return;
+  }
+
+  if (d.catColor) {
+    const c = catOf(d.catColor);
+    if (c) c.color = el.value;
+    save();
+    return;
+  }
+
   if (d.subj) {
     const s = subjects().find((x) => x.id === d.subj);
-    if (s) s[d.field] = el.value;
+    if (s) {
+      s[d.field] = el.value;
+      // 选了预设色就清掉自定义色，否则自定义色会一直盖着
+      if (d.field === 'ramp') delete s.color;
+    }
     save();
     return;
   }
@@ -918,6 +947,16 @@ export function onClick(e) {
         if (pane) pane.innerHTML = boardSection();
         toast('已清除密码');
       });
+    return;
+  }
+
+  const motionBtn = e.target.closest('#motion-on');
+  if (motionBtn) {
+    const on = !motionBtn.classList.contains('on');
+    state().settings.ui.motion = on;
+    motionBtn.classList.toggle('on', on);
+    applyUi();
+    save();
     return;
   }
 

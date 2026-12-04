@@ -1,5 +1,6 @@
 import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
 import { RAMPS } from '../palette.js';
+import { subjectVars } from '../color.js';
 import { homeTpl } from './tpl/home.tpl.js';
 import { icon } from '../icons.js';
 import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText, copyText } from '../util.js';
@@ -8,11 +9,8 @@ import { drawDay, buildDayHTML } from '../export-image.js';
 import { savePng, saveExport, openExports } from '../storage.js';
 import { toast } from '../ui.js';
 
-export function subjVars(ramp) {
-  const r = RAMPS[ramp] || RAMPS.gray;
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  const [bg, fg, ac] = r[theme];
-  return `--c-bg:${bg};--c-fg:${fg};--c-ac:${ac};`;
+export function subjVars(subject) {
+  return subjectVars(subject, (r) => RAMPS[r] || RAMPS.gray);
 }
 
 let rootEl = null;
@@ -40,7 +38,7 @@ export function render(root) {
       : '点一下开始布置';
 
     return `
-      <button class="subj-card ${filled ? 'filled' : ''}" style="${subjVars(s.ramp)}"
+      <button class="subj-card ${filled ? 'filled' : ''}" style="${subjVars(s)}"
               data-go="#/s/${esc(s.id)}">
         <span class="subj-name">${esc(s.name)}</span>
         ${filled ? '' : '<span class="subj-badge">未布置</span>'}

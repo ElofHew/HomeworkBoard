@@ -5,6 +5,7 @@ import {
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
 } from './palette.js';
 import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
+import { mix } from './color.js';
 
 const SCHEMA = 1;
 const KEEP_DAYS = 60;
@@ -43,6 +44,7 @@ function defaults() {
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false },
       estimateOn: true,
+      motion: true,
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
@@ -150,6 +152,7 @@ export function load() {
       id: String(s.id),
       name: String(s.name || '未命名'),
       ramp: RAMPS[s.ramp] ? s.ramp : 'gray',
+      color: typeof s.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : '',
       on: s.on !== false,
       // 内置科目不可改名/删色，只能停用；用户自己加的才随便改
       builtin: DEFAULT_SUBJECTS.some((d) => d.id === s.id),
@@ -208,17 +211,6 @@ export function setSetting(key, value) {
 const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 /** 把 hex 颜色按比例混向另一色，用来生成浅底 */
-function mix(hex, to, amount) {
-  const parse = (h) => {
-    const s = String(h || '').replace('#', '');
-    const v = s.length === 3 ? s.split('').map((x) => x + x).join('') : s;
-    return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) || 0);
-  };
-  const a = parse(hex);
-  const b = parse(to);
-  const out = a.map((x, i) => Math.round(x + (b[i] - x) * amount));
-  return `#${out.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
-}
 
 /** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
 /** 自动深浅色：按时间段决定当前用哪套配色 */
@@ -273,6 +265,8 @@ export function applyUi() {
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));
   root.style.setProperty('--accent-fg', readableInk(accent));
+  if (u.motion === false) root.dataset.motion = 'off';
+  else delete root.dataset.motion;
 }
 
 /** 这个底色上用白字还是深字 */

@@ -2,6 +2,8 @@ import { getDay, enabledSubjects, viewDate, setViewDate, itemMarks } from '../st
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { weekTpl } from './tpl/week.tpl.js';
 import { icon } from '../icons.js';
+import { subjectAccent } from '../color.js';
+import { RAMPS } from '../palette.js';
 
 /** 本周一：把周日当第 0 天算，避免把周一算成上周 */
 function mondayOf(date) {
@@ -25,7 +27,7 @@ export function render(root) {
         if (!items.length) return '';
         const hot = items.filter((i) => itemMarks(i).includes('submit')).length;
         return `<div class="week-row">
-            <span class="week-subj" style="--c-fg:${accent(s.ramp)}">${esc(s.name)}</span>
+            <span class="week-subj" style="--c-fg:${subjectAccent(s, (r) => RAMPS[r] || RAMPS.gray)}">${esc(s.name)}</span>
             <span class="week-n">${items.length} 项${hot ? `<i class="week-hot">${hot}</i>` : ''}</span>
           </div>`;
       })

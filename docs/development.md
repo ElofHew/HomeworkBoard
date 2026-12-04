@@ -133,6 +133,8 @@ HomeworkBoard/
 ```
 
 - `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
+- 科目可带 `color`（任意 hex），有它时优先于 `ramp`；`color.js` 负责从 hex 派生浅底/字色/强调色。
+- `editor.cats[].color` 可以是 hex 或命名色（action/material/extra/range/custom），渲染时统一转成 `--blk` 变量。
 - `checks` 是当天的勾选列表，只存 item id，重启后仍在。
 - 内置项带 `builtin` 标记（科目、类别）或按默认 id/文本判定（类型、处置、范围、预设块），前端据此隐藏删除/改名入口，处理器里也做了兜底。
 - `settings.noticeTemplates` 存通知预设，默认取 `DEFAULT_NOTICE_TEMPLATES`，这一项允许全量编辑。

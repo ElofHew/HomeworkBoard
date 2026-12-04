@@ -4,6 +4,7 @@ import {
   isBuiltinPreset,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
+import { subjectAccent, catInk, catVars } from '../color.js';
 import {
   addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
 } from '../util.js';
@@ -29,9 +30,7 @@ const date = () => viewDate();
 
 function accentOf(id) {
   const subj = subjectById(id);
-  const ramp = RAMPS[subj?.ramp] || RAMPS.gray;
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  return ramp[theme][2];
+  return subjectAccent(subj, (r) => RAMPS[r] || RAMPS.gray);
 }
 
 export function init(id) {
@@ -164,7 +163,10 @@ function previewHTML() {
     const cls = ['tok'];
     if (p.empty) cls.push('is-empty');
     if (rangeActive && selTok === p.id) cls.push('is-sel');
-    out += `<span class="${cls.join(' ')}" data-blk="${p.kind}" data-tok="${p.id}"
+    const cat = editor().cats.find((c) => c.id === p.kind);
+    const ink = catInk(cat?.color || (p.kind === 'range' ? 'range' : p.kind));
+    const style = p.kind === 'range' ? '' : `style="color:${ink.ink};background:${ink.soft}"`;
+    out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" ${style}
       >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
     if (!p.empty) prev = text;
   }
@@ -176,7 +178,7 @@ function chipRow(label, blk, list, kind) {
     (v) => `<button class="chip${presetDel ? ' chip-del' : ''}" data-add="${kind}" data-v="${esc(v)}"
       ${presetDel ? `title="点一下删掉这个预设"` : ''}>${esc(v)}${presetDel ? '<i class="chip-x">×</i>' : ''}</button>`
   ).join('');
-  return `<div class="chiprow" data-blk="${blk}">
+  return `<div class="chiprow" data-blk="${esc(blk)}" style="${catVars(blk)}">
     <span class="row-label">${label}</span>
     <div class="chiprow-scroll">${chips}</div>
   </div>`;
@@ -821,8 +823,7 @@ export function onClick(e) {
       }
       return;
     }
-    const cat = editor().cats.find((c) => c.id === add.dataset.add);
-    pushToken(draft, cat?.color || add.dataset.add, add.dataset.v);
+    pushToken(draft, add.dataset.add, add.dataset.v);
     rangeActive = false;
     selTok = null;
     refreshDraftUI();

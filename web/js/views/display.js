@@ -4,6 +4,7 @@ import {
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
+import { subjectVars } from '../color.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
 import { askPin, setAwake, goFullscreen, exitFullscreen, toast } from '../ui.js';
 import { icon } from '../icons.js';
@@ -27,10 +28,8 @@ function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
 }
 
-function cardVars(ramp) {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  const [bg, fg, ac] = rampOf(ramp)[theme];
-  return `--c-bg:${bg};--c-fg:${fg};--c-ac:${ac};`;
+function cardVars(subject) {
+  return subjectVars(subject, (r) => rampOf(r));
 }
 
 function accentOf(subj) {
@@ -94,7 +93,7 @@ function cardHTML(subj, items, today, index = 0) {
   const total = items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
   const showMin = estimateOn() && state().settings.display.showMinutes;
 
-  return `<article class="card" data-sid="${esc(subj.id)}" style="${cardVars(subj.ramp)}--i:${index}">
+  return `<article class="card" data-sid="${esc(subj.id)}" style="${cardVars(subj)}--i:${index}">
     <div class="card-head">
       <span class="card-name">${esc(subj.name)}</span>
       <span class="card-count">${items.length} 项${showMin && total ? ` · 约 ${total} 分` : ''}</span>
