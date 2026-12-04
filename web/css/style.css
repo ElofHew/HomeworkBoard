@@ -1833,20 +1833,21 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 }
 .stats-toolbar .seg { flex: none; }
 .toolbar-label { font-size: 0.82rem; color: var(--text-3); }
-.stats-wrap { flex: 1; min-height: 0; overflow: auto; padding: 0.8rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.stats-wrap { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.15rem 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
+#stats-body { display: flex; flex-direction: column; gap: 0.9rem; }
 .stats-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
 .stat-card {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.7rem 0.9rem;
+  padding: 0.85rem 1rem;
   border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surface);
 }
 .stat-card b { font-size: 1.5rem; font-weight: 500; }
 .stat-card span { color: var(--text-2); font-size: 0.82rem; }
-.stats-block { border: 1px solid var(--line); border-radius: var(--r-md); padding: 0.7rem 0.9rem 0.8rem; background: var(--surface); }
+.stats-block { border: 1px solid var(--line); border-radius: var(--r-md); padding: 0.95rem 1.05rem 1rem; background: var(--surface); }
 .stats-title { font-size: 0.85rem; color: var(--text-2); margin-bottom: 0.5rem; }
 .stats-bars { display: flex; align-items: flex-end; justify-content: flex-start; gap: 0.35rem; height: 9rem; }
 .bar-col { flex: 1 1 0; max-width: 2.6rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; height: 100%; }
@@ -2081,6 +2082,11 @@ html[data-glass="1"] .snap-row {
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  /* 先占住合成层，否则首帧只画半透明底、下一帧才补模糊 */
+  transform: translateZ(0);
+  will-change: backdrop-filter;
+  /* 底色不要渐变：从实色淡到半透明会看着像“卡一下” */
+  transition: color 0.18s ease, border-color 0.18s ease;
 }
 html[data-glass="1"] .list-wrap {
   padding: 0.55rem;
