@@ -55,7 +55,7 @@ function itemLine(it, today) {
   </div>`;
 }
 
-const SLOT_RANK = ['课前', '早读', '午后', '饭后', '晚上'];
+const SLOT_RANK = ['课前', '早晨', '上午', '中午', '下午', '傍晚', '晚上'];
 /** 类型优先级：书面 > 自学 > 整理 > 读背，其余按设置里的顺序排后面 */
 const TYPE_RANK = ['written', 'preview', 'organize', 'recite'];
 
@@ -313,6 +313,7 @@ function setupPaging() {
   clearInterval(pageTimer);
   pageTimer = null;
   if (!boardEl) return;
+  if (state().settings.display.showPager !== true) return;
   const cards = Array.from(boardEl.querySelectorAll('.card'));
   if (cards.length <= PER_PAGE) return;
 

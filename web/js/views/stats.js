@@ -2,6 +2,7 @@ import { getDay, enabledSubjects, itemMarks, estimateOn } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
+import { icon } from '../icons.js';
 
 const SPAN = 14;
 
@@ -75,5 +76,6 @@ export function render(root) {
     cards,
     daily,
     subjects: subjectRows,
+    icon: (n, sz) => icon(n, sz),
   });
 }

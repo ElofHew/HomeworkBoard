@@ -2,7 +2,7 @@
 export function statsTpl(p) {
   return `
     <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
+      <button class="bar-ico" data-go="#/" title="返回">${p.icon('back', '1.15em')}</button>
       <div class="bar-title">作业统计<span class="bar-sub">${p.range}</span></div>
       <div class="bar-spacer"></div>
     </header>

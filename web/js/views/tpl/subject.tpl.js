@@ -2,10 +2,10 @@
 export function subjectTpl(p) {
   return `
     <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
+      <button class="bar-ico" data-go="#/" title="返回">${p.icon('back', '1.15em')}</button>
       <div class="bar-title" style="color:${p.accent}">${p.name}<span class="bar-sub">${p.dateSub}</span></div>
       <div class="bar-spacer"></div>
-      <button class="btn" data-act="copy-last">沿用上次</button>
+      <button class="btn ghost with-ico" data-act="tpl" title="作业模板">${p.icon('calendar', '1em')}<span>模板</span></button>
       <button class="btn primary" data-go="#/display">完成，去展示</button>
     </header>
 
@@ -17,7 +17,7 @@ export function subjectTpl(p) {
         </div>
 
         <div id="build-area">
-          <div class="chip-stack">${p.chips}</div>
+          <div class="chip-stack" id="chip-stack">${p.chips}</div>
 
           <div class="build-tools">
             <button class="mini icon" data-act="undo" title="撤销一块">${p.icon('undo', '58%')}</button>
@@ -28,6 +28,7 @@ export function subjectTpl(p) {
             ${p.editing ? `<button class="mini icon warning" data-act="cancel-edit" title="取消编辑">${p.icon('close', '58%')}</button>` : ''}
           </div>
 
+          <div class="range-dock" id="range-dock">${p.range}</div>
           <div class="numpad-wrap" id="np">${p.numpad}</div>
         </div>
 
@@ -35,14 +36,15 @@ export function subjectTpl(p) {
           <textarea class="notice-input" id="manual-input" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段"></textarea>
         </div>
 
-        <button class="big-add" id="btn-add" data-act="add">${p.editing ? '保存修改' : '加入这一条'}</button>
+        <button class="big-add" id="btn-add" data-act="add">
+          ${p.editing ? p.icon('save', '1.1em') : ''}<span>${p.editing ? '保存修改' : '加入这一条'}</span>
+        </button>
       </section>
 
       <aside class="side">
         <div class="list-wrap">
           <div class="list-head">
             <span>已布置 <b id="cnt">0</b> 项</span>
-            <button class="mini" data-act="tpl" title="作业模板">模板</button>
             <span>${p.editing ? '编辑中' : ''}</span>
           </div>
           <div class="list" id="list">${p.list}</div>

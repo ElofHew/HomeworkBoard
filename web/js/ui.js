@@ -1,4 +1,5 @@
 import { $, esc } from './util.js';
+import { icon } from './icons.js';
 
 let toastTimer = null;
 
@@ -55,7 +56,7 @@ function pinPrompt(title, subtitle = '') {
     const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back']
       .map((k) => {
         if (k === 'clear') return '<button class="key" data-k="clear" style="font-size:.95rem">清空</button>';
-        if (k === 'back') return '<button class="key" data-k="back" style="font-size:.95rem">删</button>';
+        if (k === 'back') return `<button class="key" data-k="back" title="退格">${icon('backspace', '1.05em')}</button>`;
         return `<button class="key num" data-k="${k}">${k}</button>`;
       })
       .join('');

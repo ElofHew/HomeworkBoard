@@ -22,7 +22,7 @@ function editorItems(kind) {
 
 function defaultEditor() {
   return {
-    cats: DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) })),
+    cats: DEFAULT_CATS.map((c) => ({ ...c, color: DEFAULT_CAT_COLORS[c.id] || 'custom', items: clone(editorItems(c.id)) })),
     prefixes: clone(DEFAULT_PREFIXES),
     types: clone(DEFAULT_TYPES),
     marks: clone(DEFAULT_MARKS),
@@ -41,7 +41,7 @@ function defaults() {
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
-      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false },
       estimateOn: true,
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
@@ -67,6 +67,7 @@ function mergeEditor(src) {
         id: String(c.id),
         name: String(c.name || `类别${i + 1}`),
         items: Array.isArray(c.items) ? c.items.map(String) : [],
+        color: c.color || DEFAULT_CAT_COLORS[c.id] || 'custom',
         builtin: DEFAULT_CATS.some((d) => d.id === c.id),
       }));
   }
@@ -168,7 +169,12 @@ export function load() {
   S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
 
   // 时点改过名字：老数据里的叫法统一迁到新叫法
-  const slotMap = { 早饭后: '早读', 早读后: '早读', 午休后: '午后', 晚饭后: '饭后', 放学后: '晚上' };
+  const slotMap = {
+    早饭后: '早晨', 早读: '早晨', 早读后: '早晨',
+    午休后: '中午', 午后: '下午',
+    晚饭后: '傍晚', 饭后: '傍晚',
+    放学后: '晚上',
+  };
   for (const day of Object.values(S.days || {})) {
     for (const a of day.assignments || []) {
       for (const it of a.items || []) {
@@ -229,6 +235,17 @@ export function resolveTheme() {
   const dark = toMin(cfg.darkFrom, 19 * 60);
   const isLight = light <= dark ? (mins >= light && mins < dark) : (mins >= light || mins < dark);
   return isLight ? 'light' : 'dark';
+}
+
+/** 手动切主题：如果开着自动切换，就顺手关掉，免得一分钟后又跳回去 */
+export function toggleTheme() {
+  const s = state().settings;
+  const next = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+  s.theme = next;
+  if (s.autoTheme?.on) s.autoTheme.on = false;
+  applyTheme();
+  save();
+  return next;
 }
 
 export function applyTheme() {
@@ -309,6 +326,11 @@ export function getDay(date) {
 
 /** 课堂勾选：只记当天，写进当天的 checks 里 */
 /* ---------- 内置项：软件自带的不可删改，用户新增的才可以 ---------- */
+
+/** 类别的默认配色（对应 CSS 里的 --blk-*） */
+export const DEFAULT_CAT_COLORS = {
+  action: 'action', material: 'material', additional: 'custom', extra: 'extra',
+};
 
 const BUILTIN_PRESETS = {
   action: DEFAULT_ACTIONS,

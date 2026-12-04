@@ -73,3 +73,25 @@ export function needsSpace(prev, next) {
 }
 
 export function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
+
+/** 复制到剪贴板：先走 Clipboard API，失败再退回 execCommand */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (err) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e2) {
+      return false;
+    }
+  }
+}

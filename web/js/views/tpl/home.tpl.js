@@ -4,6 +4,7 @@ export function homeTpl(p) {
     <header class="bar">
       <div class="bar-title">作业板<span class="bar-sub">${p.dateSub}</span></div>
       <div class="bar-spacer"></div>
+      <button class="head-ico" data-act="theme" title="切换深浅色">${p.themeIcon}</button>
       <button class="head-ico" data-go="#/notice" title="班级通知">${p.bell}</button>
       <button class="head-ico" data-go="#/settings" title="设置">${p.gear}</button>
       <button class="btn primary" data-go="#/display" id="btn-show">展示</button>
@@ -13,9 +14,16 @@ export function homeTpl(p) {
       <div class="grid-subjects">${p.cards}</div>
     </div>
     <footer class="statusbar">
-      <button class="link-btn" data-go="#/week">本周</button>
-      <button class="link-btn" data-go="#/stats">统计</button>
-      <button class="link-btn" data-act="export-img">导图</button>
+      <button class="foot-btn" data-go="#/week">${p.i.calendar}<span>本周</span></button>
+      <button class="foot-btn" data-go="#/stats">${p.i.chart}<span>统计</span></button>
+      <div class="export-wrap">
+        <button class="foot-btn" data-act="export">${p.i.export}<span>导出</span></button>
+        <div class="export-menu" id="export-menu" hidden>
+          <button data-export="img">${p.i.image}<span>图片</span></button>
+          <button data-export="html">${p.i.code}<span>HTML</span></button>
+          <button data-export="text">${p.i.text}<span>文字</span></button>
+        </div>
+      </div>
       <span>共 <b>${p.sum.items}</b> 项</span>
       <span>今日必交 <b>${p.sum.tonight}</b> 项</span>
       <div class="day-bar">${p.dayBar}</div>

@@ -21,6 +21,8 @@ let manual = false;
 let editingId = null;
 let selTok = null;
 let presetDel = false;
+/* 数字键盘只在「刚加了范围块 / 点了某块范围」时生效，加别的块就自动停用 */
+let rangeActive = false;
 let rootEl = null;
 
 const date = () => viewDate();
@@ -40,6 +42,7 @@ export function init(id) {
     editingId = null;
     selTok = null;
     presetDel = false;
+    rangeActive = false;
   }
   draft.due = draft.due || date();
 }
@@ -160,7 +163,7 @@ function previewHTML() {
     if (prev && needsSpace(prev, text)) out += ' ';
     const cls = ['tok'];
     if (p.empty) cls.push('is-empty');
-    if (selTok === p.id) cls.push('is-sel');
+    if (rangeActive && selTok === p.id) cls.push('is-sel');
     out += `<span class="${cls.join(' ')}" data-blk="${p.kind}" data-tok="${p.id}"
       >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
     if (!p.empty) prev = text;
@@ -180,11 +183,8 @@ function chipRow(label, blk, list, kind) {
 }
 
 function chipStackHTML() {
-  const rows = editor().cats.map((c) => chipRow(c.name, c.id, c.items, c.id));
-  // 「范围」是特殊机制（带数字键），固定插在中间那一行之后
-  const at = Math.min(rows.length, 2);
-  rows.splice(at, 0, rangeRow());
-  return rows.join('');
+  // 「范围」单独停靠在数字键盘上方，这里只排类别积木
+  return editor().cats.map((c) => chipRow(c.name, c.color || 'custom', c.items, c.id)).join('');
 }
 
 function refreshChips() {
@@ -207,6 +207,10 @@ function templateModal() {
 
   openModal(
     `<h3>作业模板</h3>
+     <div class="tpl-last">
+       <span>想直接照搬上一次的布置？</span>
+       <button class="btn small" data-k="last">沿用上次</button>
+     </div>
      ${rows}
      <div class="erow" style="margin-top:.6rem">
        <input class="einput" id="tpl-name" placeholder="模板名字，比如「常规练习册」">
@@ -215,6 +219,11 @@ function templateModal() {
      <div class="modal-actions"><button class="btn ghost" data-k="close">关闭</button></div>`,
     (box, close) => {
       box.addEventListener('click', (e) => {
+        if (e.target.closest('[data-k="last"]')) {
+          close();
+          copyLast();
+          return;
+        }
         const ap = e.target.closest('[data-tpl-apply]');
         if (ap) {
           const tpl = all.find((x) => x.id === ap.dataset.tplApply);
@@ -357,7 +366,7 @@ function flagsHTML() {
     const d = addDays(t, n);
     return `<button class="chip ${draft.due === d ? 'on' : ''}" data-due="${d}">${['今天', '明天', '后天'][n]}</button>`;
   }).join('');
-  const slotChips = ['课前', '早读', '午后', '饭后', '晚上'].map(
+  const slotChips = ['课前', '早晨', '上午', '中午', '下午', '傍晚', '晚上'].map(
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(buildText(draft), draft.type);
@@ -383,8 +392,11 @@ function flagsHTML() {
     <div class="flag-line">
       <span class="flag-label">截止</span>
       ${dueChips}
-      ${slotChips}
       <input type="date" class="due-date" id="due-pick" value="${draft.due}">
+    </div>
+    <div class="flag-line sub-line">
+      <span class="flag-label">时点</span>
+      ${slotChips}
     </div>
     ${estimateOn() ? `<div class="flag-line">
       <span class="flag-label">用时</span>
@@ -423,6 +435,7 @@ export function render(root) {
     editing: !!editingId,
     preview: previewHTML(),
     chips: chipStackHTML(),
+    range: rangeRow(),
     presetDel,
     numpad: numpadHTML(),
     list: listHTML(),
@@ -519,7 +532,7 @@ function bindKeys() {
       return;
     }
     if (e.key === 'Backspace') {
-      if (manual) return;
+      if (manual || !rangeActive) return;
       e.preventDefault();
       const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'range');
       if (sel) applyKey(sel, 'back'); else pressKey(draft, 'back');
@@ -808,7 +821,10 @@ export function onClick(e) {
       }
       return;
     }
-    pushToken(draft, add.dataset.add, add.dataset.v);
+    const cat = editor().cats.find((c) => c.id === add.dataset.add);
+    pushToken(draft, cat?.color || add.dataset.add, add.dataset.v);
+    rangeActive = false;
+    selTok = null;
     refreshDraftUI();
     return;
   }
@@ -831,6 +847,8 @@ export function onClick(e) {
   const rng = t.closest('[data-range]');
   if (rng) {
     pushRange(draft, rng.dataset.range);
+    rangeActive = true;
+    selTok = lastRange(draft)?.id || null;
     refreshDraftUI();
     return;
   }
@@ -855,17 +873,25 @@ export function onClick(e) {
     const tk = draft.tokens.find((x) => x.id === id);
     if (!tk) return;
     if (tk.kind === 'custom') { editCustom(tk); return; }
-    selTok = selTok === id ? null : id;
-    if (selTok && tk.kind === 'range') draft.lastPrefix = tk.prefix;
+    if (tk.kind === 'range') {
+      rangeActive = true;
+      selTok = selTok === id ? null : id;
+      if (selTok) draft.lastPrefix = tk.prefix;
+      else rangeActive = false;
+    } else {
+      rangeActive = false;
+      selTok = null;
+    }
     refreshDraftUI();
     return;
   }
 
   // 点预览空白处取消选中
-  if (t.closest('#pv')) { selTok = null; refreshDraftUI(); return; }
+  if (t.closest('#pv')) { selTok = null; rangeActive = false; refreshDraftUI(); return; }
 
   const key = t.closest('[data-key]');
   if (key) {
+    if (!rangeActive) { toast('先加一块「范围」再用数字键'); return; }
     const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'range');
     if (sel) applyKey(sel, key.dataset.key);
     else pressKey(draft, key.dataset.key);

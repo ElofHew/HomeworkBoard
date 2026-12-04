@@ -1,6 +1,7 @@
 import { getNotices, setNotices, viewDate, noticeTemplates, saveNoticeTemplates } from '../state.js';
 import { dateLabel, weekday, esc, uid } from '../util.js';
 import { toast, confirmDialog, openModal } from '../ui.js';
+import { icon } from '../icons.js';
 import { noticeTpl } from './tpl/notice.tpl.js';
 
 let rootEl = null;
@@ -31,14 +32,68 @@ export function render(root) {
   rootEl = root;
   const date = viewDate();
   const dateSub = `${dateLabel(date)} ${weekday(date)}`;
-  const templates = noticeTemplates()
-    .map((t) => `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`).join('');
-  root.innerHTML = noticeTpl({ dateSub, rows: rowsHTML(), templates });
+  root.innerHTML = noticeTpl({ dateSub, rows: rowsHTML(), templates: tplListHTML(), icon: (n, sz) => icon(n, sz) });
 
   bindRows();
+  bindTplDrag();
+}
+
+/** 预设块：编辑态带删除叉和虚线添加按钮 */
+function tplListHTML() {
+  const items = noticeTemplates()
+    .map((t, i) => tplEdit
+      ? `<span class="tpl editing" draggable="true" data-idx="${i}" data-tpl="${esc(t)}">${esc(t)}<i class="tpl-x" data-tpl-del="${i}">×</i></span>`
+      : `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`)
+    .join('');
+
+  return tplEdit
+    ? `${items}<button class="tpl tpl-add" data-act="tpl-new">＋ 添加一个</button>`
+    : items;
+}
+
+function refreshTplList() {
+  const box = rootEl.querySelector('#tpl-list');
+  if (box) box.innerHTML = tplListHTML();
+  const btn = rootEl.querySelector('#tpl-toggle');
+  if (btn) {
+    btn.innerHTML = `${icon(tplEdit ? 'check' : 'pen', '1em')}<span>${tplEdit ? '完成' : '编辑'}</span>`;
+  }
+  bindTplDrag();
+}
+
+function bindTplDrag() {
+  const list = rootEl.querySelector('#tpl-list');
+  if (!list || !tplEdit) return;
+  list.addEventListener('dragstart', (e) => {
+    const el = e.target.closest('[data-idx]');
+    if (!el) return;
+    dragIdx = Number(el.dataset.idx);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', el.dataset.tpl);
+  });
+  list.addEventListener('dragover', (e) => {
+    if (dragIdx === null) return;
+    const el = e.target.closest('[data-idx]');
+    if (!el) return;
+    e.preventDefault();
+  });
+  list.addEventListener('drop', (e) => {
+    const el = e.target.closest('[data-idx]');
+    if (!el || dragIdx === null) return;
+    e.preventDefault();
+    const to = Number(el.dataset.idx);
+    const arr = [...noticeTemplates()];
+    const [moved] = arr.splice(dragIdx, 1);
+    arr.splice(to, 0, moved);
+    saveNoticeTemplates(arr);
+    dragIdx = null;
+    refreshTplList();
+  });
 }
 
 let lastFocused = 0;
+let tplEdit = false;
+let dragIdx = null;
 
 export function onClick(e) {
   const tpl = e.target.closest('[data-tpl]');
@@ -67,9 +122,47 @@ export function onClick(e) {
     return;
   }
 
+  const delTpl = e.target.closest('[data-tpl-del]');
+  if (delTpl) {
+    const i = Number(delTpl.dataset.tplDel);
+    const arr = [...noticeTemplates()];
+    arr.splice(i, 1);
+    if (!arr.length) { toast('至少留一条预设'); return; }
+    saveNoticeTemplates(arr);
+    refreshTplList();
+    return;
+  }
+
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'tpl-edit') {
-    templateModal();
+    tplEdit = !tplEdit;
+    refreshTplList();
+    return;
+  }
+
+  if (act === 'tpl-new') {
+    openModal(
+      `<h3>添加预设</h3>
+       <input class="einput" id="tpl-input" placeholder="比如：本周五换座位">
+       <div class="modal-actions">
+         <button class="btn ghost" data-k="cancel">取消</button>
+         <button class="btn primary" data-k="ok">确定</button>
+       </div>`,
+      (box, close) => {
+        const inp = box.querySelector('#tpl-input');
+        setTimeout(() => inp.focus(), 30);
+        const commit = () => {
+          const v = (inp.value || '').trim();
+          if (!v) { inp.focus(); return; }
+          saveNoticeTemplates([...noticeTemplates(), v]);
+          close();
+          refreshTplList();
+        };
+        box.querySelector('[data-k="ok"]').onclick = commit;
+        box.querySelector('[data-k="cancel"]').onclick = () => close();
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
+      }
+    );
     return;
   }
   if (act === 'add-notice') {
@@ -87,60 +180,6 @@ export function onClick(e) {
     toast(clean.length ? `已保存 ${clean.length} 条通知` : '通知已清空');
     location.hash = '#/display';
   }
-}
-
-/** 管理预设文案：这里允许改内置的，因为文案随时会变 */
-function templateModal() {
-  const open = () => {
-    const items = noticeTemplates();
-    openModal(
-      `<h3>通知预设</h3>
-       <p class="dim" style="font-size:.82rem;margin:0 0 .5rem">点文字直接改，右侧可删除；最后一行加新的。</p>
-       <div class="tpl-manage">
-         ${items.map((t, i) => `<div class="tpl-manage-row">
-           <input class="einput" data-tpl-text="${i}" value="${esc(t)}">
-           <button class="icon-btn" data-tpl-remove="${i}" title="删掉">×</button>
-         </div>`).join('')}
-         <div class="erow add">
-           <input class="einput" id="tpl-new" placeholder="再加一条预设">
-           <button class="btn small" data-tpl-add>添加</button>
-         </div>
-       </div>
-       <div class="modal-actions"><button class="btn primary" data-k="done">完成</button></div>`,
-      (box, close) => {
-        const collect = () => [...box.querySelectorAll('[data-tpl-text]')]
-          .map((inp) => inp.value.trim())
-          .filter(Boolean);
-
-        box.addEventListener('click', (e) => {
-          const rm = e.target.closest('[data-tpl-remove]');
-          if (rm) {
-            saveNoticeTemplates(collect().filter((_, i) => i !== Number(rm.dataset.tplRemove)));
-            close();
-            render(rootEl);
-            return;
-          }
-          if (e.target.closest('[data-tpl-add]')) {
-            const inp = box.querySelector('#tpl-new');
-            const v = (inp?.value || '').trim();
-            if (!v) { inp?.focus(); return; }
-            const next = [...collect(), v];
-            saveNoticeTemplates(next);
-            close();
-            render(rootEl);
-            return;
-          }
-          if (e.target.closest('[data-k="done"]')) {
-            const next = collect();
-            if (next.length) saveNoticeTemplates(next);
-            close();
-            render(rootEl);
-          }
-        });
-      }
-    );
-  };
-  open();
 }
 
 /** 重绘条目后重新挂监听 */

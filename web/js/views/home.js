@@ -1,11 +1,11 @@
-import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate, getNotices } from '../state.js';
+import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { homeTpl } from './tpl/home.tpl.js';
 import { icon } from '../icons.js';
-import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText } from '../util.js';
+import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText, copyText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
-import { drawDay } from '../export-image.js';
-import { savePng } from '../storage.js';
+import { drawDay, buildDayHTML } from '../export-image.js';
+import { savePng, saveExport, openExports } from '../storage.js';
 import { toast } from '../ui.js';
 
 export function subjVars(ramp) {
@@ -71,15 +71,59 @@ export function render(root) {
     dateSub, cards, dayBar, sum, noticeCard,
     bell: icon('bell', '1.35em'),
     gear: icon('gear', '1.35em'),
+    themeIcon: icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', '1.35em'),
+    i: {
+      calendar: icon('calendar', '1em'),
+      chart: icon('chart', '1em'),
+      export: icon('export', '1em'),
+      image: icon('image', '1em'),
+      code: icon('code', '1em'),
+      text: icon('text', '1em'),
+    },
   });
 }
 
 export function onClick(e) {
-  if (e.target.closest('[data-act="export-img"]')) {
-    const { name, blob } = drawDay(viewDate());
-    savePng(name, blob).then((p) => toast(p ? '已存到数据目录 / exports' : '导出失败'));
+  if (e.target.closest('[data-act="theme"]')) {
+    const next = toggleTheme();
+    toast(next === 'dark' ? '已切到深色' : '已切到浅色');
+    render(rootEl);
     return;
   }
+
+  const menu = rootEl.querySelector('#export-menu');
+  if (e.target.closest('[data-act="export"]')) {
+    menu.hidden = !menu.hidden;
+    return;
+  }
+
+  const exp = e.target.closest('[data-export]');
+  if (exp) {
+    menu.hidden = true;
+    const date = viewDate();
+    const kind = exp.dataset.export;
+    if (kind === 'img') {
+      const { name, blob } = drawDay(date);
+      savePng(name, blob).then((p) => {
+        if (!p) { toast('导出失败'); return; }
+        openExports();
+        toast('图片已导出，正在打开文件夹');
+      });
+      return;
+    }
+    if (kind === 'html') {
+      saveExport(`homework-${date}.html`, buildDayHTML(date)).then((p) => {
+        if (!p) { toast('导出失败'); return; }
+        openExports();
+        toast('HTML 已导出，正在打开文件夹');
+      });
+      return;
+    }
+    copyText(plainText(date)).then((ok) => toast(ok ? '文字已复制到剪贴板' : '复制失败'));
+    return;
+  }
+
+  if (menu && !menu.hidden && !e.target.closest('.export-wrap')) menu.hidden = true;
 
   const chip = e.target.closest('[data-day]');
   if (!chip) return;

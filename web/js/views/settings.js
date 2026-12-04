@@ -7,12 +7,14 @@ import {
   DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS, DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
 } from '../palette.js';
-import { todayStr as today, dateLabel, esc, uid } from '../util.js';
+import { todayStr as today, dateLabel, esc, uid , copyText } from '../util.js';
 import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
+import { icon } from '../icons.js';
 import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
+  exportDataZip, importDataZip,
 } from '../storage.js';
 
 let rootEl = null;
@@ -137,7 +139,7 @@ function subjectRows() {
   return subjects().map((s) => `<div class="erow pfx">
       <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}"
         ${s.builtin ? 'readonly title="内置科目，不能改名"' : ''}>
-      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" ${s.builtin ? 'disabled title="内置科目，颜色固定"' : ''}>
+      <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" title="标记色">
         ${RAMP_NAMES.map((r) => `<option value="${r}" ${s.ramp === r ? 'selected' : ''}>${RAMP_LABELS[r]}</option>`).join('')}
       </select>
       <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示屏和编辑台显示"></button>
@@ -236,6 +238,10 @@ function editorSection() {
           <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}"
             ${c.builtin ? 'readonly title="内置类别，不能改名"' : ''}>
           <span class="dim">${c.items.length} 块</span>
+          <select class="esel w-sm" data-cat-color="${c.id}" title="这一类积木的颜色">
+            ${[['action', '蓝'], ['material', '绿'], ['extra', '黄'], ['range', '紫'], ['custom', '灰']]
+              .map(([k, n]) => `<option value="${k}" ${(c.color || 'custom') === k ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
           ${c.builtin
             ? '<span class="builtin-tag" title="内置类别，不能删">内置</span>'
             : `<button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>`}
@@ -279,6 +285,11 @@ function boardSection() {
         <span class="dim">在卡片和底部显示预计用时</span>
       </div>`)}
     ${group('显示', '', `
+      <div class="erow pfx">
+        <span class="elabel">轮播</span>
+        <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
+        <span class="dim">科目超过 6 个时每 12 秒翻一页，默认关闭</span>
+      </div>
       <div class="erow pfx">
         <span class="elabel">时钟</span>
         <button class="switch ${state().settings.display.showClock === false ? '' : 'on'}" id="clock-on"></button>
@@ -367,6 +378,21 @@ function dataSection() {
         <button class="btn" data-act="open-snap">查看</button>
       </div>
       <div class="snap-list" id="snap-list"></div>`)}
+    ${group('数据迁移', '把整个数据目录打包成 zip，换电脑时整份搬过去', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">导出数据包</div>
+          <div class="setting-desc">设置、作业、快照一起打包，自己选保存位置。</div>
+        </div>
+        <button class="btn" data-act="zip-export">导出 ZIP</button>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">从数据包恢复</div>
+          <div class="setting-desc">选一个 zip，整份覆盖当前数据；覆盖前会自动留一份备份。</div>
+        </div>
+        <button class="btn" data-act="zip-import">导入 ZIP</button>
+      </div>`)}
     ${group('导出与备份', '', `
       <div class="setting">
         <div class="setting-main">
@@ -438,7 +464,7 @@ export function render(root) {
   const nav = SECTIONS
     .map(([id, name]) => `<button data-sec="${id}" class="${id === section ? 'on' : ''}">${name}</button>`)
     .join('');
-  root.innerHTML = settingsTpl({ nav, panes: body });
+  root.innerHTML = settingsTpl({ nav, panes: body, icon: (n, sz) => icon(n, sz) });
 
   const search = root.querySelector('#set-search');
   search?.addEventListener('input', () => {
@@ -465,6 +491,16 @@ export function render(root) {
       if (!cat || !v) { inp.value = cat?.name || ''; return; }
       cat.name = v;
       save();
+    });
+  });
+
+  rootEl.querySelectorAll('[data-cat-color]').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      const cat = catOf(sel.dataset.catColor);
+      if (!cat) return;
+      cat.color = sel.value;
+      save();
+      toast('颜色已更新');
     });
   });
 
@@ -885,6 +921,15 @@ export function onClick(e) {
     return;
   }
 
+  const pagerBtn = e.target.closest('#pager-on');
+  if (pagerBtn) {
+    const on = !pagerBtn.classList.contains('on');
+    state().settings.display.showPager = on;
+    pagerBtn.classList.toggle('on', on);
+    save();
+    return;
+  }
+
   const clockBtn = e.target.closest('#clock-on');
   if (clockBtn) {
     const on = !clockBtn.classList.contains('on');
@@ -1158,6 +1203,29 @@ export function onClick(e) {
     return;
   }
 
+  if (act === 'zip-export') {
+    exportDataZip().then((p) => toast(p ? `已导出到 ${p.split('\\').pop()}` : '已取消'));
+    return;
+  }
+
+  if (act === 'zip-import') {
+    confirmDialog({
+      title: '导入数据包？',
+      message: '当前数据会被压缩包里的内容整份替换。导入前会自动备份到 exports。',
+      okText: '选择文件',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      importDataZip().then((p) => {
+        if (!p) { toast('已取消或文件不对'); return; }
+        dropPending();
+        toast('已导入，正在重新加载');
+        setTimeout(() => location.reload(), 700);
+      });
+    });
+    return;
+  }
+
   if (act === 'export') {
     exportBackup().then((p) => toast(p ? '已导出到数据目录 / exports' : '导出失败'));
     return;
@@ -1208,23 +1276,3 @@ function prettyVersion(v) {
   return m ? `Alpha ${m[1]}.${m[2]}` : `v${v}`;
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (err) {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch (e2) {
-      return false;
-    }
-  }
-}

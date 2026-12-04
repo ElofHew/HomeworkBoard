@@ -157,6 +157,22 @@ export async function savePng(name, bytes) {
   try { return await core.invoke('save_png', { name, bytes: Array.from(bytes) }); } catch { return ''; }
 }
 
+export async function saveExport(name, content) {
+  try { return await core.invoke('save_export', { name, content }); } catch { return ''; }
+}
+
+export async function openExports() {
+  try { return await core.invoke('open_exports'); } catch { return ''; }
+}
+
+export async function exportDataZip() {
+  try { return await core.invoke('export_data_zip'); } catch { return ''; }
+}
+
+export async function importDataZip() {
+  try { return await core.invoke('import_data_zip'); } catch (e) { return ''; }
+}
+
 export async function dataStats() {
   try { return await core.invoke('data_stats'); } catch { return null; }
 }

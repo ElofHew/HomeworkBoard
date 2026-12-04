@@ -2,7 +2,7 @@
 export function settingsTpl(p) {
   return `
     <header class="bar">
-      <button class="btn ghost" data-go="#/">← 返回</button>
+      <button class="bar-ico" data-go="#/" title="返回">${p.icon('back', '1.15em')}</button>
       <div class="bar-title">设置</div>
       <div class="bar-spacer"></div>
       <input class="set-search" id="set-search" placeholder="搜索设置项">

@@ -261,8 +261,8 @@ button {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: safe center;
-  gap: 0.9rem;
+  justify-content: flex-start;
+  gap: 0.6rem;
 }
 #manual-area { justify-content: flex-start; }
 #manual-area .notice-input { flex: 1; }
@@ -337,6 +337,8 @@ button {
   flex-wrap: wrap;
   gap: 0.38rem;
   padding: 0.1rem 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .chiprow {
@@ -420,8 +422,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 38vh;
+  overflow-y: auto;
+  padding-right: 2px;
 }
+
+/* 范围与键盘固定在底部，紧贴「加入/保存」按钮 */
+.range-dock { flex: none; margin-top: auto; }
+.range-dock .chiprow { margin: 0; }
 
 /* 两排：⌫ 12345 、 ／ 清空 67890 -  —— 7 列，两侧留给功能键 */
 .numpad {
@@ -1878,6 +1888,112 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 .tpl-manage { display: flex; flex-direction: column; gap: 0.35rem; max-height: 50vh; overflow: auto; }
 .tpl-manage-row { display: flex; align-items: center; gap: 0.4rem; }
 .tpl-manage-row .einput { flex: 1; }
+
+
+/* ===== 通用工具类：图标按钮、图标+文字按钮 ===== */
+.bar-ico {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.bar-ico:hover { background: var(--surface-2); color: var(--text); }
+
+.btn.with-ico,
+.mini.with-ico,
+.foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.btn.with-ico svg, .foot-btn svg { display: block; flex: none; }
+
+.foot-btn {
+  color: var(--text-2);
+  font-size: 0.82rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid transparent;
+}
+.foot-btn:hover { background: var(--surface-2); color: var(--text); }
+
+/* 导出菜单：浮在按钮上方 */
+.export-wrap { position: relative; display: inline-flex; }
+.export-menu {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  min-width: 7rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 40;
+}
+.export-menu[hidden] { display: none; }
+.export-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text);
+  font-size: 0.86rem;
+  text-align: left;
+}
+.export-menu button:hover { background: var(--surface-2); }
+
+/* 通知预设：页面内编辑态 */
+.tpl.editing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  cursor: grab;
+}
+.tpl .tpl-x {
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-style: normal;
+  font-size: 0.78em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tpl.tpl-add {
+  border: 1px dashed var(--line);
+  color: var(--text-2);
+  background: transparent;
+}
+.tpl.tpl-add:hover { border-color: var(--accent); color: var(--accent); }
+.tpl-last {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+}
+.tpl-last span { flex: 1; color: var(--text-2); }
+
+/* 截止的第二行（时点）轻微缩进，表明是子项 */
+.flag-line.sub-line { padding-left: 2.2rem; }
+.flag-line.sub-line .flag-label { opacity: 0.7; }
+
+.big-add { display: flex; align-items: center; justify-content: center; gap: 0.4em; }
 
 /* ============ 窄窗：单列排版 ============ */
 /* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */

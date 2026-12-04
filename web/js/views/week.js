@@ -1,6 +1,7 @@
 import { getDay, enabledSubjects, viewDate, setViewDate, itemMarks } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { weekTpl } from './tpl/week.tpl.js';
+import { icon } from '../icons.js';
 
 /** 本周一：把周日当第 0 天算，避免把周一算成上周 */
 function mondayOf(date) {
@@ -47,6 +48,7 @@ export function render(root) {
   root.innerHTML = weekTpl({
     range: `${dateLabel(monday)} — ${dateLabel(addDays(monday, 6))}`,
     columns,
+    icon: (n, sz) => icon(n, sz),
   });
 }
 

@@ -118,3 +118,46 @@ function dataURLToBytes(url) {
   for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
   return arr;
 }
+
+/** 同一天的 HTML 版本，直接能发到群里打开 */
+export function buildDayHTML(date) {
+  const day = getDay(date);
+  const subs = enabledSubjects()
+    .map((s) => ({ s, a: day.assignments.find((x) => x.subjectId === s.id) }))
+    .filter((x) => x.a && x.a.items.length);
+
+  const blocks = subs.map(({ s, a }) => `
+    <section>
+      <h2>${escHtml(s.name)}<span>${a.items.length} 项</span></h2>
+      <ul>
+        ${a.items.map((it) => `<li>${escHtml(it.text)}<em>${escHtml(dueText(it.due, it.slot, date))}</em></li>`).join('')}
+      </ul>
+    </section>`).join('');
+
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>${escHtml(dateLabel(date))} 作业</title>
+<style>
+  body { margin: 0; padding: 40px 32px; background: #F4F3EF; color: #23252B;
+         font-family: "Microsoft YaHei", system-ui, sans-serif; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .sub { color: #7A7F8A; margin-bottom: 24px; }
+  section { background: #fff; border-radius: 12px; padding: 16px 20px; margin-bottom: 12px;
+            box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  h2 { font-size: 20px; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+  h2 span { font-size: 13px; color: #7A7F8A; font-weight: 400; }
+  ul { margin: 0; padding-left: 20px; line-height: 1.7; }
+  em { font-style: normal; color: #7A7F8A; font-size: 13px; margin-left: 8px; }
+</style></head>
+<body>
+  <h1>今日作业</h1>
+  <div class="sub">${escHtml(dateLabel(date))} ${escHtml(weekday(date))}</div>
+  ${blocks || '<p class="sub">这一天还没有布置作业</p>'}
+</body></html>`;
+}
+
+function escHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
