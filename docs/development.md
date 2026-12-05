@@ -49,7 +49,14 @@ target-dir = "target"
 
 ### 安装包（NSIS）
 
-`installer/installer.nsi` 是 NSIS 3 脚本：默认装到 `%ProgramFiles%\HomeworkBoard`，带桌面与开始菜单快捷方式、卸载项，升级前会先结束旧进程；卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.homeworkboard`）。
+`installer/installer.nsi` 是 NSIS 3 脚本，向导式（MUI2、简体中文）：
+
+- **组件页**可选「桌面快捷方式」「开始菜单快捷方式」，程序本体必装；
+- 默认装到 `%ProgramFiles%\HomeworkBoard`，写入卸载项（含显示图标、版本、大小估算）；
+- **已安装检测**：读 `HKLM\Software\HomeworkBoard\Version`，有旧版本就提示「将更新到 x.y.z，数据保留」并沿用原安装目录；同版本则问要不要重装；
+- **结束旧实例**：覆盖前 `taskkill` 掉正在跑的进程，然后用「追加方式打开 exe 失败」判断是否退干净，最多等 5 轮；
+- 卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.homeworkboard`），`/S` 静默卸载则保留；
+- 支持 `setup.exe /S` 静默安装与 `uninstall.exe /S` 静默卸载。
 
 版本号由构建脚本从 `Cargo.toml` 读出来，用 `/D` 传给 NSIS（`1.6.0-alpha.1` → 显示版本 `1.6.0-alpha.1`、文件版本 `1.6.0.1`）。也可以手动调 `makensis`：
 
@@ -264,6 +271,18 @@ HomeworkBoard/
 程序启动 3 秒后（或设置页点「检测更新」时）拉
 `https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json`，
 **只比 `vercode`**：远程比本地大就在右上角弹通知，点击打开 `releases/tag/<tag>`。不做下载与静默安装。
+
+## 测试
+
+仓库里没有提交测试代码（`.workbuddy/` 整个不进仓库），本地这套脚本在 `.workbuddy/test/`：
+
+- `run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置七个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库（含编辑态遮罩）、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。跑之前会自动备份 `config/days/snapshots`，跑完还原。
+  ```bash
+  node .workbuddy/test/run-tests.mjs --exe target/release/homework-board.exe
+  ```
+- `manual-test.md`：安装包、原生对话框、托盘、热键、自启、全屏、防息屏这些**自动化测不到**的，按那份清单手工过。
+
+新增功能时，优先往 `run-tests.mjs` 里补一条断言，别只靠肉眼点。
 
 ## 发版
 
