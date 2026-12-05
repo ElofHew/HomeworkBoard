@@ -12,12 +12,12 @@ desktop.ini
 *.log
 *.tmp
 
-# AI 助手的本地记忆（工作记录，留在本机不同步）
+# AI 助手的本地记忆
 /.workbuddy/
 
-# 备份文件（数据在浏览器里，导出的 json 不要进仓库）
+# 备份文件
 作业备份-*.json
 
-# Rust / Tauri 构建产物
-/src-tauri/target/
-/src-tauri/gen/
+# 构建产物（target 固定在仓库根目录，见 .cargo/config.toml）
+/target/
+/src/gen/
