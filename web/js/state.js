@@ -53,6 +53,7 @@ function defaults() {
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       notice: { pos: 'top', scale: 1, bg: '' },
+      update: { auto: true, lastCheck: 0 },
       snapshotKeep: 30,
     },
     days: {},
@@ -234,6 +235,7 @@ export function load() {
   // 快照保留天数只认 7 / 14 / 30
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
+  S.settings.update = { ...d.settings.update, ...(S.settings.update || {}) };
   S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
   S.settings.ui.glass = { ...d.settings.ui.glass, ...(S.settings.ui.glass || {}) };
   S.settings.background = { ...d.settings.background, ...(S.settings.background || {}) };

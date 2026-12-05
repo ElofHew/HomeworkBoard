@@ -18,6 +18,7 @@ import {
   exportDataZip, importDataZip, openUrl,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
+import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
 
 /** 作者的 GitHub 头像；每次打开设置页都重新取一次 */
 const AVATAR_URL = 'https://avatars.githubusercontent.com/u/178002520?v=4';
@@ -580,6 +581,12 @@ function aboutSection() {
           <div class="setting-title" id="about-title">班级作业板</div>
           <div class="setting-desc" id="about-ver">读取中…</div>
         </div>
+        <button class="btn with-ico" data-act="check-update">${icon('download', '1.1em')}<span>检测更新</span></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">自动检测</span>
+        <button class="switch ${state().settings.update?.auto === false ? '' : 'on'}" id="auto-update"></button>
+        <span class="dim">启动 3 秒后查一次，有新版本在右上角提示</span>
       </div>`)}
     ${group('作者', '', `
       <div class="setting">
@@ -702,7 +709,7 @@ export function render(root) {
     const title = root.querySelector('#about-title');
     if (title) title.textContent = `班级作业板 ${prettyVersion(info.version)}`;
     const ver = root.querySelector('#about-ver');
-    if (ver) ver.textContent = `Tauri ${info.tauri} · Windows 桌面应用`;
+    if (ver) ver.textContent = `版本代码 ${vercodeOf(info.version)} · Tauri ${info.tauri} · Windows 桌面应用`;
   });
   dataStats().then((st) => {
     const el = root.querySelector('#data-stats');
@@ -1357,6 +1364,22 @@ export function onClick(e) {
     return;
   }
 
+  const autoUpd = e.target.closest('#auto-update');
+  if (autoUpd) {
+    const on = !autoUpd.classList.contains('on');
+    state().settings.update = { ...(state().settings.update || {}), auto: on };
+    autoUpd.classList.toggle('on', on);
+    save();
+    return;
+  }
+
+  const chkUpd = e.target.closest('[data-act="check-update"]');
+  if (chkUpd) {
+    chkUpd.disabled = true;
+    checkUpdate({ manual: true }).finally(() => { chkUpd.disabled = false; });
+    return;
+  }
+
   const clockBtn = e.target.closest('#clock-on');
   if (clockBtn) {
     const on = !clockBtn.classList.contains('on');
@@ -1741,7 +1764,6 @@ export function onClick(e) {
 
 /** 1.0.0-alpha.1 → 「Alpha 1.0」；正式版则显示 vX.Y.Z */
 function prettyVersion(v) {
-  const m = /^(\d+)\.(\d+)\.\d+-alpha\.(\d+)$/.exec(String(v || ''));
-  return m ? `Alpha ${m[1]}.${m[2]}` : `v${v}`;
+  return vernameOf(v) || `v${v}`;
 }
 

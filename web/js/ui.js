@@ -2,6 +2,7 @@ import { $, esc } from './util.js';
 import { icon } from './icons.js';
 
 let toastTimer = null;
+let noticeTimer = null;
 
 export function toast(msg, action) {
   const el = $('#toast');
@@ -15,6 +16,36 @@ export function toast(msg, action) {
   }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.classList.remove('show'); }, action ? 5200 : 2400);
+}
+
+/**
+ * 右上角常驻通知卡：点卡片执行 onOpen，点 × 收起；timeout>0 时自动收起。
+ * 一次只留一张，后来的顶掉前一张。
+ */
+export function announce({ title, desc = '', onOpen = null, timeout = 15000 }) {
+  const el = $('#app-notice');
+  if (!el) return;
+  el.innerHTML = `
+    <button class="app-notice-close" type="button" title="关掉">×</button>
+    <div class="app-notice-title">${esc(title)}</div>
+    ${desc ? `<div class="app-notice-desc">${esc(desc)}</div>` : ''}`;
+  el.classList.add('show');
+  el.querySelector('.app-notice-close').addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissNotice();
+  });
+  el.onclick = () => {
+    dismissNotice();
+    if (onOpen) onOpen();
+  };
+  clearTimeout(noticeTimer);
+  if (timeout > 0) noticeTimer = setTimeout(dismissNotice, timeout);
+}
+
+export function dismissNotice() {
+  const el = $('#app-notice');
+  if (el) el.classList.remove('show');
+  clearTimeout(noticeTimer);
 }
 
 export function closeModal() {

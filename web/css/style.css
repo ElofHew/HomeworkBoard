@@ -1218,6 +1218,42 @@ button {
 .switch.on::after { transform: translateX(1.4rem); }
 
 /* ============ Toast / Modal ============ */
+/* 右上角通知卡（检测到新版本时用） */
+.app-notice {
+  position: fixed;
+  right: 1.25rem;
+  top: 1.25rem;
+  z-index: 92;
+  width: 20rem;
+  max-width: 82vw;
+  padding: 0.8rem 1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  cursor: pointer;
+}
+.app-notice.show { opacity: 1; transform: none; pointer-events: auto; }
+.app-notice:hover { border-color: var(--accent); }
+.app-notice-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  color: var(--text-2);
+  font-size: 1rem;
+  line-height: 1;
+}
+.app-notice-close:hover { background: var(--surface-2); color: var(--text); }
+.app-notice-title { font-size: 0.95rem; font-weight: 600; padding-right: 1.4rem; }
+.app-notice-desc { margin-top: 0.2rem; font-size: 0.82rem; color: var(--text-2); line-height: 1.4; }
+
 .toast {
   position: fixed;
   right: 1.25rem;

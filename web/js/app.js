@@ -1,5 +1,6 @@
 import { load, applyTheme, setViewDate, viewDate, state } from './state.js';
 import { todayStr } from './util.js';
+import { startAutoCheck } from './update.js';
 import { init as initStorage, flush } from './storage.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
@@ -174,4 +175,6 @@ window.addEventListener('hashchange', () => {
   load();
   applyTheme();
   render();
+  // 启动后延迟几秒查一次更新，别和首屏抢时间
+  startAutoCheck();
 })();

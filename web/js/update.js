@@ -1,0 +1,160 @@
+/**
+ * 检测更新：比远程 meta.json 与本地版本的版本代码（vercode）。
+ *
+ * 版本代码是五位数字：1.6.0-alpha.1 → 16011
+ *   前三/四位由 主.次.修 组成：1.6.0 → 160
+ *   第四位是标识：0 正式 / 1 Alpha / 2 Beta
+ *   第五位是测试版序号最后一位：alpha.1 → 1
+ *
+ * 只做「发现新版本 → 提示 → 跳 Release 页」，不下载、不静默更新。
+ */
+import { appInfo, openUrl } from './storage.js';
+import { state, save } from './state.js';
+import { announce, toast, openModal } from './ui.js';
+import { esc } from './util.js';
+
+const META_URL = 'https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json';
+const RELEASES = 'https://github.com/ElofHew/HomeworkBoard/releases';
+const TIMEOUT = 10000;
+const START_DELAY = 3000;
+
+const STAGE = { alpha: 1, beta: 2, rc: 2, stable: 0 };
+
+/** 1.6.0-alpha.1 → { major, minor, patch, stage, serial } */
+function parseVersion(version) {
+  const raw = String(version || '').trim();
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.?(\d*))?/.exec(raw);
+  if (!m) return { major: 0, minor: 0, patch: 0, stage: 0, serial: 0, pre: '' };
+  const pre = (m[4] || '').toLowerCase();
+  return {
+    major: Number(m[1]) || 0,
+    minor: Number(m[2]) || 0,
+    patch: Number(m[3]) || 0,
+    stage: STAGE[pre] ?? 0,
+    serial: Number(m[5] || 0) || 0,
+    pre,
+  };
+}
+
+/** 真实版本号 → 五位版本代码 */
+export function vercodeOf(version) {
+  const p = parseVersion(version);
+  const main = `${p.major}${p.minor}${p.patch}`;
+  const serial = p.stage ? String(p.serial).slice(-1) || '0' : '0';
+  return Number(`${main}${p.stage}${serial}`);
+}
+
+/** 界面上的短名字：1.6.0-alpha.1 → Alpha 1.6 */
+export function vernameOf(version) {
+  const p = parseVersion(version);
+  const core = `${p.major}.${p.minor}`;
+  if (p.stage === 1) return `Alpha ${core}`;
+  if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'} ${core}`;
+  return core;
+}
+
+/** 标签名：1.6.0-alpha.1 → Alpha-1.6 */
+export function tagOf(version) {
+  const p = parseVersion(version);
+  const core = `${p.major}.${p.minor}`;
+  if (p.stage === 1) return `Alpha-${core}`;
+  if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'}-${core}`;
+  return core;
+}
+
+/** 本地版本，字段形状和 meta.json 里的一致 */
+export async function localMeta() {
+  const info = await appInfo();
+  const version = String(info?.version || '0.0.0');
+  return {
+    version,
+    vername: vernameOf(version),
+    vercode: vercodeOf(version),
+    tag: tagOf(version),
+  };
+}
+
+/** 拉远程 meta.json；只认 release，没有就退回 pre-release */
+async function fetchRemote() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT);
+  try {
+    const res = await fetch(`${META_URL}?_=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const r = json?.release || json?.['pre-release'] || null;
+    if (!r || r.vercode == null) throw new Error('meta.json 里没有版本信息');
+    return {
+      version: String(r.version || ''),
+      vername: String(r.vername || ''),
+      vercode: Number(r.vercode),
+      tag: String(r.tag || ''),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function releaseUrl(tag) {
+  return tag ? `${RELEASES}/tag/${encodeURIComponent(tag)}` : RELEASES;
+}
+
+function askToGo(local, remote) {
+  const url = releaseUrl(remote.tag);
+  openModal(
+    `<h3>有新版本可用</h3>
+     <p>${esc(local.vername)} → ${esc(remote.vername)}</p>
+     <p class="dim">当前版本代码 ${local.vercode}，最新 ${remote.vercode}。</p>
+     <div class="modal-actions">
+       <button class="btn ghost" data-k="later">以后再说</button>
+       <button class="btn primary" data-k="go">去下载</button>
+     </div>`,
+    (box, close) => {
+      box.querySelector('[data-k="later"]').onclick = () => close();
+      box.querySelector('[data-k="go"]').onclick = () => { close(); openUrl(url); };
+    }
+  );
+}
+
+function showBanner(local, remote) {
+  announce({
+    title: '有新版本可以更新',
+    desc: `${local.vername} → ${remote.vername}，点这里去 Release 页`,
+    onOpen: () => openUrl(releaseUrl(remote.tag)),
+  });
+}
+
+/**
+ * 查一次更新。
+ * manual=true：设置页里点的，结果用弹窗/提示明确告诉你；
+ * manual=false：启动后自动查，只有真有新版本才在右上角弹通知。
+ */
+export async function checkUpdate({ manual = false } = {}) {
+  const local = await localMeta();
+  let remote;
+  try {
+    remote = await fetchRemote();
+  } catch (e) {
+    if (manual) toast('检查更新失败，可能是网络问题');
+    return { ok: false, hasUpdate: false, local, error: String(e?.message || e) };
+  }
+
+  state().settings.update = { ...(state().settings.update || {}), lastCheck: Date.now() };
+  save();
+
+  const hasUpdate = remote.vercode > local.vercode;
+  if (!hasUpdate) {
+    if (manual) toast(`已是最新版本（${local.vername}）`);
+    return { ok: true, hasUpdate: false, local, remote };
+  }
+
+  if (manual) askToGo(local, remote);
+  else showBanner(local, remote);
+  return { ok: true, hasUpdate: true, local, remote, url: releaseUrl(remote.tag) };
+}
+
+/** 启动后延迟 3 秒查一次；关掉自动检测就不查 */
+export function startAutoCheck() {
+  if (state()?.settings?.update?.auto === false) return;
+  setTimeout(() => { checkUpdate(); }, START_DELAY);
+}
