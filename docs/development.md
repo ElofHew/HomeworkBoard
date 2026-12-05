@@ -148,7 +148,9 @@ HomeworkBoard/
 - 瀑布流：`.board { column-count: 1|2|3 }` + `.card { break-inside: avoid }`，卡片按内容高度自理。
 - 填充模式：`.board.fill` 换成 grid，`grid-auto-rows: 1fr` 让卡片铺满。
 - 拖动：`position: fixed` 跟随指针，DOM 里换 `.card-ph` 占位块，松手后原地还原、不重绘。
-- 背景图存在 `backgrounds/`，文件名是导入时的时间戳（`1796457789.jpg`），最多留 30 张，超出由 `prune_backgrounds` 删最旧的；`list_backgrounds` 按时间戳从新到旧返回，`load_background` 返回 data URL 塞进 `--app-bg-image`；`data-bg="image"` 时 body 透明，深色模式压暗。设置里的图库弹窗（`web/js/views/bgpicker.js`）把原图用 canvas 缩到 360px 宽再进 DOM，避免几十张原图占内存。
+- 背景图存在 `backgrounds/`，文件名是导入时的时间戳（`1796457789.jpg`），最多留 30 张，超出由 `prune_backgrounds` 删最旧的；`list_backgrounds` 按时间戳从新到旧返回，`load_background` 返回 data URL。
+- **背景图的 data URL 必须直接写到元素的 `background-image` 上**（全局背景是 `#bg-layer` 这个真实元素，展示页独立背景写在 `.view-display` 上）：不能塞进 CSS 自定义属性，Chromium 会把超长的变量值截断（实测约 1.9MB），2MB 以上的图会渲染不出来、看起来像回退成了纯色。
+- 设置里的图库弹窗（`web/js/views/bgpicker.js`）把原图用 canvas 缩到 360px 宽再进 DOM，避免几十张原图占内存；编辑态整张图盖红色遮罩 + 红叉，点整张图即删除，同时禁用「应用」。
 - 毛玻璃由 `ui.glass` 控制，`data-glass="1"` + `--glass-blur/--glass-alpha` 让面板走 `backdrop-filter`。
 - 展示页轮播由 `display.showPager` 控制（默认关），开启后每页 6 张、12 秒一翻。
 - 字号：`--dsp = clamp(26px, 3.6vh, 80px)` × `--dsp-scale`（设置三档）× `--fit`（只在溢出时向下缩，最低 0.7）。
@@ -167,6 +169,11 @@ HomeworkBoard/
 ---
 
 ## 踩过的坑
+
+- **大背景图渲染不出来、回退成纯色**：data URL 塞进 CSS 自定义属性（`--app-bg-image`）会被 Chromium 截断到约 1.9MB，2MB 以上的图就废了；直接写到元素的 `background-image` 上则完整保留，所以全局背景改用 `#bg-layer` 元素。
+- **WebView2 自定义协议（`register_uri_scheme_protocol`）在本项目里没生效**：`hwbg://localhost/<name>` 取不到图（试过 CORS 头也不行），最后放弃这条路，回到 data URL + 元素级样式。
+- **字体是否存在不能靠 `document.fonts.check`**：它对系统字体不可靠；改用 canvas 量「指定字体 + 兜底」与「纯兜底」的宽度差（`state.fontAvailable`）。
+- **canvas 缩略图会因跨源被污染**：只有 data URL 源才不会污染画布；换成协议地址就必须加 `crossOrigin` 且服务端回 CORS 头。
 
 1. **`closest('[data-theme]')` 一定命中 `<html>`**：主题写在 `documentElement` 上，任何点击都会先匹配到它，导致分支提前 return、按钮像坏了一样。设置在 `<html>`/`<body>` 上的 data 属性不能当按钮选择器。
 2. **媒体查询覆盖要放文件末尾**：`@media (max-width:1100px)` 里的 `#build-area { flex:none }` 会被后面同特异性的 `flex:1` 盖掉。
