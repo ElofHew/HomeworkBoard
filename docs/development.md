@@ -88,11 +88,24 @@ HomeworkBoard/
 ├── docs/                     使用与开发文档
 ├── web/                      前端（编译期嵌入 exe）
 │   ├── index.html
-│   ├── css/style.css         全部样式，主题变量在 :root
+│   ├── css/                   样式按用途拆开，加载顺序即层叠顺序
+│   │   ├── base.css           变量、基础样式、通用顶栏
+│   │   ├── editor.css         作业编辑器
+│   │   ├── display.css        展示页
+│   │   ├── pages.css          通知页与设置页
+│   │   ├── components.css     Toast / 弹窗 / 背景图库
+│   │   ├── motion.css         进场与微动效
+│   │   ├── theme.css          通用工具类、全局背景、毛玻璃
+│   │   └── responsive.css     窄窗适配（必须最后加载）
 │   └── js/
 │       ├── app.js            路由、全局点击/输入委托、进场动画
 │       ├── storage.js        唯一存储入口：invoke 读写 JSON
-│       ├── state.js          配置合并与迁移、按天分桶、汇总、导出文本
+│       ├── state.js          状态层入口（只做汇总导出）
+│       ├── state/            实现拆成四块
+│       │   ├── schema.js     数据形状、默认值、schema 号
+│       │   ├── store.js      内存状态与读写
+│       │   ├── records.js    词表/科目/内置项、按天的作业与通知、汇总
+│       │   └── appearance.js 主题、配色、缩放、背景、字体
 │       ├── compose.js        造句机：积木序列、数字键、范围、估时
 │       ├── palette.js        色板与全部默认值（可被设置覆盖）
 │       ├── icons.js          SVG 图标
