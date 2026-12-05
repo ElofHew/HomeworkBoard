@@ -119,7 +119,7 @@ function editCustom(tk) {
   openModal(
     `<h3>改这一块</h3>
      <textarea class="notice-input" id="tok-input">${esc(tk.text)}</textarea>
-     <p class="dim" style="font-size:.82rem">清空内容再保存，等于删掉这一块</p>
+     <p class="dim" style="font-size:.82rem">清空后保存＝删除这一块</p>
      <div class="modal-actions">
        <button class="btn ghost danger" data-k="del">删除这块</button>
        <button class="btn ghost" data-k="cancel">取消</button>
@@ -170,7 +170,7 @@ function hasUnsaved() {
 function previewHTML() {
   if (manual) return '<span class="ph">直接把作业写下来</span>';
   const parts = partsOf(draft);
-  if (!parts.length) return '<span class="ph">点上面的积木，一块一块搭出今天的作业</span>';
+  if (!parts.length) return '<span class="ph">点上面的积木搭一句</span>';
   let out = '';
   let prev = '';
   for (const p of parts) {
@@ -221,12 +221,11 @@ function templateModal() {
         <button class="btn small" data-tpl-apply="${t.id}">套用</button>
         <button class="btn small danger" data-tpl-del="${t.id}">删</button>
       </div>`).join('')
-    : '<p class="dim">还没有模板。把今天的作业存成模板，下次一点就有。</p>';
+    : '<p class="dim">还没有模板</p>';
 
   openModal(
     `<h3>作业模板</h3>
      <div class="tpl-last">
-       <span>想直接照搬上一次的布置？</span>
        <button class="btn small" data-k="last">沿用上次</button>
      </div>
      ${rows}
@@ -374,7 +373,7 @@ function itemRow(it) {
 function listHTML() {
   const items = sortedItems();
   if (!items.length) {
-    return '<div class="empty-hint">这一科今天还没有作业<br>搭好一句话，点下面的按钮加入</div>';
+    return '<div class="empty-hint">这一科今天还没有作业<br>拼一句，点「加入这一条」</div>';
   }
   return items.map(itemRow).join('');
 }

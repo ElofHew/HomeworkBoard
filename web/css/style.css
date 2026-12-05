@@ -1222,7 +1222,7 @@ button {
 .app-notice {
   position: fixed;
   right: 1.25rem;
-  top: 1.25rem;
+  top: 4.2rem;
   z-index: 92;
   width: 20rem;
   max-width: 82vw;
@@ -1866,6 +1866,17 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 .about-desc { white-space: pre-line; }
 /* 作者卡片右侧的四个图标入口，排成一行 */
 .about-links { flex: none; display: flex; align-items: center; gap: 0.25rem; }
+
+/* 搜索没有任何匹配时的提示 */
+.set-empty {
+  margin: 0.2rem 0 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--line);
+  color: var(--text-2);
+  font-size: 0.88rem;
+  text-align: center;
+}
 
 /* 设置页搜索 */
 .set-search {

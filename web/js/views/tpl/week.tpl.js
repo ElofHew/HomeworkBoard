@@ -5,7 +5,6 @@ export function weekTpl(p) {
       <button class="bar-ico" data-go="#/" title="返回">${p.icon('back', '1.15em')}</button>
       <div class="bar-title">本周作业<span class="bar-sub">${p.range}</span></div>
       <div class="bar-spacer"></div>
-      <span class="dim" style="font-size:.8rem">点某一天切过去</span>
     </header>
     <div class="week-wrap">
       <div class="week-grid">${p.columns}</div>

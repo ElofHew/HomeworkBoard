@@ -102,7 +102,7 @@ function prefixEditor() {
   return `<div class="elist" id="ed-prefixes">${rows}
     <div class="erow add">
       <button class="btn small" data-add-list="prefixes">添加范围</button>
-      <span class="dim">前/后夹住数字，如「第」+ 45-60 +「张」</span>
+      <span class="dim">如「第」+ 45-60 +「张」</span>
     </div>
   </div>`;
 }
@@ -117,7 +117,7 @@ function typeEditor() {
     </div>`).join('');
   return `<div class="elist" id="ed-types">${rows}
     <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
-    <span class="dim">小方块里只放一个字</span></div>
+    </div>
   </div>`;
 }
 
@@ -129,7 +129,7 @@ function markEditor() {
     </div>`).join('');
   return `<div class="elist" id="ed-marks">${rows}
     <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
-    <span class="dim">都不勾就等于「无」</span></div>
+    <span class="dim">不勾＝无</span></div>
   </div>`;
 }
 
@@ -198,21 +198,17 @@ function lookSection() {
   const bg = s.background || {};
   return `
     ${group('主题', '', `
-      <div class="setting">
-        <div class="setting-main">
-          <div class="setting-title">主题</div>
-          <div class="setting-desc">深色适合晚自习，浅色适合白天。</div>
-        </div>
+      <div class="erow pfx">
         <div class="seg" data-seg="theme">
           <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
           <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
         </div>
       </div>`)}
-    ${group('自动深浅色', '按时间段自动切换，白天浅色、晚上深色', `
+    ${group('自动深浅色', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">按时间段自动切换</div>
-          <div class="setting-desc">打开后忽略上面的手动选择，按下面两段时间切换。</div>
+          <div class="setting-desc">开启后忽略手动选择</div>
         </div>
         <button class="switch ${s.autoTheme?.on ? 'on' : ''}" id="auto-theme"></button>
       </div>
@@ -222,14 +218,14 @@ function lookSection() {
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
       </div>`)}
-    ${group('背景', '纯色或者自己的图；图片会复制进数据目录，最多留 30 张', `
+    ${group('背景', '图片最多留 30 张', `
       <div class="erow pfx">
         <div class="seg" data-seg="bgkind">
           <button data-bg-kind="color" class="${bg.kind === 'image' ? '' : 'on'}">纯色</button>
           <button data-bg-kind="image" class="${bg.kind === 'image' ? 'on' : ''}">图片</button>
         </div>
         <input type="color" class="ecolor" data-bg="color" value="${esc(bg.color || themeBg())}">
-        <span class="dim">纯色底（图片加载不出来时也用它）</span>
+        <span class="dim">图片失败时的兜底</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">图片</span>
@@ -244,11 +240,10 @@ function lookSection() {
     `<button data-bg-fit="${v}" class="${(bg.fit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
       </div>`)}
-    ${group('毛玻璃', '面板半透明 + 模糊，配背景图更沉浸', `
+    ${group('毛玻璃', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">启用毛玻璃</div>
-          <div class="setting-desc">纯色背景下也能用，只是效果不明显。</div>
         </div>
         <button class="switch ${state().settings.ui.glass?.on ? 'on' : ''}" id="glass-on"></button>
       </div>
@@ -257,18 +252,16 @@ function lookSection() {
         <input type="range" min="0" max="30" step="1" value="${Number(state().settings.ui.glass?.blur) || 14}" data-glass="blur" class="erange">
         <b id="glass-val">${Math.round(Number(state().settings.ui.glass?.blur) || 14)}</b>
       </div>`)}
-    ${group('强调色', '按钮、选中态、高亮都用它', `
+    ${group('强调色', '', `
       <div class="erow pfx">
         ${ACCENTS.map((c) => `<button class="swatch ${String(state().settings.ui.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
           data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
         <input type="color" class="ecolor" data-ui="accent" value="${esc(state().settings.ui.accent || '#185FA5')}">
-        <span class="dim">也可以自己取色</span>
       </div>`)}
-    ${group('动效', '关掉后切页、按钮都不再有过渡，老机器更跟手', `
+    ${group('动效', '老机器可以关掉', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">界面过渡动画</div>
-          <div class="setting-desc">关闭只是去掉动画，功能不受影响。</div>
         </div>
         <button class="switch ${state().settings.ui.motion === false ? '' : 'on'}" id="motion-on"></button>
       </div>`)}
@@ -294,16 +287,16 @@ function uiSection() {
         <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
         <button class="btn small" data-ui-reset="text">回到 100%</button>
       </div>`)}
-    ${group('优化缩放', '按窗口高度自动放大字号，适合教室大屏', `
+    ${group('优化缩放', '', `
       <div class="erow pfx">
+        <span class="elabel">按窗口高度放大字号</span>
         <button class="switch ${state().settings.ui.optimize === false ? '' : 'on'}" id="opt-scale"></button>
-        <span class="dim">关闭后交给 WebView 默认缩放</span>
       </div>`)}
     ${group('开机自启', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">随系统启动</div>
-          <div class="setting-desc">开机时自动运行作业板；按 Ctrl+Alt+H 或点托盘图标都能唤起。</div>
+          <div class="setting-desc">开机时自动运行</div>
         </div>
         <button class="switch" id="autostart"></button>
       </div>
@@ -315,27 +308,27 @@ function uiSection() {
         </div>
         <span class="dim">只影响开机自启那一次</span>
       </div>`)}
-    ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
+    ${group('半高模式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="half">
           ${[['0', '关'], ['60', '60%'], ['75', '75%'], ['90', '90%']].map(([v, label]) =>
     `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
       </div>`)}
-    ${group('自定义字体', '填本机装了的字体名，比如「微软雅黑」「思源黑体」「等线」', `
+    ${group('自定义字体', '', `
       <div class="erow pfx">
         <input class="einput" id="font-name" value="${esc(u.font || '')}" placeholder="字体名">
         <button class="btn small" data-act="font-apply">应用</button>
         <button class="btn small" data-act="font-reset">恢复默认</button>
       </div>
-      <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}（本机没装的字体会自动退回默认）</div>`)}
+      <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}（没装的字体会退回默认）</div>`)}
 `;
 }
 
 function editorSection() {
   return `
     ${group('积木颜色', '', `<div class="erow-list">${colorEditor()}</div>`)}
-    ${group('积木类别', '行为、材料这些大块可以改名、删除，也可以自己加一个', `
+    ${group('积木类别', '', `
       ${editor().cats.map((c) => `<div class="cat-block" id="cat-${c.id}">
         <div class="erow">
           <input class="einput w-name" data-cat-name="${c.id}" value="${esc(c.name)}"
@@ -399,13 +392,13 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">用时</span>
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
-        <span class="dim">在卡片和底部显示预计用时</span>
+        <span class="dim">卡片与底部都显示</span>
       </div>`)}
     ${group('显示', '', `
       <div class="erow pfx">
         <span class="elabel">轮播</span>
         <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
-        <span class="dim">一屏放不下时按内容自动分页，默认关闭</span>
+        <span class="dim">放不下时自动分页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">间隔</span>
@@ -413,12 +406,12 @@ function boardSection() {
           ${[[0, '关'], [10, '10s'], [15, '15s'], [20, '20s'], [30, '30s'], [60, '60s']].map(([v, n]) =>
     `<button data-pager-sec="${v}" class="${Number(d.pagerSeconds) === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">关＝只手动点小点翻页</span>
+        <span class="dim">关＝手动翻页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">时钟</span>
         <button class="switch ${state().settings.display.showClock === false ? '' : 'on'}" id="clock-on"></button>
-        <span class="dim">日期始终显示，时钟可以关掉</span>
+        <span class="dim">日期始终显示</span>
       </div>`)}
     ${group('排布方式', '', `
       <div class="erow pfx">
@@ -430,14 +423,14 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">拖动</span>
         <button class="switch ${state().settings.display.drag === false ? '' : 'on'}" id="drag-on"></button>
-        <span class="dim">手动排布时可拖动卡片换位置；开着轮播时拖到小点上可以换到别的页</span>
+        <span class="dim">可拖动换位；压到小点上可换页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">填充</span>
         <button class="switch ${state().settings.display.fill ? 'on' : ''}" id="fill-on"></button>
-        <span class="dim">打开后卡片拉伸铺满整屏，允许内部留白</span>
+        <span class="dim">拉伸铺满</span>
       </div>`)}
-    ${group('退出密码', '防止同学在展示模式下乱点；不设就不问', `
+    ${group('退出密码', '不设就不问', `
       <div class="erow pfx">
         <span class="elabel">密码</span>
         <span class="dim" id="pin-state">${state().settings.pin ? `已设置 ${pinVisible ? state().settings.pin : '●'.repeat(String(state().settings.pin).length)}` : '未设置'}</span>
@@ -464,7 +457,7 @@ function noticeSection() {
         <div class="seg" data-notice="pos">
           ${pos.map(([v, label]) => `<button data-notice-pos="${v}" class="${n.pos === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
-        <span class="dim">通知在「班级通知」里编辑</span>
+        <span class="dim">在「班级通知」页编辑</span>
       </div>`)}
     ${group('字号', '', `
       <div class="erow pfx">
@@ -477,7 +470,7 @@ function noticeSection() {
         <input type="color" class="ecolor" data-notice="bg" value="${esc(n.bg || '#E6F1FB')}">
         <button class="btn small" data-act="notice-bg-reset">用主题色</button>
       </div>`)}
-    ${group('预设管理', '和班级通知页里的预设是同一份，这里按条排开', `
+    ${group('预设管理', '与通知页共用', `
       <div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`)}`;
 }
 
@@ -513,7 +506,7 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">历史快照</div>
-          <div class="setting-desc" id="snap-info">每天首次改动前自动留一份。</div>
+          <div class="setting-desc" id="snap-info">每天首次改动前留一份。</div>
         </div>
         <button class="btn" data-act="open-snap">查看</button>
       </div>
@@ -523,21 +516,20 @@ function dataSection() {
           ${[[7, '7 天'], [14, '14 天'], [30, '30 天']].map(([v, n]) =>
     `<button data-snap-keep="${v}" class="${Number(state().settings.snapshotKeep) === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">超出天数的旧快照自动删掉</span>
+        <span class="dim">超出的自动删</span>
       </div>
       <div class="snap-list" id="snap-list"></div>`)}
-    ${group('数据迁移', '把整个数据目录打包成 zip，换电脑时整份搬过去', `
+    ${group('数据迁移', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">导出数据包</div>
-          <div class="setting-desc">设置、作业、快照一起打包，自己选保存位置。</div>
         </div>
         <button class="btn" data-act="zip-export">导出 ZIP</button>
       </div>
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">从数据包恢复</div>
-          <div class="setting-desc">选一个 zip，整份覆盖当前数据；覆盖前会自动留一份备份。</div>
+          <div class="setting-desc">覆盖当前数据，覆盖前自动备份</div>
         </div>
         <button class="btn" data-act="zip-import">导入 ZIP</button>
       </div>`)}
@@ -545,14 +537,14 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">导出备份</div>
-          <div class="setting-desc">把设置和全部作业打包成一个 JSON，存到数据目录的 exports 里。</div>
+          <div class="setting-desc">存到数据目录的 exports</div>
         </div>
         <button class="btn" data-act="export">导出</button>
       </div>
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">复制今天的作业</div>
-          <div class="setting-desc">拼成一段文字，可以直接发到班级群。</div>
+          <div class="setting-desc">拼成可发群的文字</div>
         </div>
         <button class="btn" data-act="copy">复制</button>
       </div>`)}
@@ -560,14 +552,14 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title" style="color:var(--danger)">清空今天的作业</div>
-          <div class="setting-desc">只删 ${dateLabel(today())} 这一天，历史记录不受影响。</div>
+          <div class="setting-desc">只删 ${dateLabel(today())} 这一天</div>
         </div>
         <button class="btn danger" data-act="wipe">清空</button>
       </div>
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title" style="color:var(--danger)">清除全部数据</div>
-          <div class="setting-desc">作业、通知、设置一起清掉，清之前会自动导出一份备份。</div>
+          <div class="setting-desc">会先自动备份</div>
         </div>
         <button class="btn danger" data-act="clear-all">清除</button>
       </div>`)}`;
@@ -586,7 +578,7 @@ function aboutSection() {
       <div class="erow pfx">
         <span class="elabel">自动检测</span>
         <button class="switch ${state().settings.update?.auto === false ? '' : 'on'}" id="auto-update"></button>
-        <span class="dim">启动 3 秒后查一次，有新版本在右上角提示</span>
+        <span class="dim">启动后自动查一次</span>
       </div>`)}
     ${group('作者', '', `
       <div class="setting">
@@ -628,7 +620,7 @@ function aboutSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">Ctrl + Alt + H</div>
-          <div class="setting-desc">任何时候把作业板叫到最前面。关窗口只是缩到托盘，托盘菜单里才有「退出」。</div>
+          <div class="setting-desc">随时叫到最前面；关窗只是缩到托盘，退出在托盘菜单</div>
         </div>
       </div>`)}`;
 }
@@ -642,6 +634,58 @@ const SECTIONS = [
   ['data', '数据', dataSection],
   ['about', '关于', aboutSection],
 ];
+
+
+/**
+ * 搜索过滤：全分区一起搜，不只是当前分区。
+ * 当前分区没有命中、别处有，就自动切过去；一个都没有就显示一句提示。
+ */
+function filterPane(pane, q) {
+  let total = 0;
+  pane.querySelectorAll('.egroup').forEach((g) => {
+    const title = g.querySelector('.egroup-title')?.textContent || '';
+    const groupHit = !!q && title.includes(q);
+    let hit = 0;
+    g.querySelectorAll('.setting, .erow').forEach((row) => {
+      const ok = !q || groupHit || (row.textContent || '').includes(q);
+      row.style.display = ok ? '' : 'none';
+      if (ok) hit += 1;
+    });
+    g.style.display = (!q || hit) ? '' : 'none';
+    total += hit;
+  });
+  return total;
+}
+
+function applySearch(q) {
+  if (!rootEl) return;
+  const panes = [...rootEl.querySelectorAll('[data-pane]')];
+  const hits = panes.map((p) => filterPane(p, q));
+  let target = section;
+  if (q) {
+    const firstHit = panes.find((p, i) => hits[i] > 0);
+    if (firstHit) target = firstHit.dataset.pane;
+    section = target;
+  }
+  panes.forEach((p) => { p.hidden = p.dataset.pane !== target; });
+  rootEl.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('on', b.dataset.sec === target));
+
+  // 一个都没命中时给一句提示，别让人对着空白页发愣
+  const body = rootEl.querySelector('#set-body');
+  if (!body) return;
+  let empty = body.querySelector('.set-empty');
+  if (q && hits.every((n) => n === 0)) {
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.className = 'set-empty';
+      body.prepend(empty);
+    }
+    empty.textContent = `没有匹配「${q}」的设置项`;
+    empty.hidden = false;
+  } else if (empty) {
+    empty.hidden = true;
+  }
+}
 
 /* ---------- 渲染 ---------- */
 
@@ -657,22 +701,7 @@ export function render(root) {
   root.innerHTML = settingsTpl({ nav, panes: body, icon: (n, sz) => icon(n, sz) });
 
   const search = root.querySelector('#set-search');
-  search?.addEventListener('input', () => {
-    const q = search.value.trim();
-    const pane = root.querySelector(`[data-pane="${section}"]`);
-    if (!pane) return;
-    pane.querySelectorAll('.egroup').forEach((g) => {
-      const title = g.querySelector('.egroup-title')?.textContent || '';
-      const groupHit = q && title.includes(q);
-      let hit = 0;
-      g.querySelectorAll('.setting, .erow').forEach((row) => {
-        const ok = !q || groupHit || (row.textContent || '').includes(q);
-        row.style.display = ok ? '' : 'none';
-        if (ok) hit += 1;
-      });
-      g.style.display = (!q || hit) ? '' : 'none';
-    });
-  });
+  search?.addEventListener('input', () => applySearch((search.value || '').trim()));
 
   root.querySelectorAll('[data-cat-name]').forEach((inp) => {
     inp.addEventListener('change', () => {
@@ -1014,19 +1043,7 @@ export function onClick(e) {
     rootEl.querySelector('#set-body').scrollTop = 0;
     const pane = rootEl.querySelector(`[data-pane="${section}"]`);
     const q = (rootEl.querySelector('#set-search')?.value || '').trim();
-    if (pane && q) {
-      pane.querySelectorAll('.egroup').forEach((g) => {
-        const title = g.querySelector('.egroup-title')?.textContent || '';
-        const groupHit = title.includes(q);
-        let hit = 0;
-        g.querySelectorAll('.setting, .erow').forEach((row) => {
-          const ok = groupHit || (row.textContent || '').includes(q);
-          row.style.display = ok ? '' : 'none';
-          if (ok) hit += 1;
-        });
-        g.style.display = hit ? '' : 'none';
-      });
-    }
+    if (q) applySearch(q);
     if (pane) {
       pane.classList.remove('pane-in');
       void pane.offsetWidth;
