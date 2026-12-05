@@ -197,14 +197,7 @@ function lookSection() {
   const s = state().settings;
   const bg = s.background || {};
   return `
-    ${group('主题', '', `
-      <div class="erow pfx">
-        <div class="seg" data-seg="theme">
-          <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
-          <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
-        </div>
-      </div>`)}
-    ${group('自动深浅色', '', `
+    ${group('主题切换', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">按时间段自动切换</div>
@@ -217,6 +210,13 @@ function lookSection() {
         <input type="time" class="einput w-name" data-auto="lightFrom" value="${esc(s.autoTheme?.lightFrom || '07:00')}">
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
+      </div>
+      <div class="erow pfx" style="justify-content:flex-end">
+        <span class="elabel">手动切换</span>
+        <div class="seg" data-seg="theme">
+          <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
+          <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
+        </div>
       </div>`)}
     ${group('背景', '图片最多留 30 张', `
       <div class="erow pfx">
