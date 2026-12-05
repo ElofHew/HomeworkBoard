@@ -1,0 +1,126 @@
+/**
+ * 数据结构与默认值：schema 号、默认设置、把文件里的数据补齐成当前结构。
+ * 这里不碰磁盘，也不碰界面。
+ */
+import {
+  DEFAULT_NOTICE_TEMPLATES, DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
+  DEFAULT_CATS, DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
+} from '../palette.js';
+import { uid } from '../util.js';
+
+export const SCHEMA = 2;
+const KEEP_DAYS = 60;
+
+export const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/** 类别的默认配色（对应 CSS 里的 --blk-*） */
+export const DEFAULT_CAT_COLORS = {
+  action: 'action', material: 'material', additional: 'custom', extra: 'extra',
+};
+
+/** 老版本把预设按 kind 存在四个数组里，默认值也从那儿来 */
+function editorItems(kind) {
+  if (kind === 'action') return DEFAULT_ACTIONS;
+  if (kind === 'material') return DEFAULT_MATERIALS;
+  if (kind === 'additional') return DEFAULT_ADDITIONAL;
+  if (kind === 'extra') return DEFAULT_EXTRAS;
+  return [];
+}
+
+function defaultEditor() {
+  return {
+    cats: DEFAULT_CATS.map((c) => ({ ...c, color: DEFAULT_CAT_COLORS[c.id] || 'custom', items: clone(editorItems(c.id)) })),
+    prefixes: clone(DEFAULT_PREFIXES),
+    types: clone(DEFAULT_TYPES),
+    marks: clone(DEFAULT_MARKS),
+    colors: { ...DEFAULT_COLORS },
+    minutes: clone(DEFAULT_MINUTES),
+  };
+}
+
+export function defaults() {
+  return {
+    schema: SCHEMA,
+    settings: {
+      theme: 'light',
+      pin: '0000',
+      rotateSeconds: 15,
+      subjects: clone(DEFAULT_SUBJECTS),
+      editor: defaultEditor(),
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '', startHidden: false },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
+      estimateOn: true,
+      motion: true,
+      glass: { on: false, blur: 14, alpha: 0.62 },
+      background: { kind: 'color', color: '', image: '', fit: 'cover' },
+      templates: [],
+      noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
+      autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
+      notice: { pos: 'top', scale: 1, bg: '' },
+      update: { auto: true, lastCheck: 0 },
+      snapshotKeep: 30,
+    },
+    days: {},
+    recent: [],
+  };
+}
+
+export function normalizeEditor(src) {
+  const d = defaultEditor();
+  if (!src || typeof src !== 'object') return d;
+  const out = { ...d, ...src };
+  out.cats = Array.isArray(out.cats) && out.cats.length
+    ? out.cats
+      .filter((c) => c && c.id)
+      .map((c, i) => ({
+        id: String(c.id),
+        name: String(c.name || `类别${i + 1}`),
+        items: Array.isArray(c.items) ? c.items.map(String) : [],
+        color: c.color || DEFAULT_CAT_COLORS[c.id] || 'custom',
+        builtin: DEFAULT_CATS.some((x) => x.id === c.id),
+      }))
+    : DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) }));
+
+  for (const key of ['prefixes', 'types', 'marks']) {
+    if (Array.isArray(src[key])) out[key] = src[key];
+  }
+  out.colors = { ...d.colors, ...(src.colors || {}) };
+  const m = src.minutes || {};
+  out.minutes = {
+    base: { ...d.minutes.base, ...(m.base || {}) },
+    perChar: Number.isFinite(m.perChar) ? m.perChar : d.minutes.perChar,
+    step: Number.isFinite(m.step) && m.step > 0 ? m.step : d.minutes.step,
+    max: Number.isFinite(m.max) && m.max > 0 ? m.max : d.minutes.max,
+  };
+  return out;
+}
+
+export function emptyDay(date) {
+  return { date, notices: [], subjects: {}, checks: [] };
+}
+
+/** 补齐一天的数据；不认识的字段直接丢掉 */
+export function normalizeDay(date, raw) {
+  const d = emptyDay(date);
+  if (!raw || typeof raw !== 'object') return d;
+  d.notices = Array.isArray(raw.notices)
+    ? raw.notices
+      .filter((n) => n && String(n.text || '').trim())
+      .map((n) => ({
+        id: String(n.id || uid()),
+        text: String(n.text),
+        author: String(n.author || ''),
+        at: String(n.at || ''),
+      }))
+    : [];
+  d.checks = Array.isArray(raw.checks) ? raw.checks.map(String) : [];
+  const subs = raw.subjects && typeof raw.subjects === 'object' ? raw.subjects : {};
+  for (const [sid, rec] of Object.entries(subs)) {
+    if (!rec || !Array.isArray(rec.items) || !rec.items.length) continue;
+    d.subjects[String(sid)] = {
+      updatedAt: String(rec.updatedAt || ''),
+      items: rec.items.filter(Boolean),
+    };
+  }
+  return d;
+}

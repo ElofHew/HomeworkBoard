@@ -1,0 +1,234 @@
+/**
+ * 数据读取：设置里的词表与科目、内置项判定、按天的作业与通知、汇总与导出文字。
+ * 只认当前结构，不做任何旧格式兼容。
+ */
+import { state, save } from './store.js';
+import { emptyDay, DEFAULT_CAT_COLORS } from './schema.js';
+import {
+  DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
+  DEFAULT_CATS, DEFAULT_PREFIXES, DEFAULT_MARKS,
+} from '../palette.js';
+import { dateLabel, dueText, uid } from '../util.js';
+
+/* ---------- 配置读取 ---------- */
+
+export const editor = () => state().settings.editor;
+export const types = () => editor().types;
+export const marks = () => editor().marks;
+export const prefixes = () => editor().prefixes;
+export const subjects = () => state().settings.subjects;
+
+export const typeById = (id) => types().find((t) => t.id === id) || types()[0] || { id: 'written', name: '书面', short: '书' };
+export const markById = (id) => marks().find((m) => m.id === id) || null;
+export const prefixById = (id) => prefixes().find((p) => p.id === id) || prefixes()[0] || { id: 'p', before: 'P', after: '' };
+export const subjectById = (id) => subjects().find((s) => s.id === id) || null;
+
+/** 用时估计总开关：关掉后编辑器、列表、展示页都不再显示时间 */
+export function estimateOn() {
+  return state().settings.estimateOn !== false;
+}
+
+export function enabledSubjects() {
+  return subjects().filter((s) => s.on);
+}
+
+/* ---------- 按天存取 ---------- */
+
+export function getDay(date) {
+  const day = state().days[date];
+  if (!day) return emptyDay(date);
+  if (!Array.isArray(day.checks)) day.checks = [];
+  return day;
+}
+
+/** 某科某天的作业记录（{ updatedAt, items }），没有就是 null */
+export function assignmentOf(date, subjectId) {
+  return getDay(date).subjects[subjectId] || null;
+}
+
+/** 某天所有科目的作业记录，遍历用：... 带 subjects：{ [id]: {updatedAt, items} } */
+export function assignmentsOf(date) {
+  const subs = getDay(date).subjects;
+  return Object.entries(subs).map(([subjectId, rec]) => ({ subjectId, ...rec }));
+}
+
+/** 课堂勾选：只记当天，写进当天的 checks 里 */
+
+/* ---------- 内置项：软件自带的不可删改，用户新增的才可以 ---------- */
+
+const BUILTIN_PRESETS = {
+  action: DEFAULT_ACTIONS,
+  material: DEFAULT_MATERIALS,
+  additional: DEFAULT_ADDITIONAL,
+  extra: DEFAULT_EXTRAS,
+};
+
+export function isBuiltinSubject(id) {
+  return DEFAULT_SUBJECTS.some((s) => s.id === id);
+}
+
+export function isBuiltinCat(id) {
+  return DEFAULT_CATS.some((c) => c.id === id);
+}
+
+export function isBuiltinPreset(catId, value) {
+  return (BUILTIN_PRESETS[catId] || []).includes(value);
+}
+
+export function isBuiltinItem(key, id) {
+  if (key === 'prefixes') return DEFAULT_PREFIXES.some((x) => x.id === id);
+  if (key === 'types') return DEFAULT_TYPES.some((x) => x.id === id);
+  if (key === 'marks') return DEFAULT_MARKS.some((x) => x.id === id);
+  return false;
+}
+
+export function noticeTemplates() {
+  return state().settings.noticeTemplates;
+}
+
+export function saveNoticeTemplates(list) {
+  state().settings.noticeTemplates = list;
+  save();
+}
+
+export function getChecks(date) {
+  return getDay(date).checks || [];
+}
+
+export function toggleCheck(date, id) {
+  const day = dayOf(date, true);
+  if (!Array.isArray(day.checks)) day.checks = [];
+  const i = day.checks.indexOf(id);
+  if (i >= 0) day.checks.splice(i, 1); else day.checks.push(id);
+  save();
+  return day.checks.includes(id);
+}
+
+function dayOf(date, create = false) {
+  if (!state().days[date] && create) state().days[date] = emptyDay(date);
+  return state().days[date];
+}
+
+export function getAssignment(date, subjectId) {
+  return assignmentOf(date, subjectId);
+}
+
+export function getItems(date, subjectId) {
+  const a = getAssignment(date, subjectId);
+  return a ? a.items.slice() : [];
+}
+
+export function putAssignment(date, subjectId, items) {
+  const day = dayOf(date, true);
+  if (!items || items.length === 0) {
+    delete day.subjects[subjectId];
+  } else {
+    day.subjects[subjectId] = { updatedAt: new Date().toISOString(), items };
+  }
+  save();
+}
+
+export function getNotices(date) {
+  return getDay(date).notices;
+}
+
+export function setNotices(date, list) {
+  const day = dayOf(date, true);
+  const clean = (list || [])
+    .map((n) => ({
+      id: n.id || uid(),
+      text: String(n.text || '').trim(),
+      author: String(n.author || ''),
+      at: n.at || new Date().toISOString(),
+    }))
+    .filter((n) => n.text);
+  day.notices = clean;
+  save();
+}
+
+/* ---------- 汇总 ---------- */
+
+export function itemMarks(it) {
+  return Array.isArray(it.marks) ? it.marks : [];
+}
+
+export function daySummary(date) {
+  const list = assignmentsOf(date);
+  const items = list.reduce((n, a) => n + a.items.length, 0);
+  // 只有带「上交」的才算今天必交；其他标记只是说明怎么处理
+  const tonight = list.reduce(
+    (n, a) => n + a.items.filter((i) => i.due === date && itemMarks(i).includes('submit')).length, 0
+  );
+  return { subjects: list.length, items, tonight };
+}
+
+export function tonightItems(date) {
+  const out = [];
+  for (const a of assignmentsOf(date)) {
+    const subj = subjectById(a.subjectId);
+    if (!subj) continue;
+    for (const it of a.items) {
+      if (it.due === date && itemMarks(it).includes('submit')) out.push({ subject: subj, item: it });
+    }
+  }
+  return out;
+}
+
+/* ---------- 最近使用 ---------- */
+
+export function pushRecent(text) {
+  if (!text) return;
+  const list = state().recent.filter((t) => t !== text);
+  list.unshift(text);
+  state().recent = list.slice(0, 24);
+  save();
+}
+
+/** 找该科目最近一次（今天之前 60 天内）的布置，用于「沿用上次」 */
+export function lastAssignments(subjectId, before) {
+  const days = Object.keys(state().days).sort().reverse();
+  for (const d of days) {
+    if (d >= before) continue;
+    const a = assignmentOf(d, subjectId);
+    if (a && a.items.length) return { date: d, items: a.items };
+  }
+  return null;
+}
+
+/* ---------- 复制成文字（发班级群） ---------- */
+
+export function plainText(date) {
+  const day = getDay(date);
+  const lines = [`【${dateLabel(date)} 作业】`];
+  const notes = getNotices(date);
+  if (notes.length) {
+    for (const n of notes) lines.push(`通知：${n.text}`);
+    lines.push('');
+  }
+  const order = types().map((t) => t.id);
+  for (const a of assignmentsOf(date)) {
+    const subj = subjectById(a.subjectId);
+    if (!subj) continue;
+    lines.push(`${subj.name}：`);
+    const groups = {};
+    // 按「日期 + 时点」分组，课前/晚饭后这类时点也各自成段
+    for (const it of a.items) (groups[`${it.due}|${it.slot || ''}`] ||= []).push(it);
+    for (const key of Object.keys(groups).sort()) {
+      const [due, slot] = key.split('|');
+      lines.push(`  〔${dueText(due, slot, date)}〕`);
+      for (const it of groups[key].sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type))) {
+        const tags = [];
+        const ms = itemMarks(it);
+        for (const id of ms) {
+          const m = markById(id);
+          if (m) tags.push(m.name);
+        }
+        if (!ms.length) tags.push('不用交');
+        if (it.type !== types()[0]?.id) tags.push(typeById(it.type).name);
+        if (it.minutes && estimateOn()) tags.push(`约${it.minutes}分钟`);
+        lines.push(`  · ${it.text}${tags.length ? `（${tags.join('，')}）` : ''}`);
+      }
+    }
+  }
+  return lines.join('\n');
+}

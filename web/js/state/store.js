@@ -1,0 +1,124 @@
+/**
+ * 内存状态与读写：谁都可以拿 state()，改动交给 save() 落到磁盘。
+ * 真正的文件写入在 storage.js，这里只管「当前这一份数据」。
+ */
+import { store } from '../storage.js';
+import { todayStr, addDays } from '../util.js';
+import { LIMITS, RAMPS, DEFAULT_SUBJECTS, DEFAULT_NOTICE_TEMPLATES } from '../palette.js';
+import { SCHEMA, defaults, clone, normalizeEditor, normalizeDay } from './schema.js';
+
+/** 按天的数据保留天数 */
+const KEEP_DAYS = 60;
+
+let S = null;
+/** 当前正在看/编辑的那一天（主页底部可切近 5 天），不落盘 */
+let viewDay = null;
+
+export function viewDate() {
+  return viewDay || todayStr();
+}
+
+export function setViewDate(d) {
+  viewDay = d || null;
+}
+
+/**
+ * 只认当前 schema：版本对不上（旧版或被改过）就当全新开始，不做任何转换。
+ */
+function adopt(raw) {
+  if (!raw || typeof raw !== 'object' || Number(raw.schema) !== SCHEMA) return defaults();
+  return raw;
+}
+
+/** 一天的空结构 */
+
+export function load() {
+  S = adopt(store.read());
+  const d = defaults();
+
+  S.schema = SCHEMA;
+  S.settings = { ...d.settings, ...(S.settings || {}) };
+
+  S.settings.subjects = (Array.isArray(S.settings.subjects) ? S.settings.subjects : [])
+    .filter((s) => s && s.id)
+    .map((s) => ({
+      id: String(s.id),
+      name: String(s.name || '未命名'),
+      ramp: RAMPS[s.ramp] ? s.ramp : 'gray',
+      color: typeof s.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : '',
+      on: s.on !== false,
+      // 内置科目不可改名/删色，只能停用；用户自己加的才随便改
+      builtin: DEFAULT_SUBJECTS.some((x) => x.id === s.id),
+    }));
+  if (!S.settings.subjects.length) S.settings.subjects = clone(DEFAULT_SUBJECTS);
+
+  if (!Array.isArray(S.settings.noticeTemplates) || !S.settings.noticeTemplates.length) {
+    S.settings.noticeTemplates = clone(DEFAULT_NOTICE_TEMPLATES);
+  }
+  S.settings.noticeTemplates = S.settings.noticeTemplates.map(String);
+
+  S.settings.editor = normalizeEditor(S.settings.editor);
+  // 数量上限兜底：手改过的 JSON 超了就在这里截掉
+  {
+    const ed = S.settings.editor;
+    ed.types = ed.types.slice(0, LIMITS.types);
+    ed.marks = ed.marks.slice(0, LIMITS.marks);
+    ed.prefixes = ed.prefixes.slice(0, LIMITS.presetRange);
+    const builtinCats = ed.cats.filter((c) => c.builtin);
+    const userCats = ed.cats.filter((c) => !c.builtin).slice(0, LIMITS.userCats);
+    ed.cats = [...builtinCats, ...userCats];
+    for (const c of ed.cats) c.items = c.items.slice(0, LIMITS.presetPerCat);
+  }
+
+  S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
+  S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
+  S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
+  S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
+  S.settings.update = { ...d.settings.update, ...(S.settings.update || {}) };
+  S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
+  S.settings.ui.glass = { ...d.settings.ui.glass, ...(S.settings.ui.glass || {}) };
+  S.settings.background = { ...d.settings.background, ...(S.settings.background || {}) };
+  S.settings.display.bgMode = S.settings.display.bgMode || 'follow';
+
+  // 退出密码固定 4 位
+  S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
+
+  // 按天数据：只留 2000-01-01 这种键，其它键一律不当数据
+  const days = {};
+  for (const [date, day] of Object.entries(S.days || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    days[date] = normalizeDay(date, day);
+  }
+  S.days = days;
+  S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 24) : [];
+  prune();
+  return S;
+}
+
+export function state() {
+  if (!S) load();
+  return S;
+}
+
+export function save() {
+  store.write(S);
+}
+
+export function setSetting(key, value) {
+  state().settings[key] = value;
+  save();
+  if (key === 'theme') applyTheme();
+}
+
+/* ---------- 历史 ---------- */
+
+function prune() {
+  const keys = Object.keys(S.days).sort();
+  const limit = addDays(todayStr(), -KEEP_DAYS);
+  for (const k of keys) {
+    if (k < limit) delete S.days[k];
+  }
+  const all = Object.keys(S.days).sort();
+  while (all.length > 200) delete S.days[all.shift()];
+}

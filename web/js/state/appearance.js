@@ -1,0 +1,176 @@
+/**
+ * 外观：主题、强调色、缩放、背景图、字体，以及「设置某一项」这个动作。
+ * 只改界面上的 CSS 变量与元素样式，不碰数据。
+ */
+import { state, save } from './store.js';
+import { loadBackground } from '../storage.js';
+import { mix } from '../color.js';
+
+const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+/** 把 hex 颜色按比例混向另一色，用来生成浅底 */
+
+/** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
+/** 自动深浅色：按时间段决定当前用哪套配色 */
+export function resolveTheme() {
+  const cfg = state().settings.autoTheme || {};
+  if (!cfg.on) return state().settings.theme === 'dark' ? 'dark' : 'light';
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = (v, fallback) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+  };
+  const light = toMin(cfg.lightFrom, 7 * 60);
+  const dark = toMin(cfg.darkFrom, 19 * 60);
+  const isLight = light <= dark ? (mins >= light && mins < dark) : (mins >= light || mins < dark);
+  return isLight ? 'light' : 'dark';
+}
+
+/** 手动切主题：如果开着自动切换，就顺手关掉，免得一分钟后又跳回去 */
+export function toggleTheme() {
+  const s = state().settings;
+  const next = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+  s.theme = next;
+  if (s.autoTheme?.on) s.autoTheme.on = false;
+  applyTheme();
+  save();
+  return next;
+}
+
+/**
+ * 全局背景：纯色 / 图片。
+ * 图片的 data URL 直接写到 #bg-layer 的 background-image 上——不能走 CSS 自定义属性，
+ * Chromium 会把超长的变量值截断（约 1.9MB），2MB 以上的图就渲染不出来、回退成纯色。
+ */
+export async function applyBackground() {
+  const b = state().settings.background || {};
+  const root = document.documentElement;
+  const layer = document.getElementById('bg-layer');
+  const fallback = themeName() === 'dark' ? '#14151A' : '#F4F3EF';
+  root.style.setProperty('--app-bg', b.color || fallback);
+
+  const url = b.kind === 'image' && b.image ? await loadBackground(b.image) : '';
+  if (!layer) return;
+  if (url) {
+    root.dataset.bg = 'image';
+    layer.style.backgroundImage = `url("${url}")`;
+    layer.style.backgroundSize = b.fit || 'cover';
+  } else {
+    root.dataset.bg = 'color';
+    layer.style.backgroundImage = '';
+  }
+}
+
+/** 展示页背景：跟随全局就留空，让底下的层透出来；独立图片同样直接写在元素上 */
+export async function applyDisplayBackground() {
+  const root = document.documentElement;
+  const d = state().settings.display;
+  const el = document.querySelector('.view-display');
+  delete root.dataset.dspImage;
+  if (el) el.style.backgroundImage = '';
+
+  if (d.bgMode === 'color') {
+    root.style.setProperty('--dsp-bg-color', d.bg || (themeName() === 'dark' ? '#14151A' : '#F4F3EF'));
+  } else if (d.bgMode === 'image' && d.bgImage) {
+    const url = await loadBackground(d.bgImage);
+    root.style.setProperty('--dsp-bg-color', 'transparent');
+    if (url) {
+      root.dataset.dspImage = '1';
+      const target = document.querySelector('.view-display');
+      if (target) {
+        target.style.backgroundImage = `url("${url}")`;
+        target.style.backgroundSize = d.bgFit || 'cover';
+      }
+    }
+    return;
+  } else {
+    root.style.setProperty('--dsp-bg-color', 'transparent');
+  }
+}
+
+export function applyTheme() {
+  const t = resolveTheme();
+  document.documentElement.dataset.theme = t;
+  applyColors();
+  applyUi();
+  applyBackground();
+}
+
+const fontCache = new Map();
+
+/**
+ * 本机有没有装这个字体：用 canvas 量同一串字在「指定字体 + 兜底」和「纯兜底」下的宽度，
+ * 宽度变了就说明这个字体真的生效了（比 document.fonts.check 可靠）。
+ */
+export function fontAvailable(name) {
+  const key = String(name || '').trim();
+  if (!key) return false;
+  if (fontCache.has(key)) return fontCache.get(key);
+
+  const probe = 'mmmmmmmmmmlliWQ@#0123';
+  const bases = ['monospace', 'sans-serif', 'serif'];
+  const ctx = document.createElement('canvas').getContext('2d');
+  const ok = bases.some((base) => {
+    ctx.font = `72px "${base}"`;
+    const w0 = ctx.measureText(probe).width;
+    ctx.font = `72px "${key}", "${base}"`;
+    const w1 = ctx.measureText(probe).width;
+    return Math.abs(w0 - w1) > 0.5;
+  });
+  fontCache.set(key, ok);
+  return ok;
+}
+
+/** 页面缩放、正文字号、强调色 */
+export function applyUi() {
+  const u = state().settings.ui;
+  const root = document.documentElement;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  root.style.setProperty('--ui-scale', String(clamp(Number(u.scale) || 1, 0.75, 1.4)));
+  root.style.setProperty('--text-scale', String(clamp(Number(u.text) || 1, 0.85, 1.4)));
+  // 优化缩放：按视口宽度长字号；关掉就退回固定基准，交给 WebView
+  if (u.optimize === false) root.dataset.fitScale = '0';
+  else delete root.dataset.fitScale;
+  const half = [60, 75, 90].includes(Number(u.half)) ? Number(u.half) : 0;
+  root.style.setProperty('--half-k', String(half ? half / 100 : 1));
+  if (half) root.dataset.half = String(half);
+  else delete root.dataset.half;
+  const accent = /^#[0-9a-fA-F]{6}$/.test(u.accent || '') ? u.accent : '#185FA5';
+  root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));
+  root.style.setProperty('--accent-fg', readableInk(accent));
+  // 自定义字体：本机没装就当没设，退回默认字体栈
+  const font = String(u.font || '').replace(/["\\]/g, '').trim();
+  if (font && fontAvailable(font)) root.style.setProperty('--app-font', `"${font}", var(--font-default)`);
+  else root.style.removeProperty('--app-font');
+  if (u.motion === false) root.dataset.motion = 'off';
+  else delete root.dataset.motion;
+
+  const g = u.glass || {};
+  if (g.on) {
+    root.dataset.glass = '1';
+    root.style.setProperty('--glass-blur', `${Math.max(0, Math.min(40, Number(g.blur) || 14))}px`);
+    root.style.setProperty('--glass-alpha', String(Math.max(0.2, Math.min(0.95, Number(g.alpha) || 0.62))));
+  } else {
+    delete root.dataset.glass;
+  }
+}
+
+/** 这个底色上用白字还是深字 */
+export function readableInk(hex) {
+  const s = String(hex).replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) || 0);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.62 ? '#101318' : '#FFFFFF';
+}
+
+export function applyColors() {
+  const c = state().settings.editor.colors;
+  const root = document.documentElement;
+  const dark = themeName() === 'dark';
+  for (const key of ['action', 'material', 'extra', 'range', 'custom']) {
+    root.style.setProperty(`--blk-${key}`, c[key]);
+    root.style.setProperty(`--blk-${key}-soft`, mix(c[key], dark ? '#15171C' : '#FFFFFF', 0.86));
+  }
+}
