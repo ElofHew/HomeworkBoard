@@ -1,4 +1,4 @@
-import { enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
+import { assignmentOf, enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { subjectVars } from '../color.js';
 import { homeTpl } from './tpl/home.tpl.js';
@@ -23,7 +23,7 @@ export function render(root) {
   const subs = enabledSubjects();
 
   const cards = subs.map((s) => {
-    const a = day.assignments.find((x) => x.subjectId === s.id);
+    const a = assignmentOf(date, s.id);
     const items = a ? a.items : [];
     const filled = items.length > 0;
     const peek = filled

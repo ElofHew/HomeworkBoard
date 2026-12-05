@@ -1,6 +1,6 @@
 /**
  * 存储层：
- * - config/settings.json 存设置与最近用过的句子
+ * - app.json 存 schema、设置与最近用过的句子
  * - days/YYYY-MM-DD.json 存每一天的通知与作业
  * 页面侧只维护内存副本，改动合并成一次落盘；落盘时按天做 diff，只写变化的文件。
  */
@@ -18,7 +18,7 @@ let lastSettings = null;
 let lastDays = new Map();
 
 function settingsPayload(obj) {
-  return JSON.stringify({ settings: obj.settings || {}, recent: obj.recent || [] });
+  return JSON.stringify({ schema: obj.schema || 2, settings: obj.settings || {}, recent: obj.recent || [] });
 }
 
 function seedLast(obj) {

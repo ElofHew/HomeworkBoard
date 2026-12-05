@@ -15,9 +15,9 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 const SNAPSHOT_KEEP: usize = 30;
 
-/// 快照保留天数：读 settings.json 里的 snapshotKeep（7 / 14 / 30），读不到就用默认 30
+/// 快照保留天数：读 app.json 里的 snapshotKeep（7 / 14 / 30），读不到就用默认 30
 fn snapshot_keep(dir: &Path) -> usize {
-    let v = read_json(&dir.join("config").join("settings.json"))
+    let v = read_json(&dir.join("app.json"))
         .and_then(|c| {
             c.get("settings")
                 .and_then(|s| s.get("snapshotKeep"))
@@ -57,6 +57,12 @@ mod power {
 }
 
 /* ---------------- 运行时自检结果 ---------------- */
+
+/// 数据结构版本：读到的版本号对不上就当没有数据，不猜也不迁
+const SCHEMA: u64 = 2;
+
+/// 背景图最多留 30 张
+const BG_KEEP: usize = 30;
 
 #[derive(Default)]
 struct SelfCheck {
@@ -127,10 +133,9 @@ struct Snapshot {
 
 /* ---------------- 存储：配置与按天数据分文件 ---------------- */
 
-fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = data_dir(app)?.join("config");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir)
+/// 设置、最近用过的句子、schema 版本都放在这一个文件里
+fn app_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("app.json"))
 }
 
 fn days_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -167,13 +172,13 @@ fn pretty(payload: &str) -> Result<String, String> {
     Ok(serde_json::to_string_pretty(&v).unwrap_or_else(|_| payload.to_string()))
 }
 
-/// 把 config + days 组装成一份完整状态，快照和导出都用它
+/// 把 app.json + days 组装成一份完整状态，快照和导出都用它
 fn assemble(dir: &Path) -> serde_json::Value {
     let mut root = serde_json::Map::new();
-    root.insert("schemaVersion".into(), serde_json::json!(1));
+    root.insert("schema".into(), serde_json::json!(SCHEMA));
 
-    let cfg = read_json(&dir.join("config").join("settings.json"));
-    let (settings, recent) = match cfg {
+    let app = read_json(&dir.join("app.json"));
+    let (settings, recent) = match app {
         Some(v) => (
             v.get("settings").cloned().unwrap_or(serde_json::json!({})),
             v.get("recent").cloned().unwrap_or(serde_json::json!([])),
@@ -199,56 +204,24 @@ fn assemble(dir: &Path) -> serde_json::Value {
     serde_json::Value::Object(root)
 }
 
-/// 老版本只有一个 board.json：首次启动时拆成 config/ 与 days/，原文件改名留底
-fn migrate_legacy(dir: &Path) -> Result<(), String> {
-    let legacy = dir.join("board.json");
-    if !legacy.exists() {
-        return Ok(());
-    }
-    let Some(v) = read_json(&legacy) else {
-        return Ok(());
-    };
-
-    if let Some(settings) = v.get("settings") {
-        let payload = serde_json::json!({
-            "settings": settings.clone(),
-            "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
-        });
-        write_atomic(
-            &dir.join("config").join("settings.json"),
-            &serde_json::to_string_pretty(&payload).unwrap_or_default(),
-        )?;
-    }
-    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
-        for (day, data) in days {
-            let name = safe_day(day);
-            if name.is_empty() {
-                continue;
-            }
-            write_atomic(
-                &dir.join("days").join(format!("{name}.json")),
-                &serde_json::to_string_pretty(data).unwrap_or_default(),
-            )?;
-        }
-    }
-    let _ = fs::rename(&legacy, dir.join("board.json.migrated"));
-    Ok(())
-}
-
 #[tauri::command]
 fn load_state(app: AppHandle) -> Result<Option<String>, String> {
     let dir = data_dir(&app)?;
-    fs::create_dir_all(dir.join("config")).map_err(|e| e.to_string())?;
     fs::create_dir_all(dir.join("days")).map_err(|e| e.to_string())?;
-    migrate_legacy(&dir)?;
 
-    let has_settings = dir.join("config").join("settings.json").exists();
+    let app_json = dir.join("app.json");
     let has_days = fs::read_dir(dir.join("days"))
         .map(|it| it.flatten().any(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)))
         .unwrap_or(false);
 
-    if !has_settings && !has_days {
+    if !app_json.exists() && !has_days {
         return Ok(None);
+    }
+    // 版本对不上就当全新开始，不做任何转换
+    if let Some(v) = read_json(&app_json) {
+        if v.get("schema").and_then(|x| x.as_u64()) != Some(SCHEMA) {
+            return Ok(None);
+        }
     }
     Ok(Some(assemble(&dir).to_string()))
 }
@@ -258,7 +231,7 @@ fn save_settings(app: AppHandle, payload: String, today: String) -> Result<(), S
     let payload = pretty(&payload)?;
     let dir = data_dir(&app)?;
     snapshot_once_per_day(&dir, &today)?;
-    write_atomic(&config_dir(&app)?.join("settings.json"), &payload)?;
+    write_atomic(&app_file(&app)?, &payload)?;
     // 保留天数可能刚被改小，这里立刻按新值清一遍
     prune_snapshots(&dir);
     Ok(())
@@ -289,6 +262,9 @@ fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
     let Some(v) = read_json(&path) else {
         return Err("快照读不出来".into());
     };
+    if v.get("schema").and_then(|x| x.as_u64()) != Some(SCHEMA) {
+        return Err("这份快照不是本版本的格式".into());
+    }
     let Some(settings) = v.get("settings") else {
         return Err("快照内容不完整".into());
     };
@@ -306,11 +282,12 @@ fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
     }
 
     let payload = serde_json::json!({
+        "schema": SCHEMA,
         "settings": settings.clone(),
         "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
     });
     write_atomic(
-        &config_dir(&app)?.join("settings.json"),
+        &app_file(&app)?,
         &serde_json::to_string_pretty(&payload).unwrap_or_default(),
     )?;
 
@@ -395,13 +372,13 @@ fn import_data_zip(app: AppHandle) -> Result<String, String> {
     fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
     zip.extract(&staging).map_err(|e| e.to_string())?;
 
-    // 只接受带 config 或 days 的包，避免把无关 zip 解到数据目录
-    if !staging.join("config").exists() && !staging.join("days").exists() {
+    // 只接受本版本导出的包（根目录必须有 app.json），别的 zip 一律不解
+    if !staging.join("app.json").exists() {
         let _ = fs::remove_dir_all(&staging);
-        return Err("这个压缩包里没有 config/ 或 days/，不像作业板的数据".into());
+        return Err("这个压缩包里没有 app.json，不是本版本的数据包".into());
     }
 
-    for sub in ["config", "days"] {
+    for sub in ["app.json", "days", "backgrounds"] {
         let from = staging.join(sub);
         let to = dir.join(sub);
         if !from.exists() {
@@ -417,6 +394,9 @@ fn import_data_zip(app: AppHandle) -> Result<String, String> {
                 }
             }
         }
+    }
+    if staging.join("app.json").exists() {
+        let _ = fs::copy(staging.join("app.json"), dir.join("app.json"));
     }
     let _ = fs::remove_dir_all(&staging);
     Ok(src.to_string_lossy().into_owned())
@@ -440,9 +420,6 @@ fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, Stri
 }
 
 /* ---------------- 背景图 ---------------- */
-
-/// 最多留 30 张，再多就把最旧的删掉
-const BG_KEEP: usize = 30;
 
 fn bg_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = data_dir(app)?.join("backgrounds");
@@ -634,12 +611,10 @@ fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
             })
             .unwrap_or(0)
     };
-    let mut bytes = 0u64;
-    for sub in ["config", "days"] {
-        if let Ok(it) = fs::read_dir(dir.join(sub)) {
-            for e in it.flatten() {
-                bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
-            }
+    let mut bytes = fs::metadata(dir.join("app.json")).map(|m| m.len()).unwrap_or(0);
+    if let Ok(it) = fs::read_dir(dir.join("days")) {
+        for e in it.flatten() {
+            bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
         }
     }
     Ok(serde_json::json!({
@@ -672,7 +647,7 @@ fn export_backup(app: AppHandle) -> Result<String, String> {
 fn clear_all(app: AppHandle) -> Result<String, String> {
     let backup = export_backup(app.clone()).unwrap_or_default();
     let dir = data_dir(&app)?;
-    let _ = fs::remove_file(dir.join("config").join("settings.json"));
+    let _ = fs::remove_file(dir.join("app.json"));
     if let Ok(it) = fs::read_dir(dir.join("days")) {
         for e in it.flatten() {
             let p = e.path();
@@ -813,9 +788,9 @@ fn set_fullscreen(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// 开机自启拉起时要不要直接缩到托盘：读 settings.json 里的 ui.startHidden
+/// 开机自启拉起时要不要直接缩到托盘：读 app.json 里的 ui.startHidden
 fn start_hidden(dir: &Path) -> bool {
-    read_json(&dir.join("config").join("settings.json"))
+    read_json(&dir.join("app.json"))
         .and_then(|c| c.get("settings").and_then(|s| s.get("ui")).and_then(|u| u.get("startHidden")).cloned())
         .and_then(|v| v.as_bool())
         .unwrap_or(false)

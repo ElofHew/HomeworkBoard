@@ -2,7 +2,7 @@
  * 把某一天的作业画成一张 PNG，方便直接发到群里。
  * 纯 canvas，不引第三方库；文字按宽度自动折行。
  */
-import { getDay, enabledSubjects, itemMarks, marks as markList, types as typeList, estimateOn } from './state.js';
+import { assignmentOf, getDay, enabledSubjects, itemMarks, marks as markList, types as typeList, estimateOn } from './state.js';
 import { dateLabel, weekday, dueText } from './util.js';
 import { estimateMinutes } from './compose.js';
 
@@ -16,7 +16,7 @@ function cssVar(name) {
 export function drawDay(date) {
   const day = getDay(date);
   const subs = enabledSubjects()
-    .map((s) => ({ s, a: day.assignments.find((x) => x.subjectId === s.id) }))
+    .map((s) => ({ s, a: assignmentOf(date, s.id) }))
     .filter((x) => x.a && x.a.items.length);
 
   const canvas = document.createElement('canvas');
@@ -123,7 +123,7 @@ function dataURLToBytes(url) {
 export function buildDayHTML(date) {
   const day = getDay(date);
   const subs = enabledSubjects()
-    .map((s) => ({ s, a: day.assignments.find((x) => x.subjectId === s.id) }))
+    .map((s) => ({ s, a: assignmentOf(date, s.id) }))
     .filter((x) => x.a && x.a.items.length);
 
   const blocks = subs.map(({ s, a }) => `

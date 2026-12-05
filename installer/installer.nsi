@@ -55,7 +55,7 @@ Unicode true
 !endif
 ; 用户数据目录（%APPDATA% 下的文件夹名），卸载时会问要不要一起删
 !ifndef DATA_DIR
-  !define DATA_DIR "top.danevan.homeworkboard"
+  !define DATA_DIR "top.danevan.hwb"
 !endif
 
 !define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"

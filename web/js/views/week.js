@@ -26,7 +26,7 @@ export function render(root) {
     const day = getDay(d);
     const rows = enabledSubjects()
       .map((s) => {
-        const a = day.assignments.find((x) => x.subjectId === s.id);
+        const a = day.subjects[s.id];
         const items = a?.items || [];
         if (!items.length) return '';
         const hot = items.filter((i) => itemMarks(i).includes('submit')).length;

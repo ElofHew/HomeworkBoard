@@ -1,4 +1,4 @@
-import { getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate, subjectById, typeById, markById } from '../state.js';
+import { assignmentsOf, getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate, subjectById, typeById, markById } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
@@ -33,7 +33,7 @@ function csvCell(v) {
 function buildCSV(days) {
   const rows = [['日期', '科目', '作业', '类型', '处置', '截止', '时点', '用时(分钟)']];
   for (const d of days) {
-    for (const a of getDay(d).assignments) {
+    for (const a of assignmentsOf(d)) {
       const subj = subjectById(a.subjectId);
       if (!subj) continue;
       for (const it of a.items) {
@@ -95,7 +95,7 @@ export function render(root) {
     let n = 0;
     let m = 0;
     let hot = 0;
-    for (const a of day.assignments) {
+    for (const a of assignmentsOf(d)) {
       for (const it of a.items) {
         const mm = minsOf(it);
         n += 1;

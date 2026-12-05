@@ -90,27 +90,6 @@ export const DEFAULT_PREFIXES = [
   { id: 'sheet',  label: '第…张',   before: '第',    after: '张' },
 ];
 
-/**
- * 上一版的默认值，只给迁移用：
- * 迁移时把「老默认块」丢掉、换成新表，只保留用户自己加的块。
- */
-export const LEGACY_ACTIONS = [
-  '完成', '订正', '背诵', '默写', '抄写', '预习', '复习', '整理', '熟读', '积累', '搜集',
-];
-export const LEGACY_MATERIALS = [
-  '练习册', '导学案', '试卷', '周测卷', '错题本', '课本',
-  '单词', '课后题', '笔记本', '作业本', '限时练',
-];
-export const LEGACY_ADDITIONAL = [
-  '写到作业纸上', '翻译文章', '整理笔记', '写在积累本上',
-];
-export const LEGACY_EXTRAS = [
-  '和', '或', '并', '其一', '部分', '跟上', '写到', '补齐',
-  '，', '；', '、', '“', '”', '（', '）',
-];
-/** 老的范围前缀里去掉「第…套」，新增「§ …」 */
-export const LEGACY_PREFIX_IDS = ['p', 't', 'sheet', 'copy', 'lesson', 'set', 'unit', 'pagecn', 'qcn', 'unitcn'];
-
 /** 造句积木的代表色（预览里也用它） */
 export const DEFAULT_COLORS = {
   action: '#2C7BC9',

@@ -129,7 +129,7 @@ export function render(root) {
   const disp = state().settings.display;
 
   const base = enabledSubjects()
-    .map((subj) => ({ subj, a: day.assignments.find((x) => x.subjectId === subj.id) }))
+    .map((subj) => ({ subj, a: day.subjects[subj.id] }))
     .filter((x) => x.a && x.a.items.length);
   const subs = orderFor(base);
 

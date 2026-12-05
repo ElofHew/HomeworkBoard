@@ -3,13 +3,12 @@ import {
   DEFAULT_NOTICE_TEMPLATES, DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
-  LEGACY_ACTIONS, LEGACY_MATERIALS, LEGACY_ADDITIONAL, LEGACY_EXTRAS, LEGACY_PREFIX_IDS,
   LIMITS,
 } from './palette.js';
 import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
 import { mix } from './color.js';
 
-const SCHEMA = 1;
+const SCHEMA = 2;
 const KEEP_DAYS = 60;
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -36,7 +35,7 @@ function defaultEditor() {
 
 function defaults() {
   return {
-    schemaVersion: SCHEMA,
+    schema: SCHEMA,
     settings: {
       theme: 'light',
       pin: '0000',
@@ -61,28 +60,21 @@ function defaults() {
   };
 }
 
-function mergeEditor(src) {
+function normalizeEditor(src) {
   const d = defaultEditor();
   if (!src || typeof src !== 'object') return d;
   const out = { ...d, ...src };
-  // 老数据是 actions/materials/additional/extras 四份独立数组，迁到统一的 cats 里
-  if (!Array.isArray(out.cats) || !out.cats.length) {
-    out.cats = DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) }));
-  } else {
-    out.cats = out.cats
+  out.cats = Array.isArray(out.cats) && out.cats.length
+    ? out.cats
       .filter((c) => c && c.id)
       .map((c, i) => ({
         id: String(c.id),
         name: String(c.name || `类别${i + 1}`),
         items: Array.isArray(c.items) ? c.items.map(String) : [],
         color: c.color || DEFAULT_CAT_COLORS[c.id] || 'custom',
-        builtin: DEFAULT_CATS.some((d) => d.id === c.id),
-      }));
-  }
-  delete out.actions;
-  delete out.materials;
-  delete out.additional;
-  delete out.extras;
+        builtin: DEFAULT_CATS.some((x) => x.id === c.id),
+      }))
+    : DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) }));
 
   for (const key of ['prefixes', 'types', 'marks']) {
     if (Array.isArray(src[key])) out[key] = src[key];
@@ -100,59 +92,6 @@ function mergeEditor(src) {
 
 const EDITOR_MIGRATION = 'alpha-1.6';
 
-/**
- * 一次性把老配置对齐到新词表。
- * 这一版把自带的预设块整体重排过：老默认块直接换成新表，
- * 只保留用户自己加的块（否则「积累」「周测卷」这类会被当成用户项留下来）。
- */
-function migrateEditor(ed) {
-  if (ed.migrate === EDITOR_MIGRATION) return;
-
-  const legacy = {
-    action: LEGACY_ACTIONS,
-    material: LEGACY_MATERIALS,
-    extra: LEGACY_EXTRAS,
-    additional: LEGACY_ADDITIONAL,
-  };
-  const fresh = {
-    action: DEFAULT_ACTIONS,
-    material: DEFAULT_MATERIALS,
-    extra: DEFAULT_EXTRAS,
-    additional: DEFAULT_ADDITIONAL,
-  };
-
-  for (const id of Object.keys(fresh)) {
-    const cat = ed.cats.find((c) => c.id === id);
-    if (!cat) continue;
-    const mine = (cat.items || []).filter((v) => !legacy[id].includes(v) && !fresh[id].includes(v));
-    cat.items = [...fresh[id], ...mine].slice(0, LIMITS.presetPerCat);
-  }
-
-  // 类别顺序：行为 → 材料 → 补充 → 附加 → 自己加的
-  const order = ['action', 'material', 'extra', 'additional'];
-  ed.cats = [
-    ...order.map((id) => ed.cats.find((c) => c.id === id)).filter(Boolean),
-    ...ed.cats.filter((c) => !order.includes(c.id)),
-  ];
-
-  // 范围：更新内置前缀文案，去掉「第…套」，补上「§ …」，再按新顺序排
-  ed.prefixes = (ed.prefixes || []).filter(
-    (p) => !LEGACY_PREFIX_IDS.includes(p.id) || DEFAULT_PREFIXES.some((d) => d.id === p.id)
-  );
-  for (const d of DEFAULT_PREFIXES) {
-    const hit = ed.prefixes.find((p) => p.id === d.id);
-    if (hit) Object.assign(hit, { label: d.label, before: d.before, after: d.after });
-    else ed.prefixes.push({ ...d });
-  }
-  const prefOrder = DEFAULT_PREFIXES.map((d) => d.id);
-  ed.prefixes = [
-    ...prefOrder.map((id) => ed.prefixes.find((p) => p.id === id)).filter(Boolean),
-    ...ed.prefixes.filter((p) => !prefOrder.includes(p.id)),
-  ].slice(0, LIMITS.presetRange);
-
-  ed.migrate = EDITOR_MIGRATION;
-}
-
 let S = null;
 /** 当前正在看/编辑的那一天（主页底部可切近 5 天），不落盘 */
 let viewDay = null;
@@ -166,36 +105,52 @@ export function setViewDate(d) {
 }
 
 /**
- * 接受任何版本的存档：版本比当前新就只警告、不丢数据；比当前旧则走迁移。
- * 以前的实现是 `schemaVersion === SCHEMA` 才用，版本一变就会把整份数据当空档覆盖掉。
+ * 只认当前 schema：版本对不上（旧版或被改过）就当全新开始，不做任何转换。
  */
 function adopt(raw) {
-  if (!raw || typeof raw !== 'object') return defaults();
-  const v = Number(raw.schemaVersion) || 0;
-  if (v > SCHEMA) {
-    console.warn(`数据版本 ${v} 比程序支持的 ${SCHEMA} 新，按兼容方式读取`);
-  }
-  // 预留：v < SCHEMA 时在这里补字段迁移
-  raw.schemaVersion = SCHEMA;
+  if (!raw || typeof raw !== 'object' || Number(raw.schema) !== SCHEMA) return defaults();
   return raw;
 }
 
+/** 一天的空结构 */
+function emptyDay(date) {
+  return { date, notices: [], subjects: {}, checks: [] };
+}
+
+/** 补齐一天的数据；不认识的字段直接丢掉 */
+function normalizeDay(date, raw) {
+  const d = emptyDay(date);
+  if (!raw || typeof raw !== 'object') return d;
+  d.notices = Array.isArray(raw.notices)
+    ? raw.notices
+      .filter((n) => n && String(n.text || '').trim())
+      .map((n) => ({
+        id: String(n.id || uid()),
+        text: String(n.text),
+        author: String(n.author || ''),
+        at: String(n.at || ''),
+      }))
+    : [];
+  d.checks = Array.isArray(raw.checks) ? raw.checks.map(String) : [];
+  const subs = raw.subjects && typeof raw.subjects === 'object' ? raw.subjects : {};
+  for (const [sid, rec] of Object.entries(subs)) {
+    if (!rec || !Array.isArray(rec.items) || !rec.items.length) continue;
+    d.subjects[String(sid)] = {
+      updatedAt: String(rec.updatedAt || ''),
+      items: rec.items.filter(Boolean),
+    };
+  }
+  return d;
+}
+
 export function load() {
-  const raw = store.read();
-  S = adopt(raw);
+  S = adopt(store.read());
   const d = defaults();
+
+  S.schema = SCHEMA;
   S.settings = { ...d.settings, ...(S.settings || {}) };
 
-  // 科目表：老版本只有 settings.enabled 数组
-  if (!Array.isArray(S.settings.subjects) || !S.settings.subjects.length) {
-    const en = Array.isArray(S.settings.enabled) ? S.settings.enabled : null;
-    S.settings.subjects = clone(DEFAULT_SUBJECTS)
-      .map((s) => ({ ...s, on: en ? en.includes(s.id) : true }));
-  }
-  delete S.settings.enabled;
-  delete S.settings.splitDays;
-
-  S.settings.subjects = S.settings.subjects
+  S.settings.subjects = (Array.isArray(S.settings.subjects) ? S.settings.subjects : [])
     .filter((s) => s && s.id)
     .map((s) => ({
       id: String(s.id),
@@ -204,17 +159,17 @@ export function load() {
       color: typeof s.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : '',
       on: s.on !== false,
       // 内置科目不可改名/删色，只能停用；用户自己加的才随便改
-      builtin: DEFAULT_SUBJECTS.some((d) => d.id === s.id),
+      builtin: DEFAULT_SUBJECTS.some((x) => x.id === s.id),
     }));
+  if (!S.settings.subjects.length) S.settings.subjects = clone(DEFAULT_SUBJECTS);
 
   if (!Array.isArray(S.settings.noticeTemplates) || !S.settings.noticeTemplates.length) {
     S.settings.noticeTemplates = clone(DEFAULT_NOTICE_TEMPLATES);
   }
   S.settings.noticeTemplates = S.settings.noticeTemplates.map(String);
 
-  S.settings.editor = mergeEditor(S.settings.editor);
-  migrateEditor(S.settings.editor);
-  // 数量上限兜底：老数据或手改过的 JSON 超了就在这里截掉
+  S.settings.editor = normalizeEditor(S.settings.editor);
+  // 数量上限兜底：手改过的 JSON 超了就在这里截掉
   {
     const ed = S.settings.editor;
     ed.types = ed.types.slice(0, LIMITS.types);
@@ -225,14 +180,10 @@ export function load() {
     ed.cats = [...builtinCats, ...userCats];
     for (const c of ed.cats) c.items = c.items.slice(0, LIMITS.presetPerCat);
   }
+
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
-  // 半高档位改成了 60 / 75 / 90：老档位就近迁过去，免得升级后突然变成「关」
-  const halfOld = { 50: 60, 65: 75, 80: 90 };
-  const halfNow = Number(S.settings.ui.half) || 0;
-  if (halfOld[halfNow]) S.settings.ui.half = halfOld[halfNow];
-  // 快照保留天数只认 7 / 14 / 30
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   S.settings.update = { ...d.settings.update, ...(S.settings.update || {}) };
@@ -241,24 +192,17 @@ export function load() {
   S.settings.background = { ...d.settings.background, ...(S.settings.background || {}) };
   S.settings.display.bgMode = S.settings.display.bgMode || 'follow';
 
-  // 时点改过名字：老数据里的叫法统一迁到新叫法
-  const slotMap = {
-    早饭后: '早晨', 早读: '早晨', 早读后: '早晨',
-    午休后: '中午', 午后: '下午',
-    晚饭后: '傍晚', 饭后: '傍晚',
-    放学后: '晚上',
-  };
-  for (const day of Object.values(S.days || {})) {
-    for (const a of day.assignments || []) {
-      for (const it of a.items || []) {
-        if (it.slot && slotMap[it.slot]) it.slot = slotMap[it.slot];
-      }
-    }
-  }
-  // 退出密码固定 4 位，历史数据里更长的直接截断
+  // 退出密码固定 4 位
   S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
-  S.days = S.days || {};
-  S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 30) : [];
+
+  // 按天数据：只留 2000-01-01 这种键，其它键一律不当数据
+  const days = {};
+  for (const [date, day] of Object.entries(S.days || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    days[date] = normalizeDay(date, day);
+  }
+  S.days = days;
+  S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 24) : [];
   prune();
   return S;
 }
@@ -473,9 +417,20 @@ export function enabledSubjects() {
 
 export function getDay(date) {
   const day = state().days[date];
-  if (!day) return { notice: null, notices: [], assignments: [], checks: [] };
+  if (!day) return emptyDay(date);
   if (!Array.isArray(day.checks)) day.checks = [];
   return day;
+}
+
+/** 某科某天的作业记录（{ updatedAt, items }），没有就是 null */
+export function assignmentOf(date, subjectId) {
+  return getDay(date).subjects[subjectId] || null;
+}
+
+/** 某天所有科目的作业记录，遍历用：... 带 subjects：{ [id]: {updatedAt, items} } */
+export function assignmentsOf(date) {
+  const subs = getDay(date).subjects;
+  return Object.entries(subs).map(([subjectId, rec]) => ({ subjectId, ...rec }));
 }
 
 /** 课堂勾选：只记当天，写进当天的 checks 里 */
@@ -535,15 +490,12 @@ export function toggleCheck(date, id) {
 }
 
 function dayOf(date, create = false) {
-  if (!state().days[date] && create) {
-    state().days[date] = { notice: null, notices: [], assignments: [] };
-  }
+  if (!state().days[date] && create) state().days[date] = emptyDay(date);
   return state().days[date];
 }
 
 export function getAssignment(date, subjectId) {
-  const day = getDay(date);
-  return day.assignments.find((a) => a.subjectId === subjectId) || null;
+  return assignmentOf(date, subjectId);
 }
 
 export function getItems(date, subjectId) {
@@ -553,25 +505,16 @@ export function getItems(date, subjectId) {
 
 export function putAssignment(date, subjectId, items) {
   const day = dayOf(date, true);
-  const idx = day.assignments.findIndex((a) => a.subjectId === subjectId);
   if (!items || items.length === 0) {
-    if (idx >= 0) day.assignments.splice(idx, 1);
+    delete day.subjects[subjectId];
   } else {
-    const rec = { subjectId, items, updatedAt: new Date().toISOString() };
-    if (idx >= 0) day.assignments[idx] = rec;
-    else day.assignments.push(rec);
+    day.subjects[subjectId] = { updatedAt: new Date().toISOString(), items };
   }
   save();
 }
 
-/** 通知：新数据存 notices 数组，老数据只有单个 notice，读的时候自动兼容 */
 export function getNotices(date) {
-  const day = getDay(date);
-  if (Array.isArray(day.notices)) return day.notices.filter((n) => n && String(n.text || '').trim());
-  if (day.notice && String(day.notice.text || '').trim()) {
-    return [{ id: 'legacy', text: day.notice.text, author: day.notice.author || '', at: day.notice.updatedAt || '' }];
-  }
-  return [];
+  return getDay(date).notices;
 }
 
 export function setNotices(date, list) {
@@ -584,38 +527,29 @@ export function setNotices(date, list) {
       at: n.at || new Date().toISOString(),
     }))
     .filter((n) => n.text);
-  if (clean.length) day.notices = clean;
-  else delete day.notices;
-  delete day.notice;
+  day.notices = clean;
   save();
 }
 
 /* ---------- 汇总 ---------- */
 
-/** 处置：新数据读 marks 数组，老数据从 mark / needSubmit / needCheck 反推 */
 export function itemMarks(it) {
-  if (Array.isArray(it.marks)) return it.marks;
-  if (typeof it.mark === 'string') return it.mark === 'none' ? [] : [it.mark];
-  const out = [];
-  if (it.needSubmit) out.push('submit');
-  if (it.needCheck) out.push('selfcheck');
-  return out;
+  return Array.isArray(it.marks) ? it.marks : [];
 }
 
 export function daySummary(date) {
-  const day = getDay(date);
-  const subjectCount = day.assignments.length;
-  const items = day.assignments.reduce((n, a) => n + a.items.length, 0);
+  const list = assignmentsOf(date);
+  const items = list.reduce((n, a) => n + a.items.length, 0);
   // 只有带「上交」的才算今天必交；其他标记只是说明怎么处理
-  const tonight = day.assignments.reduce(
+  const tonight = list.reduce(
     (n, a) => n + a.items.filter((i) => i.due === date && itemMarks(i).includes('submit')).length, 0
   );
-  return { subjects: subjectCount, items, tonight };
+  return { subjects: list.length, items, tonight };
 }
 
 export function tonightItems(date) {
   const out = [];
-  for (const a of getDay(date).assignments) {
+  for (const a of assignmentsOf(date)) {
     const subj = subjectById(a.subjectId);
     if (!subj) continue;
     for (const it of a.items) {
@@ -640,7 +574,7 @@ export function lastAssignments(subjectId, before) {
   const days = Object.keys(state().days).sort().reverse();
   for (const d of days) {
     if (d >= before) continue;
-    const a = getDay(d).assignments.find((x) => x.subjectId === subjectId);
+    const a = assignmentOf(d, subjectId);
     if (a && a.items.length) return { date: d, items: a.items };
   }
   return null;
@@ -669,7 +603,7 @@ export function plainText(date) {
     lines.push('');
   }
   const order = types().map((t) => t.id);
-  for (const a of day.assignments) {
+  for (const a of assignmentsOf(date)) {
     const subj = subjectById(a.subjectId);
     if (!subj) continue;
     lines.push(`${subj.name}：`);
