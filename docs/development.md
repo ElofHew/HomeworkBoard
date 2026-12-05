@@ -22,23 +22,42 @@
 
 ## 构建
 
-release profile 用 `lto = false` + `codegen-units = 16` + `incremental = true`：
-改前端后重编约 20–25 秒，代价是二进制大 0.1 MB 左右、跨 crate 内联少一点。
-之前 fat LTO + 单 codegen 单元要 2–5 分钟，改动频繁时太难受。
-
-## 构建
+用仓库根目录的构建脚本，不用记路径：
 
 ```bash
-cd src-tauri
-cargo build --release
+./build.sh                  # release，产物 target/release/
+./build.sh --debug          # debug，产物 target/debug/
+./build.sh --installer      # 编完顺手打 NSIS 安装包
 ```
 
-产物：`src-tauri/target/release/homework-board.exe`
+同一套逻辑还有 Windows PowerShell 版 `build.ps1`，参数是 `-Debug` / `-Installer`。
 
-- 首次编译 ~350 个 crate，**10 分钟起步**；
-- 之后只改前端约 **40 秒**；
-- 日常调试可跳过 LTO（产物略大）：
-  `CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release`
+脚本只做三件事：定位仓库根目录、从 `src/Cargo.toml` 读包名与版本、调 `cargo build --release --manifest-path src/Cargo.toml`。**没有任何绝对路径**，谁 clone 下来都能直接用。
+
+产物目录固定在**仓库根目录的 `target/`**，由根目录的 `.cargo/config.toml` 决定：
+
+```toml
+[build]
+target-dir = "target"
+```
+
+所以无论在根目录还是 `src/` 里跑 `cargo`，产物都落在同一个地方（`target/release/homework-board.exe`），不会出现两份增量缓存。
+
+- 首次编译 ~350 个 crate，**6–10 分钟**；
+- 之后只改前端约 **40–50 秒**；
+- release profile 用 `lto = false` + `codegen-units = 16` + `incremental = true`，重编才不会动辄几分钟。
+
+### 安装包（NSIS）
+
+`installer/installer.nsi` 是 NSIS 3 脚本：默认装到 `%ProgramFiles%\HomeworkBoard`，带桌面与开始菜单快捷方式、卸载项，升级前会先结束旧进程；卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.homeworkboard`）。
+
+版本号由构建脚本从 `Cargo.toml` 读出来，用 `/D` 传给 NSIS（`1.6.0-alpha.1` → 显示版本 `1.6.0-alpha.1`、文件版本 `1.6.0.1`）。也可以手动调 `makensis`：
+
+```bash
+makensis /DAPP_SRC=target/release/homework-board.exe /DAPP_VERSION=1.6.0-alpha.1 /DAPP_FILEVERSION=1.6.0.1 installer/installer.nsi
+```
+
+输出：`target/<包名>-<版本>-setup.exe`。
 
 ## 调试
 
@@ -56,6 +75,9 @@ homework-board.exe
 
 ```
 HomeworkBoard/
+├── build.sh / build.ps1      构建脚本（无绝对路径）
+├── installer/installer.nsi   NSIS 安装包脚本
+├── meta.json                 版本元数据（远程更新检测读它）
 ├── docs/                     使用与开发文档
 ├── web/                      前端（编译期嵌入 exe）
 │   ├── index.html
@@ -67,15 +89,20 @@ HomeworkBoard/
 │       ├── compose.js        造句机：积木序列、数字键、范围、估时
 │       ├── palette.js        色板与全部默认值（可被设置覆盖）
 │       ├── icons.js          SVG 图标
+│       ├── update.js         检测更新：比对远程 meta.json 的 vercode
 │       ├── export-image.js   把一天作业画成 PNG（canvas）
 │       ├── util.js           日期、转义、中文连写规则
-│       ├── ui.js             toast / 弹窗 / PIN / 全屏 / 防息屏
-│       └── views/            home · subject · display · notice · settings
+│       ├── ui.js             toast / 右上角通知卡 / 弹窗 / PIN / 全屏 / 防息屏
+│       └── views/            home · subject · display · notice · settings · week · stats
+│           ├── foot.js       主页/本周/统计共用的底栏
+│           ├── bgpicker.js   背景图库弹窗
 │           └── tpl/          每个页面一份骨架模板，只负责排版
-└── src-tauri/
-    ├── Cargo.toml
-    ├── tauri.conf.json
-    └── src/main.rs           托盘、热键、单实例、自启、原子写、快照、防息屏
+├── src/                     桌面侧（原 src-tauri）
+│   ├── Cargo.toml
+│   ├── tauri.conf.json
+│   ├── icons/icon.ico
+│   └── src/main.rs           托盘、热键、单实例、自启、原子写、快照、防息屏
+└── target/                   构建产物（不进仓库）
 ```
 
 ## 路由
@@ -171,7 +198,7 @@ HomeworkBoard/
 
 `load()` 里还会按这些上限截一遍老数据，手改 JSON 也不会把界面撑坏。
 
-## 桌面侧（`src-tauri/src/main.rs`）
+## 桌面侧（`src/src/main.rs`）
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
 `data_stats` / `pick_background` / `list_backgrounds` / `delete_background` / `load_background` / `export_data_zip` / `import_data_zip` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
@@ -210,10 +237,39 @@ HomeworkBoard/
 8. **首次 `cargo build` 会超时**：用增量续跑，或临时关 LTO。
 9. **不要用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
 
+## 版本号与 meta.json
+
+版本字符串是 `1.6.0-alpha.1` 这种 semver，界面显示成「Alpha 1.6」。另有一套**五位版本代码**用来比大小：
+
+| 位 | 含义 | 例（1.6.0-alpha.1） |
+|---|---|---|
+| 第 1–3 位 | 主.次.修 | `160` |
+| 第 4 位 | 0 正式 / 1 Alpha / 2 Beta | `1` |
+| 第 5 位 | 测试版序号最后一位 | `1` |
+
+合起来 `16011`。`web/js/update.js` 的 `vercodeOf()` 负责换算，`vernameOf()` / `tagOf()` 一起给出「Alpha 1.6」「Alpha-1.6」。
+
+`meta.json` 在仓库根目录，是给更新检测用的元数据：
+
+```json
+{
+  "name": "班级作业板",
+  "repo": "https://github.com/ElofHew/HomeworkBoard",
+  "release":     { "version": "1.7.0-beta.1", "vername": "Beta 1.7", "vercode": 17021, "date": "...", "tag": "Beta-1.7" },
+  "pre-release": { ... 或全 null ... },
+  "last-release": { ... 或全 null ... }
+}
+```
+
+程序启动 3 秒后（或设置页点「检测更新」时）拉
+`https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json`，
+**只比 `vercode`**：远程比本地大就在右上角弹通知，点击打开 `releases/tag/<tag>`。不做下载与静默安装。
+
 ## 发版
 
-1. 改 `src-tauri/Cargo.toml` 与 `tauri.conf.json` 的版本（semver，如 `1.1.0-alpha.1`，关于页会显示成「Alpha 1.1」）；
-2. 更新 README 的版本段落；
-3. `cargo build --release`；
-4. 提交 + 打标签（标签不能带空格，用 `Alpha-1.1` 这种写法）；
-5. **不要自动 push**。
+1. 改 `src/Cargo.toml`、`src/tauri.conf.json`、`src/Cargo.lock`（`homework-board` 那一条）与 README 的版本；
+2. 更新根目录 `meta.json` 的 `release` 块（version / vername / vercode / date / tag），旧的那份挪到 `last-release`；
+3. `./build.sh --installer`（或 `build.ps1 -Installer`），拿到 `target/release/homework-board.exe` 与安装包；
+4. 冒烟：带 `--remote-debugging-port` 跑七条路由，确认 `app_info().version` 与新版本号一致；
+5. 提交 `chore(release): ...` + 打标签（附注标签，不能带空格，用 `Alpha-1.1` 这种写法）；
+6. `master` 快进合并，切回 `tauri`；**推送只在用户明确要求时做**。
