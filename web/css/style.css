@@ -409,7 +409,8 @@ button {
 .numpad-wrap { display: block; min-width: 0; }
 .numpad .key { min-width: 0; }
 
-/* 积木和键盘之间的一条小工具条 */
+/* 积木和键盘之间的一条小工具条：贴着「范围」行，五个按钮都给实底，
+   否则自定义背景图下会透出壁纸，看着像没画背景 */
 .build-tools {
   flex: none;
   display: flex;
@@ -417,6 +418,11 @@ button {
   gap: 0.45rem;
   padding: 0 0.15rem;
 }
+.build-tools .mini {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.build-tools .mini:active { background: var(--surface-2); }
 
 .chip-stack {
   display: flex;
@@ -429,8 +435,14 @@ button {
   padding-right: 2px;
 }
 
-/* 范围与键盘固定在底部，紧贴「加入/保存」按钮 */
-.range-dock { flex: none; margin-top: auto; }
+/* 范围与键盘固定在底部，紧贴「加入/保存」按钮；工具条也在这一组里，贴着范围行 */
+.range-dock {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
 .range-dock .chiprow { margin: 0; }
 
 /* 两排：⌫ 12345 、 ／ 清空 67890 -  —— 7 列，两侧留给功能键 */
@@ -1021,14 +1033,14 @@ button {
 .setting-desc { font-size: 0.8rem; color: var(--text-3); margin-top: 0.2rem; line-height: 1.55; word-break: break-all; }
 .setting-group-title { font-size: 0.78rem; color: var(--text-3); padding: 0.6rem 0.2rem 0; }
 
-/* 设置：左菜单 + 右内容 */
+/* 设置：左菜单 + 右内容。底部不留边距，内容一直贴到窗口下沿 */
 .set-shell {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr);
   gap: 0.9rem;
-  padding: 0.9rem 1.15rem;
+  padding: 0.9rem 1.15rem 0;
   max-width: 96rem;
   width: 100%;
   margin: 0 auto;

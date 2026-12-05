@@ -12,6 +12,30 @@ import * as stats from './views/stats.js';
 const root = document.getElementById('app');
 let current = null;
 let viewEnterTimer = 0;
+
+/**
+ * WebView2 会记住输入框里以前打过字，下次聚焦弹一个「建议框」。
+ * 教室里加块、加模板时这个框很碍事，统一关掉。
+ */
+function killAutofill(scope) {
+  const list = scope.querySelectorAll ? scope.querySelectorAll('input, textarea') : [];
+  for (const el of list) {
+    if (el.getAttribute('autocomplete') === 'off') continue;
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'off');
+  }
+}
+
+// 弹窗里的输入框是后来插进 DOM 的，聚焦时再兜一次
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && t.getAttribute('autocomplete') !== 'off') {
+    killAutofill({ querySelectorAll: () => [t] });
+  }
+}, true);
+
 function parseRoute() {
   const raw = location.hash.replace(/^#/, '');
   if (!raw || raw === '/') return { name: 'home' };
@@ -78,6 +102,7 @@ function render() {
 
   // 半高模式只作用于编辑器页
   root.classList.toggle('is-subject', route.name === 'subject');
+  killAutofill(root);
 
   // 每次切页重放一次入场动效
   root.classList.remove('view-enter');
