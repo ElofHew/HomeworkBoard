@@ -55,7 +55,7 @@ target-dir = "target"
 - 默认装到 `%ProgramFiles%\HomeworkBoard`，写入卸载项（含显示图标、版本、大小估算）；
 - **已安装检测**：读 `HKLM\Software\HomeworkBoard\Version`，有旧版本就提示「将更新到 x.y.z，数据保留」并沿用原安装目录；同版本则问要不要重装；
 - **结束旧实例**：覆盖前 `taskkill` 掉正在跑的进程，然后用「追加方式打开 exe 失败」判断是否退干净，最多等 5 轮；
-- 卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.homeworkboard`），`/S` 静默卸载则保留；
+- 卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.hwb`），`/S` 静默卸载则保留；
 - 支持 `setup.exe /S` 静默安装与 `uninstall.exe /S` 静默卸载。
 
 版本号由构建脚本从 `Cargo.toml` 读出来，用 `/D` 传给 NSIS（`1.6.0-alpha.1` → 显示版本 `1.6.0-alpha.1`、文件版本 `1.6.0.1`）。也可以手动调 `makensis`：
@@ -120,62 +120,9 @@ HomeworkBoard/
 
 ---
 
-## 数据模型
+> 数据结构、字段与各项上限见 [数据模型](data-model.md)。
 
-位置：`%APPDATA%\top.danevan.homeworkboard\`
-
-| 文件 | 内容 |
-|---|---|
-| `config/settings.json` | `{ settings, recent }` |
-| `days/YYYY-MM-DD.json` | `{ notices, assignments }`，一天一个文件 |
-| `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把「组装后的完整状态」存一份；保留天数读 `settings.snapshotKeep`（7 / 14 / 30，默认 30），`save_settings` / `save_day` 写完都会 `prune_snapshots` 清一遍 |
-| `board.json.migrated` | 老版本单文件，迁移后留底 |
-
-写入都是 `.tmp` + rename；前端 `storage.js` 维护 `lastSettings` / `lastDays` 快照，落盘时只写变化的文件（`save_settings` / `save_day` / `delete_day`）。
-
-```jsonc
-{
-  "schemaVersion": 1,
-  "settings": {
-    "theme": "light", "pin": "0000", "rotateSeconds": 15,
-    "subjects": [{ "id": "chinese", "name": "语文", "ramp": "red", "on": true }],
-    "editor": { "actions": [], "materials": [], "extras": [], "prefixes": [], "types": [], "marks": [],
-                "colors": {}, "minutes": { "base": {}, "perChar": 0.45, "step": 5, "max": 90 } },
-    "ui":     { "scale": 1, "text": 1, "accent": "#185FA5", "half": 0 },
-    "display":{ "scale": 1, "showMinutes": false, "bg": "", "layout": "manual", "order": [],
-                "drag": true, "fill": false },
-    "notice": { "pos": "top", "scale": 1, "bg": "" },
-    "estimateOn": true
-  },
-  "days": {
-    "2026-12-01": {
-      "notices": [{ "id": "x", "text": "…", "author": "", "at": "…" }],
-      "assignments": [{
-        "subjectId": "math", "updatedAt": "…",
-        "items": [{
-          "id": "x", "text": "完成练习册 P45-60", "type": "written",
-          "marks": ["submit"], "needSubmit": true, "needCheck": false,
-          "due": "2026-12-01", "slot": "晚饭后", "minutes": 15,
-          "manual": false,
-          "tokens": [{ "kind": "action", "text": "完成" }]
-        }]
-      }]
-    }
-  },
-  "recent": []
-}
-```
-
-- `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
-- 科目可带 `color`（任意 hex），有它时优先于 `ramp`；`color.js` 负责从 hex 派生浅底/字色/强调色。
-- `editor.cats[].color` 可以是 hex 或命名色（action/material/extra/range/custom），渲染时统一转成 `--blk` 变量。
-- `checks` 是当天的勾选列表，只存 item id，重启后仍在。
-- 内置项带 `builtin` 标记（科目、类别）或按默认 id/文本判定（类型、处置、范围、预设块），前端据此隐藏删除/改名入口，处理器里也做了兜底。
-- `settings.noticeTemplates` 存通知预设，默认取 `DEFAULT_NOTICE_TEMPLATES`，这一项允许全量编辑。
-- `editor.cats` 是可配置的积木类别；老数据的 `actions/materials/additional/extras` 在 `mergeEditor` 里自动折进 cats。
-- `tokens` 是积木快照，编辑条目时用它还原积木；`manual: true` 的条目没有 tokens，编辑时回到「直接写」。
-- 老数据只有 `settings.enabled` 数组、`day.notice` 单条通知，加载时自动迁移（`state.js`）。
-- 编辑词表有一次性的 `editor.migrate` 标记，用来同步默认值调整。
+---
 
 ## 展示页布局
 
@@ -190,20 +137,6 @@ HomeworkBoard/
 - 字号：`--dsp = clamp(26px, 3.6vh, 80px)` × `--dsp-scale`（设置三档）× `--fit`（只在溢出时向下缩，最低 0.7）。
   用 vh 而不是 vw：窗口化时宽度不大，vw 会让字显得特别小；也不再「内容少就放大」，
   否则窗口/全屏切换时字体会突然跳一大截。
-
-## 数量上限（`palette.LIMITS`）
-
-| 项 | 上限 | 落点 |
-|---|---|---|
-| 单类预设块 | 100 | 设置里加块、编辑器「加预设块」 |
-| 范围前缀 | 50 | 设置 → 编辑器 → 范围 |
-| 单条积木 | 50 | `compose.pushToken` / `pushRange`（超了返回 false，编辑器 toast） |
-| 直接写字数 | 500 | 输入框 `maxlength` |
-| 自己加的类别 | 20 | 设置 → 加类别 |
-| 自己加的科目 | 15 | 设置 → 加科目 |
-| 类型 / 处置 | 10 / 10 | 设置 → 编辑器 |
-
-`load()` 里还会按这些上限截一遍老数据，手改 JSON 也不会把界面撑坏。
 
 ## 桌面侧（`src/src/main.rs`）
 
@@ -231,7 +164,7 @@ HomeworkBoard/
 - **字体是否存在不能靠 `document.fonts.check`**：它对系统字体不可靠；改用 canvas 量「指定字体 + 兜底」与「纯兜底」的宽度差（`state.fontAvailable`）。
 - **窗口 `visible: false` 不保险**：开机自启要缩托盘时，只靠 conf 里 `visible:false` 不够（窗口仍可能被显示），setup 里必须显式 `w.hide()`；判断窗口是否真的隐藏看 `app_info().windowVisible`（`WebviewWindow::is_visible()`）。
 - **`refresh(selector, html)` 是整体替换 `outerHTML`**：传进去的 HTML 必须自带容器（如 `<div class="tpl-manage" id="ntpl-manage">…</div>`），只传内部片段会把容器连同 id 一起换掉。
-- **预设块大改要走迁移**：`palette.js` 里保留了 `LEGACY_*`，`migrateEditor`（`editor.migrate = 'alpha-1.6'`）把老的默认块换成新表、只保留用户自己加的块，并重排类别与范围前缀；改默认词表时务必同步这段和 `isBuiltin*`。
+- **改默认词表不写迁移**：本项目只认当前 `schema`，版本对不上就当没有数据；改 `DEFAULT_*` 时同步 `isBuiltin*` 判定（否则内置项会被当成用户项），不需要留 `LEGACY_*`。
 - **canvas 缩略图会因跨源被污染**：只有 data URL 源才不会污染画布；换成协议地址就必须加 `crossOrigin` 且服务端回 CORS 头。
 
 1. **`closest('[data-theme]')` 一定命中 `<html>`**：主题写在 `documentElement` 上，任何点击都会先匹配到它，导致分支提前 return、按钮像坏了一样。设置在 `<html>`/`<body>` 上的 data 属性不能当按钮选择器。
