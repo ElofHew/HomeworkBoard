@@ -1,7 +1,8 @@
-import { getDay, enabledSubjects, itemMarks, estimateOn, state } from '../state.js';
+import { getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
+import { footHTML, pickDay } from './foot.js';
 import { icon } from '../icons.js';
 
 /** 统计页的临时状态：切页面会重置，回到默认 */
@@ -125,6 +126,7 @@ export function render(root) {
   root.innerHTML = statsTpl({
     range: `${dateLabel(days[0])} — ${dateLabel(days[days.length - 1])} · ${weekday(today)}`,
     body,
+    foot: footHTML({ active: 'stats' }),
     icon: (n, sz) => icon(n, sz),
     rangeSeg: RANGES.map(([k, label]) =>
       `<button data-range="${k}" class="${range === k ? 'on' : ''}">${label}</button>`).join(''),
@@ -150,6 +152,12 @@ function refreshBody() {
 }
 
 export function onClick(e) {
+  // 底栏时间线：换查看的那天，整页重画（底栏的统计数字也跟着变）
+  const d = pickDay(e);
+  if (d) {
+    if (d !== viewDate()) { setViewDate(d); render(lastRoot); }
+    return;
+  }
   const r = e.target.closest('[data-range]');
   if (r && range !== r.dataset.range) {
     range = r.dataset.range;

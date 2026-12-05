@@ -1858,7 +1858,9 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
   background: var(--surface);
   min-height: 0;
   overflow: hidden;
-  height: 56%;
+  /* 高度跟着内容走、在剩余空间里垂直居中；加了底栏之后不再钉死 56% */
+  height: auto;
+  max-height: 100%;
   align-self: center;
 }
 .week-col.is-today { border-color: var(--accent); background: var(--accent-soft); }
@@ -2020,6 +2022,8 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
   border: 1px solid transparent;
 }
 .foot-btn:hover { background: var(--surface-2); color: var(--text); }
+/* 当前就在这个子页时，把对应入口点亮 */
+.foot-btn.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 
 /* 导出菜单：浮在按钮上方 */
 .export-wrap { position: relative; display: inline-flex; }

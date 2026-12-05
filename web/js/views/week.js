@@ -1,6 +1,7 @@
 import { getDay, enabledSubjects, viewDate, setViewDate, itemMarks } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { weekTpl } from './tpl/week.tpl.js';
+import { footHTML, pickDay } from './foot.js';
 import { icon } from '../icons.js';
 import { subjectAccent } from '../color.js';
 import { RAMPS } from '../palette.js';
@@ -12,7 +13,10 @@ function mondayOf(date) {
   return addDays(date, -shift);
 }
 
+let rootEl = null;
+
 export function render(root) {
+  rootEl = root;
   const today = todayStr();
   const cur = viewDate();
   const monday = mondayOf(today);
@@ -51,6 +55,7 @@ export function render(root) {
   root.innerHTML = weekTpl({
     range: `${dateLabel(monday)} — ${dateLabel(addDays(monday, 6))}`,
     columns,
+    foot: footHTML({ active: 'week' }),
     icon: (n, sz) => icon(n, sz),
   });
 }
@@ -67,7 +72,14 @@ function accent(ramp) {
 }
 
 export function onClick(e) {
-  const col = e.target.closest('[data-day]');
+  // 底栏时间线：只换查看的那天，留在本周页
+  const d = pickDay(e);
+  if (d) {
+    if (d !== viewDate()) { setViewDate(d); render(rootEl); }
+    return;
+  }
+  // 点某一列：切到那天并回主页布置
+  const col = e.target.closest('.week-col');
   if (!col) return;
   setViewDate(col.dataset.day);
   location.hash = '#/';

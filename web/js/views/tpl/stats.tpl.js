@@ -1,4 +1,4 @@
-/* 统计页骨架 */
+/* 统计页骨架：底栏与主页一致 */
 export function statsTpl(p) {
   return `
     <header class="bar">
@@ -14,5 +14,6 @@ export function statsTpl(p) {
         <div class="seg" data-seg="sort">${p.sortSeg}</div>
       </div>
       <div id="stats-body">${p.body}</div>
-    </div>`;
+    </div>
+    ${p.foot}`;
 }

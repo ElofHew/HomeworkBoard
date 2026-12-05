@@ -1,9 +1,10 @@
-import { enabledSubjects, getDay, daySummary, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
+import { enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { subjectVars } from '../color.js';
 import { homeTpl } from './tpl/home.tpl.js';
+import { footHTML, pickDay } from './foot.js';
 import { icon } from '../icons.js';
-import { todayStr, addDays, diffDays, dateLabel, weekday, esc, dueText, copyText } from '../util.js';
+import { todayStr, diffDays, dateLabel, weekday, esc, dueText, copyText } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { drawDay, buildDayHTML } from '../export-image.js';
 import { savePng, saveExport, openExports } from '../storage.js';
@@ -19,7 +20,6 @@ export function render(root) {
   rootEl = root;
   const date = viewDate();
   const day = getDay(date);
-  const sum = daySummary(date);
   const subs = enabledSubjects();
 
   const cards = subs.map((s) => {
@@ -47,14 +47,6 @@ export function render(root) {
       </button>`;
   }).join('');
 
-  const dayBar = [-2, -1, 0, 1, 2].map((n) => {
-    const d = addDays(todayStr(), n);
-    const label = ['前天', '昨天', '今天', '明天', '后天'][n + 2];
-    return `<button class="day-chip${d === date ? ' on' : ''}" data-day="${d}">
-        <span>${label}</span><small>${d.slice(5).replace('-', '/')}</small>
-      </button>`;
-  }).join('');
-
   const dateSub = `${dateLabel(date)} ${weekday(date)}${diffDays(date, todayStr()) === 0 ? '' : ' · 非今天'}`;
 
   const notes = getNotices(date);
@@ -66,18 +58,11 @@ export function render(root) {
        </button>`
     : '';
   root.innerHTML = homeTpl({
-    dateSub, cards, dayBar, sum, noticeCard,
+    dateSub, cards, noticeCard,
+    foot: footHTML({ showExport: true }),
     bell: icon('bell', '1.35em'),
     gear: icon('gear', '1.35em'),
     themeIcon: icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', '1.35em'),
-    i: {
-      calendar: icon('calendar', '1em'),
-      chart: icon('chart', '1em'),
-      export: icon('export', '1em'),
-      image: icon('image', '1em'),
-      code: icon('code', '1em'),
-      text: icon('text', '1em'),
-    },
   });
 }
 
@@ -123,10 +108,8 @@ export function onClick(e) {
 
   if (menu && !menu.hidden && !e.target.closest('.export-wrap')) menu.hidden = true;
 
-  const chip = e.target.closest('[data-day]');
-  if (!chip) return;
-  const d = chip.dataset.day;
-  if (d === viewDate()) return;
+  const d = pickDay(e);
+  if (!d || d === viewDate()) return;
   setViewDate(d);
   render(rootEl);
 }
