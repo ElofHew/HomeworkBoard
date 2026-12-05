@@ -131,6 +131,10 @@ function showBanner(local, remote) {
  */
 export async function checkUpdate({ manual = false } = {}) {
   const local = await localMeta();
+  if (!local.vercode) {
+    if (manual) toast('读不到本地版本号，稍后再试');
+    return { ok: false, hasUpdate: false, local };
+  }
   let remote;
   try {
     remote = await fetchRemote();
@@ -142,7 +146,9 @@ export async function checkUpdate({ manual = false } = {}) {
   state().settings.update = { ...(state().settings.update || {}), lastCheck: Date.now() };
   save();
 
-  const hasUpdate = remote.vercode > local.vercode;
+  // 远程没有版本号时按「已是最新」处理，别在教室里弹一堆没用的提示
+  const remoteCode = Number(remote.vercode);
+  const hasUpdate = Number.isFinite(remoteCode) && remoteCode > local.vercode;
   if (!hasUpdate) {
     if (manual) toast(`已是最新版本（${local.vername}）`);
     return { ok: true, hasUpdate: false, local, remote };
