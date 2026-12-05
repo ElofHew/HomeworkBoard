@@ -36,6 +36,25 @@ document.addEventListener('focusin', (e) => {
   }
 }, true);
 
+/**
+ * 教室场景：整页右键菜单和 Ctrl+P 打印都关掉；输入框里保留右键（选字、粘贴）。
+ * Ctrl+R 刷新、Ctrl +/-/0 缩放照常交给 WebView。
+ */
+function isEditable(el) {
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+}
+
+document.addEventListener('contextmenu', (e) => {
+  if (!isEditable(e.target)) e.preventDefault();
+}, true);
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'p' || e.key === 'P')) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+
 function parseRoute() {
   const raw = location.hash.replace(/^#/, '');
   if (!raw || raw === '/') return { name: 'home' };

@@ -1303,18 +1303,18 @@ button {
 }
 .bg-cell.on { box-shadow: 0 0 0 3px var(--accent); }
 .bg-cell:active { transform: scale(0.98); }
-/* 编辑态：整张图盖一层半透明红 + 中间红叉，点哪儿都是删除 */
+/* 编辑态：整张图盖一层很淡的灰 + 中间红叉，点哪儿都是删除 */
 .bg-del-mask {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(176, 42, 42, 0.42);
+  background: rgba(20, 20, 20, 0.28);
   color: var(--danger);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.bg-del-mask svg { display: block; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
+.bg-del-mask svg { display: block; filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95)); }
 .bg-cell.bg-add {
   display: flex;
   flex-direction: column;
@@ -2189,6 +2189,9 @@ html[data-glass="1"] .list-wrap {
   border-radius: var(--r-lg);
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  transform: translateZ(0);
+  will-change: backdrop-filter;
+  transition: color 0.18s ease, border-color 0.18s ease;
 }
 html[data-glass="1"] .build-tools {
   align-self: flex-start;
@@ -2196,9 +2199,33 @@ html[data-glass="1"] .build-tools {
   border-radius: 999px;
   backdrop-filter: blur(var(--glass-blur, 14px));
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  transform: translateZ(0);
+  will-change: backdrop-filter;
 }
 html[data-glass="1"] .week-col.is-today {
   background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+
+/* 玻璃下：花哨壁纸会把次要文字糊掉，提一档颜色；列表卡片比玻璃面板再亮一档 */
+html[data-glass="1"] .row-label,
+html[data-glass="1"] .range-tip,
+html[data-glass="1"] .preview-label,
+html[data-glass="1"] .list-head,
+html[data-glass="1"] .flag-label,
+html[data-glass="1"] .mark-preview,
+html[data-glass="1"] .preview-text .ph,
+html[data-glass="1"] .empty-hint {
+  color: var(--text-2);
+}
+/* 工具条按钮在玻璃胶囊里会糊成一片，换成次一级底色，边界清楚 */
+html[data-glass="1"] .build-tools .mini {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+html[data-glass="1"] .item-row { background: var(--surface-2); }
+/* 积木在玻璃行里给一圈细描边，边界才清楚（border-box，不影响尺寸） */
+html[data-glass="1"] .chip:not(.on):not(.hint):not(.slot):not(.chip-del) {
+  border: 1px solid var(--line);
 }
 
 

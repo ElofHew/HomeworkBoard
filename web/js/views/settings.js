@@ -1,12 +1,12 @@
 import {
   state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
-  applyBackground, applyDisplayBackground, fontAvailable,
+  applyBackground, applyDisplayBackground, fontAvailable, noticeTemplates, saveNoticeTemplates,
   isBuiltinPreset, isBuiltinItem, isBuiltinCat,
 } from '../state.js';
 import {
   RAMPS, RAMP_NAMES, RAMP_LABELS,
   DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS, DEFAULT_CATS,
-  DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES,
+  DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, LIMITS,
 } from '../palette.js';
 import { todayStr as today, dateLabel, esc, uid , copyText } from '../util.js';
 import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
@@ -302,9 +302,17 @@ function uiSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">随系统启动</div>
-          <div class="setting-desc">开机后自动缩到托盘，按 Ctrl+Alt+H 或点托盘图标唤起。</div>
+          <div class="setting-desc">开机时自动运行作业板；按 Ctrl+Alt+H 或点托盘图标都能唤起。</div>
         </div>
         <button class="switch" id="autostart"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">启动后</span>
+        <div class="seg" data-seg="startup">
+          <button data-start="0" class="${u.startHidden ? '' : 'on'}">显示主页</button>
+          <button data-start="1" class="${u.startHidden ? 'on' : ''}">缩到托盘</button>
+        </div>
+        <span class="dim">只影响开机自启那一次</span>
       </div>`)}
     ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
       <div class="erow pfx">
@@ -401,10 +409,10 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">间隔</span>
         <div class="seg" data-seg="pagersec">
-          ${[[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s'], [60, '60s']].map(([v, n]) =>
+          ${[[0, '关'], [10, '10s'], [15, '15s'], [20, '20s'], [30, '30s'], [60, '60s']].map(([v, n]) =>
     `<button data-pager-sec="${v}" class="${Number(d.pagerSeconds) === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">翻页间隔</span>
+        <span class="dim">关＝只手动点小点翻页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">时钟</span>
@@ -467,7 +475,22 @@ function noticeSection() {
       <div class="erow pfx">
         <input type="color" class="ecolor" data-notice="bg" value="${esc(n.bg || '#E6F1FB')}">
         <button class="btn small" data-act="notice-bg-reset">用主题色</button>
-      </div>`)}`;
+      </div>`)}
+    ${group('预设管理', '和班级通知页里的预设是同一份，这里按条排开', `
+      <div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`)}`;
+}
+
+function noticeTplRows() {
+  const list = noticeTemplates();
+  const rows = list.map((t, i) => `<div class="tpl-manage-row">
+      <input class="einput" data-ntpl-idx="${i}" value="${esc(t)}">
+      <button class="icon-btn" data-del-ntpl="${i}" title="删掉这条">×</button>
+    </div>`).join('');
+  return `${rows}
+    <div class="erow add">
+      <input class="einput" id="new-ntpl" placeholder="加一条预设">
+      <button class="btn small" data-add-ntpl>添加</button>
+    </div>`;
 }
 
 function dataSection() {
@@ -569,7 +592,7 @@ function aboutSection() {
           <button class="bar-ico" data-link="https://www.danevan.top/" title="个人网站">${icon('globe', '1.15em')}</button>
           <button class="bar-ico" data-link="https://blog.danevan.top/" title="个人博客">${icon('blog', '1.15em')}</button>
           <button class="bar-ico" data-link="https://github.com/ElofHew" title="GitHub 主页">${icon('github', '1.15em')}</button>
-          <button class="bar-ico" data-link="https://space.bilibili.com/642688364" title="B 站主页">${icon('bilibili', '1.15em')}</button>
+          <button class="bar-ico" data-link="https://space.bilibili.com/642688364" title="B站主页">${icon('bilibili', '1.15em')}</button>
         </div>
       </div>`)}
     ${group('项目', '', `
@@ -816,6 +839,16 @@ export function onInput(e) {
   if (d.list) {
     if (Array.isArray(eds[d.list])) eds[d.list][Number(d.idx)] = el.value;
     save();
+    return;
+  }
+
+  if (d.ntplIdx !== undefined) {
+    const arr = [...noticeTemplates()];
+    const i = Number(el.dataset.ntplIdx);
+    if (Number.isInteger(i) && i >= 0 && i < arr.length) {
+      arr[i] = el.value;
+      saveNoticeTemplates(arr);
+    }
     return;
   }
 
@@ -1358,6 +1391,10 @@ export function onClick(e) {
     const inp = rootEl.querySelector('#new-cat');
     const name = (inp?.value || '').trim();
     if (!name) { inp?.focus(); return; }
+    if (editor().cats.filter((c) => !c.builtin).length >= LIMITS.userCats) {
+      toast(`自己加的类别最多 ${LIMITS.userCats} 个`);
+      return;
+    }
     editor().cats.push({ id: `cat-${uid()}`, name, items: [] });
     save();
     const pane = rootEl.querySelector('[data-pane="editor"]');
@@ -1373,6 +1410,36 @@ export function onClick(e) {
     autoTheme.classList.toggle('on', on);
     applyTheme();
     save();
+    return;
+  }
+
+  const startBtn = e.target.closest('[data-start]');
+  if (startBtn) {
+    state().settings.ui.startHidden = startBtn.dataset.start === '1';
+    rootEl.querySelectorAll('[data-start]').forEach((b) => b.classList.toggle('on', b === startBtn));
+    save();
+    return;
+  }
+
+  const ntplDel = e.target.closest('[data-del-ntpl]');
+  if (ntplDel) {
+    const i = Number(ntplDel.dataset.delNtpl);
+    const arr = [...noticeTemplates()];
+    if (arr.length <= 1) { toast('至少留一条预设'); return; }
+    arr.splice(i, 1);
+    saveNoticeTemplates(arr);
+    refresh('#ntpl-manage', `<div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`);
+    return;
+  }
+
+  const ntplAdd = e.target.closest('[data-add-ntpl]');
+  if (ntplAdd) {
+    const inp = rootEl.querySelector('#new-ntpl');
+    const v = (inp?.value || '').trim();
+    if (!v) { inp?.focus(); return; }
+    saveNoticeTemplates([...noticeTemplates(), v]);
+    refresh('#ntpl-manage', `<div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`);
+    toast('已添加预设');
     return;
   }
 
@@ -1470,10 +1537,13 @@ export function onClick(e) {
     const key = add.dataset.addList;
     const eds = editor();
     if (key === 'prefixes') {
+      if (eds.prefixes.length >= LIMITS.presetRange) { toast(`范围最多 ${LIMITS.presetRange} 个`); return; }
       eds.prefixes.push({ id: uid(), label: '新范围', before: '第', after: '页' });
     } else if (key === 'types') {
+      if (eds.types.length >= LIMITS.types) { toast(`类型最多 ${LIMITS.types} 个`); return; }
       eds.types.push({ id: uid(), name: '新类型', short: '新' });
     } else if (key === 'marks') {
+      if (eds.marks.length >= LIMITS.marks) { toast(`处置最多 ${LIMITS.marks} 个`); return; }
       eds.marks.push({ id: uid(), name: '新处置' });
     } else {
       const input = rootEl.querySelector(`#add-${key}`);
@@ -1481,6 +1551,7 @@ export function onClick(e) {
       if (!v) { input?.focus(); return; }
       const list = listOf(key);
       if (!Array.isArray(list)) return;
+      if (list.length >= LIMITS.presetPerCat) { toast(`一类最多 ${LIMITS.presetPerCat} 块`); return; }
       if (list.includes(v)) { toast('已经有了'); return; }
       list.push(v);
     }
@@ -1563,6 +1634,10 @@ export function onClick(e) {
     const input = rootEl.querySelector('#new-subj');
     const name = (input?.value || '').trim();
     if (!name) { input?.focus(); return; }
+    if (state().settings.subjects.filter((s) => !s.builtin).length >= LIMITS.userSubjects) {
+      toast(`自己加的科目最多 ${LIMITS.userSubjects} 个`);
+      return;
+    }
     const list = state().settings.subjects;
     list.push({
       id: `custom-${uid()}`,

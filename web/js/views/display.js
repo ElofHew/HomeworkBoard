@@ -408,8 +408,11 @@ function setupPaging() {
   });
 
   showPage(0);
-  const sec = [10, 15, 20, 30, 60].includes(Number(disp.pagerSeconds)) ? Number(disp.pagerSeconds) : 15;
-  pageTimer = setInterval(() => showPage((pagerPage + 1) % pagerPages.length), sec * 1000);
+  // 间隔选「关」＝不自动翻页，只留底部小点手动切
+  const sec = Number(disp.pagerSeconds);
+  if (sec > 0) {
+    pageTimer = setInterval(() => showPage((pagerPage + 1) % pagerPages.length), sec * 1000);
+  }
 }
 
 /** 「今晚必交」：先按条目文字排；放不下就只留科目 + 项数；再放不下才收成 +N */

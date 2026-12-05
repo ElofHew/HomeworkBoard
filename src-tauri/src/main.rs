@@ -813,6 +813,14 @@ fn set_fullscreen(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// 开机自启拉起时要不要直接缩到托盘：读 settings.json 里的 ui.startHidden
+fn start_hidden(dir: &Path) -> bool {
+    read_json(&dir.join("config").join("settings.json"))
+        .and_then(|c| c.get("settings").and_then(|s| s.get("ui")).and_then(|u| u.get("startHidden")).cloned())
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
     let al = app.autolaunch();
@@ -836,6 +844,9 @@ fn app_info(app: AppHandle) -> serde_json::Value {
         "tray": *check.tray.lock().unwrap(),
         "hotkey": *check.hotkey.lock().unwrap(),
         "autostart": app.autolaunch().is_enabled().unwrap_or(false),
+        "windowVisible": app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(true)).unwrap_or(false),
+        "autostartArg": std::env::args().any(|a| a == "--autostart"),
+        "startHidden": start_hidden(&data_dir(&app).unwrap_or_default()),
     })
 }
 
@@ -955,6 +966,14 @@ fn main() {
                 })
                 .is_ok();
             *app.state::<SelfCheck>().hotkey.lock().unwrap() = hotkey_ok;
+
+            /* 开机自启拉起时：按设置决定显示主页还是缩到托盘。
+               窗口在 tauri.conf.json 里是 visible:false，这里统一决定何时显示。 */
+            let by_autostart = std::env::args().any(|a| a == "--autostart");
+            let hide = by_autostart && start_hidden(&data_dir(&handle).unwrap_or_default());
+            if let Some(w) = app.get_webview_window("main") {
+                if hide { let _ = w.hide(); } else { let _ = w.show(); }
+            }
 
             Ok(())
         })
