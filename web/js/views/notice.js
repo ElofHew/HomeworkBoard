@@ -23,9 +23,15 @@ function rowsHTML() {
     </div>`).join('');
 }
 
-function refreshRows() {
+function refreshRows(newIdx = -1) {
   const box = rootEl.querySelector('#notice-list');
-  if (box) box.innerHTML = rowsHTML();
+  if (!box) return;
+  box.innerHTML = rowsHTML();
+  const row = box.querySelectorAll('.notice-row')[newIdx];
+  if (row) {
+    row.classList.add('is-new');
+    row.addEventListener('animationend', () => row.classList.remove('is-new'), { once: true });
+  }
 }
 
 export function render(root) {
@@ -123,11 +129,21 @@ export function onClick(e) {
   const del = e.target.closest('[data-del-notice]');
   if (del) {
     const i = Number(del.dataset.delNotice);
+    const row = del.closest('.notice-row');
     const drop = () => {
-      list.splice(i, 1);
-      if (!list.length) list = [{ id: uid(), text: '' }];
-      refreshRows();
-      bindRows();
+      // 先播退场动画再真的删掉
+      const done = () => {
+        list.splice(i, 1);
+        if (!list.length) list = [{ id: uid(), text: '' }];
+        refreshRows();
+        bindRows();
+      };
+      if (row && document.documentElement.dataset.motion !== 'off') {
+        row.classList.add('is-out');
+        setTimeout(done, 220);
+      } else {
+        done();
+      }
     };
     if ((list[i]?.text || '').trim()) {
       confirmDialog({ title: '删掉这条通知？', okText: '删掉', danger: true }).then((ok) => { if (ok) drop(); });
@@ -171,18 +187,19 @@ export function onClick(e) {
   }
   if (act === 'add-notice') {
     list.push({ id: uid(), text: '' });
-    refreshRows();
+    refreshRows(list.length - 1);
     bindRows();
     const tas = rootEl.querySelectorAll('.notice-item');
     tas[tas.length - 1]?.focus();
     return;
   }
 
-  if (act === 'save') {
+  if (act === 'save' || act === 'save-show') {
     const clean = list.map((n) => ({ ...n, text: (n.text || '').trim() })).filter((n) => n.text);
     setNotices(viewDate(), clean);
     toast(clean.length ? `已保存 ${clean.length} 条通知` : '通知已清空');
-    location.hash = '#/display';
+    // 「保存」只落盘不跳页；「去展示」保存完直接进展示页
+    if (act === 'save-show') location.hash = '#/display';
   }
 }
 

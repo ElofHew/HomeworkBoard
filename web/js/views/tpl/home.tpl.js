@@ -7,7 +7,7 @@ export function homeTpl(p) {
       <button class="head-ico" data-act="theme" title="切换深浅色">${p.themeIcon}</button>
       <button class="head-ico" data-go="#/notice" title="班级通知">${p.bell}</button>
       <button class="head-ico" data-go="#/settings" title="设置">${p.gear}</button>
-      <button class="btn primary" data-go="#/display" id="btn-show">展示</button>
+      <button class="btn primary with-ico" data-go="#/display" id="btn-show">${p.screen}<span>展示</span></button>
     </header>
     <div class="grid-wrap">
       ${p.noticeCard}

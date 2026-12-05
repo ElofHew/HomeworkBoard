@@ -41,7 +41,7 @@ function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '' },
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       motion: true,
@@ -311,6 +311,31 @@ export function applyTheme() {
   applyBackground();
 }
 
+const fontCache = new Map();
+
+/**
+ * 本机有没有装这个字体：用 canvas 量同一串字在「指定字体 + 兜底」和「纯兜底」下的宽度，
+ * 宽度变了就说明这个字体真的生效了（比 document.fonts.check 可靠）。
+ */
+export function fontAvailable(name) {
+  const key = String(name || '').trim();
+  if (!key) return false;
+  if (fontCache.has(key)) return fontCache.get(key);
+
+  const probe = 'mmmmmmmmmmlliWQ@#0123';
+  const bases = ['monospace', 'sans-serif', 'serif'];
+  const ctx = document.createElement('canvas').getContext('2d');
+  const ok = bases.some((base) => {
+    ctx.font = `72px "${base}"`;
+    const w0 = ctx.measureText(probe).width;
+    ctx.font = `72px "${key}", "${base}"`;
+    const w1 = ctx.measureText(probe).width;
+    return Math.abs(w0 - w1) > 0.5;
+  });
+  fontCache.set(key, ok);
+  return ok;
+}
+
 /** 页面缩放、正文字号、强调色 */
 export function applyUi() {
   const u = state().settings.ui;
@@ -329,6 +354,10 @@ export function applyUi() {
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));
   root.style.setProperty('--accent-fg', readableInk(accent));
+  // 自定义字体：本机没装就当没设，退回默认字体栈
+  const font = String(u.font || '').replace(/["\\]/g, '').trim();
+  if (font && fontAvailable(font)) root.style.setProperty('--app-font', `"${font}", var(--font-default)`);
+  else root.style.removeProperty('--app-font');
   if (u.motion === false) root.dataset.motion = 'off';
   else delete root.dataset.motion;
 

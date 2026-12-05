@@ -6,7 +6,8 @@ export function subjectTpl(p) {
       <div class="bar-title" style="color:${p.accent}">${p.name}<span class="bar-sub">${p.dateSub}</span></div>
       <div class="bar-spacer"></div>
       <button class="btn ghost with-ico" data-act="tpl" title="作业模板">${p.icon('calendar', '1em')}<span>模板</span></button>
-      <button class="btn primary" data-go="#/display">完成，去展示</button>
+      <button class="btn ghost with-ico" data-go="#/" title="回到主页">${p.icon('check', '1.05em')}<span>完成</span></button>
+      <button class="btn primary with-ico" data-go="#/display">${p.icon('screen', '1.05em')}<span>去展示</span></button>
     </header>
 
     <div class="composer">

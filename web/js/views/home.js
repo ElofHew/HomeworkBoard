@@ -63,6 +63,7 @@ export function render(root) {
     bell: icon('bell', '1.35em'),
     gear: icon('gear', '1.35em'),
     themeIcon: icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', '1.35em'),
+    screen: icon('screen', '1.1em'),
   });
 }
 

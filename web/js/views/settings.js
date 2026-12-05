@@ -1,6 +1,6 @@
 import {
   state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
-  applyBackground, applyDisplayBackground,
+  applyBackground, applyDisplayBackground, fontAvailable,
   isBuiltinPreset, isBuiltinItem, isBuiltinCat,
 } from '../state.js';
 import {
@@ -313,6 +313,13 @@ function uiSection() {
     `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
       </div>`)}
+    ${group('自定义字体', '填本机装了的字体名，比如「微软雅黑」「思源黑体」「等线」', `
+      <div class="erow pfx">
+        <input class="einput" id="font-name" value="${esc(u.font || '')}" placeholder="字体名">
+        <button class="btn small" data-act="font-apply">应用</button>
+        <button class="btn small" data-act="font-reset">恢复默认</button>
+      </div>
+      <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}（本机没装的字体会自动退回默认）</div>`)}
 `;
 }
 
@@ -557,6 +564,12 @@ function aboutSection() {
         <div class="setting-main">
           <div class="setting-title">ElofHew（Dan_Evan）</div>
           <div class="setting-desc">项目作者</div>
+        </div>
+        <div class="about-links">
+          <button class="bar-ico" data-link="https://www.danevan.top/" title="个人网站">${icon('globe', '1.15em')}</button>
+          <button class="bar-ico" data-link="https://blog.danevan.top/" title="个人博客">${icon('blog', '1.15em')}</button>
+          <button class="bar-ico" data-link="https://github.com/ElofHew" title="GitHub 主页">${icon('github', '1.15em')}</button>
+          <button class="bar-ico" data-link="https://space.bilibili.com/642688364" title="B 站主页">${icon('bilibili', '1.15em')}</button>
         </div>
       </div>`)}
     ${group('项目', '', `
@@ -1149,6 +1162,48 @@ export function onClick(e) {
     save();
     applyBackground();
     later(() => rerender(['look']));
+    return;
+  }
+
+  const fontApply = e.target.closest('[data-act="font-apply"]');
+  if (fontApply) {
+    const inp = rootEl.querySelector('#font-name');
+    const name = (inp?.value || '').replace(/["\\]/g, '').trim();
+    if (!name) { toast('先填一个字体名'); inp?.focus(); return; }
+    if (!fontAvailable(name)) {
+      state().settings.ui.font = '';
+      applyUi();
+      save();
+      const pane = rootEl.querySelector('[data-pane="ui"]');
+      if (pane) pane.innerHTML = uiSection();
+      toast(`本机没有「${name}」这个字体，已恢复默认`);
+      return;
+    }
+    state().settings.ui.font = name;
+    applyUi();
+    save();
+    const pane = rootEl.querySelector('[data-pane="ui"]');
+    if (pane) pane.innerHTML = uiSection();
+    toast(`字体已换成「${name}」`);
+    return;
+  }
+
+  const fontReset = e.target.closest('[data-act="font-reset"]');
+  if (fontReset) {
+    state().settings.ui.font = '';
+    applyUi();
+    save();
+    const pane = rootEl.querySelector('[data-pane="ui"]');
+    if (pane) pane.innerHTML = uiSection();
+    toast('已恢复默认字体');
+    return;
+  }
+
+  const link = e.target.closest('[data-link]');
+  if (link) {
+    openUrl(link.dataset.link).then((ok) => {
+      if (!ok) toast('打不开浏览器');
+    });
     return;
   }
 

@@ -1,9 +1,11 @@
-import { getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate } from '../state.js';
+import { getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate, subjectById, typeById, markById } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
 import { footHTML, pickDay } from './foot.js';
 import { icon } from '../icons.js';
+import { saveExport, openExports } from '../storage.js';
+import { toast } from '../ui.js';
 
 /** 统计页的临时状态：切页面会重置，回到默认 */
 let range = 'week';
@@ -20,6 +22,36 @@ const RANGES = [
 function minsOf(it) {
   if (!estimateOn()) return 0;
   return it.minutes || estimateMinutes(it.text, it.type);
+}
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** 把当前范围里的作业铺成一张表；带 BOM，Excel 直接打开不乱码 */
+function buildCSV(days) {
+  const rows = [['日期', '科目', '作业', '类型', '处置', '截止', '时点', '用时(分钟)']];
+  for (const d of days) {
+    for (const a of getDay(d).assignments) {
+      const subj = subjectById(a.subjectId);
+      if (!subj) continue;
+      for (const it of a.items) {
+        const mk = itemMarks(it).map((id) => markById(id)?.name).filter(Boolean);
+        rows.push([
+          d,
+          subj.name,
+          it.text,
+          typeById(it.type).name,
+          mk.length ? mk.join('、') : '无需处置',
+          it.due,
+          it.slot || '',
+          estimateOn() ? minsOf(it) : '',
+        ]);
+      }
+    }
+  }
+  return `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}`;
 }
 
 /** 本周一：周日记成第 0 天，避免把周一算到上周 */
@@ -135,7 +167,7 @@ export function render(root) {
   });
 }
 
-/** 只换数据区：顶栏的筛选项留在原地，CSS 过渡才有得看 */
+/** 只换数据区：顶栏的筛选项留在原地，切换时直接更新内容、不再播过渡 */
 function refreshBody() {
   const saved = lastRoot;
   const tmp = document.createElement('div');
@@ -146,12 +178,21 @@ function refreshBody() {
   const cur = lastRoot.querySelector('#stats-body');
   if (!fresh || !cur) return;
   cur.innerHTML = fresh.innerHTML;
-  cur.classList.remove('stats-in');
-  void cur.offsetWidth;
-  cur.classList.add('stats-in');
 }
 
 export function onClick(e) {
+  const csv = e.target.closest('[data-act="csv"]');
+  if (csv) {
+    const days = daysOf(range, todayStr());
+    const name = `stats-${days[0]}_${days[days.length - 1]}.csv`;
+    saveExport(name, buildCSV(days)).then((p) => {
+      if (!p) { toast('导出失败'); return; }
+      openExports();
+      toast('CSV 已导出，正在打开文件夹');
+    });
+    return;
+  }
+
   // 底栏时间线：换查看的那天，整页重画（底栏的统计数字也跟着变）
   const d = pickDay(e);
   if (d) {
