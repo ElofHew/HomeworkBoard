@@ -1,5 +1,6 @@
 import { uid, needsSpace } from './util.js';
 import { prefixes, editor } from './state.js';
+import { LIMITS } from './palette.js';
 
 /**
  * 造句草稿：一个有序的积木序列。
@@ -50,7 +51,9 @@ export function buildText(draft) {
 export const isDraftReady = (draft) => buildText(draft).length > 0;
 
 export function pushToken(draft, kind, text) {
+  if (draft.tokens.length >= LIMITS.tokensPerItem) return false;
   draft.tokens.push({ id: uid(), kind, text });
+  return true;
 }
 
 /** 点范围积木：如果末尾正好是个空范围块，就换它的前缀，否则追加一块 */
@@ -59,9 +62,11 @@ export function pushRange(draft, prefixId) {
   const last = draft.tokens[draft.tokens.length - 1];
   if (last && last.kind === 'range' && !last.num) {
     last.prefix = prefixId;
-    return;
+    return true;
   }
+  if (draft.tokens.length >= LIMITS.tokensPerItem) return false;
   draft.tokens.push({ id: uid(), kind: 'range', prefix: prefixId, num: '' });
+  return true;
 }
 
 export function removeToken(draft, id) {

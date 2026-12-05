@@ -3,7 +3,7 @@ import {
   subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save, state,
   isBuiltinPreset,
 } from '../state.js';
-import { RAMPS } from '../palette.js';
+import { RAMPS, LIMITS } from '../palette.js';
 import { subjectAccent, catInk, catVars } from '../color.js';
 import {
   addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
@@ -22,6 +22,8 @@ let manual = false;
 let editingId = null;
 let selTok = null;
 let presetDel = false;
+/* 直接写模式下已键入的文字：放在这里，重绘/刷新属性面板都不会丢 */
+let manualText = '';
 /* 数字键盘只在「刚加了范围块 / 点了某块范围」时生效，加别的块就自动停用 */
 let rangeActive = false;
 let rootEl = null;
@@ -42,6 +44,7 @@ export function init(id) {
     selTok = null;
     presetDel = false;
     rangeActive = false;
+    manualText = '';
   }
   draft.due = draft.due || date();
 }
@@ -71,6 +74,7 @@ function startEdit(id) {
       slot: it.slot || '',
       minutes: it.minutes ? String(it.minutes) : '',
     };
+    manualText = it.text;
     render(rootEl);
     const ta = rootEl.querySelector('#manual-input');
     if (ta) { ta.value = it.text; ta.focus(); }
@@ -93,6 +97,7 @@ function startEdit(id) {
 function stopEdit() {
   editingId = null;
   selTok = null;
+  manualText = '';
   draft = emptyDraft(date());
   render(rootEl);
 }
@@ -150,6 +155,17 @@ function sortedItems() {
 }
 
 /* ---------- HTML 片段 ---------- */
+
+/** 当前这句话的文字：直接写模式取输入框里的，拼句子模式拼出来 */
+function currentText() {
+  return manual ? manualText : buildText(draft);
+}
+
+/** 这条有没有还没保存的内容 */
+function hasUnsaved() {
+  if (editingId) return true;
+  return currentText().trim().length > 0;
+}
 
 function previewHTML() {
   if (manual) return '<span class="ph">直接把作业写下来</span>';
@@ -306,6 +322,7 @@ function addPresetModal() {
         if (!v) { inp.focus(); return; }
         const target = editor().cats.find((c) => c.id === cat);
         const list = target?.items || [];
+        if (list.length >= LIMITS.presetPerCat) { toast(`一类最多 ${LIMITS.presetPerCat} 块`); return; }
         if (list.includes(v)) { toast('已经有一个了'); return; }
         list.push(v);
         save();
@@ -371,7 +388,7 @@ function flagsHTML() {
   const slotChips = ['课前', '早晨', '上午', '中午', '下午', '傍晚', '晚上'].map(
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
-  const est = estimateMinutes(buildText(draft), draft.type);
+  const est = estimateMinutes(currentText(), draft.type);
   const picked = draft.marks
     .map((id) => marks().find((m) => m.id === id)?.name)
     .filter(Boolean);
@@ -443,6 +460,8 @@ export function render(root) {
     list: listHTML(),
     flags: flagsHTML(),
     manual,
+    manualText: esc(manualText),
+    maxChars: LIMITS.manualChars,
     icon,
   });
 
@@ -461,7 +480,11 @@ export function render(root) {
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
   root.querySelector('#build-area').hidden = manual;
-  root.querySelector('#manual-input')?.addEventListener('input', syncAddBtn);
+  root.querySelector('#manual-input')?.addEventListener('input', (e) => {
+    manualText = e.target.value;
+    syncEstimate();
+    syncAddBtn();
+  });
   bindFlags();
   syncCount();
   syncAddBtn();
@@ -605,6 +628,15 @@ function syncCount() {
   if (el) el.textContent = String(getItems(date(), subjectId).length);
 }
 
+/** 直接写模式打字时，实时刷新「≈N 分钟」 */
+function syncEstimate() {
+  const el = rootEl.querySelector('#mins-val');
+  if (!el || draft.minutes) return;
+  const est = estimateMinutes(currentText(), draft.type);
+  el.textContent = est ? `≈${est}` : '0';
+  el.classList.add('auto');
+}
+
 function syncAddBtn() {
   const btn = rootEl.querySelector('#btn-add');
   if (!btn) return;
@@ -630,7 +662,7 @@ function refreshDraftUI() {
       minsVal.textContent = draft.minutes;
       minsVal.classList.remove('auto');
     } else {
-      const est = estimateMinutes(buildText(draft), draft.type);
+      const est = estimateMinutes(currentText(), draft.type);
       minsVal.textContent = est ? `≈${est}` : '0';
       minsVal.classList.add('auto');
     }
@@ -700,11 +732,41 @@ function pulseRange() {
 
 /* ---------- 动作 ---------- */
 
+/** 有没保存的内容却要离开时，先问一句：保存 / 不保存 / 取消 */
+function askSaveThenGo(target) {
+  const what = editingId ? '正在编辑的条目还没保存' : '拼好的这条还没加入';
+  openModal(
+    `<h3>还没保存</h3>
+     <p>${what}，要先保存再走吗？</p>
+     <div class="modal-actions">
+       <button class="btn ghost" data-k="cancel">取消</button>
+       <button class="btn ghost" data-k="drop">不保存</button>
+       <button class="btn primary" data-k="save">保存并离开</button>
+     </div>`,
+    (box, close) => {
+      box.querySelector('[data-k="cancel"]').onclick = () => close();
+      box.querySelector('[data-k="drop"]').onclick = () => {
+        close();
+        editingId = null;
+        manualText = '';
+        draft = emptyDraft(date());
+        location.hash = target;
+      };
+      box.querySelector('[data-k="save"]').onclick = () => {
+        close();
+        addCurrent();
+        location.hash = target;
+      };
+    }
+  );
+}
+
 function addCurrent() {
   let text = '';
   if (manual) {
     const ta = rootEl.querySelector('#manual-input');
-    text = (ta?.value || '').trim();
+    if (ta) manualText = ta.value;
+    text = manualText.trim();
     if (!text) return;
     if (draft.type === types()[0]?.id) draft.type = guessType(text);
   } else {
@@ -745,6 +807,7 @@ function addCurrent() {
   pushRecent(text);
 
   if (manual) {
+    manualText = '';
     const ta = rootEl.querySelector('#manual-input');
     if (ta) { ta.value = ''; ta.focus(); }
     draft.minutes = '';
@@ -776,7 +839,7 @@ function addCustom() {
         const v = ta.value.trim();
         close();
         if (!v) return;
-        pushToken(draft, 'custom', v);
+        if (!pushToken(draft, 'custom', v)) { toast(`一条最多 ${LIMITS.tokensPerItem} 块`); return; }
         refreshDraftUI();
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
@@ -838,6 +901,14 @@ function deleteItem(id) {
 export function onClick(e) {
   const t = e.target;
 
+  // 「完成 / 去展示 / 返回」：手里还有没保存的内容就先问一句
+  const nav = t.closest('[data-go]');
+  if (nav && (nav.dataset.go === '#/' || nav.dataset.go === '#/display') && hasUnsaved()) {
+    e.stopPropagation();
+    askSaveThenGo(nav.dataset.go);
+    return;
+  }
+
   const modeBtn = t.closest('[data-mode] button');
   if (modeBtn) {
     if (editingId) { toast('先保存或取消编辑'); return; }
@@ -866,7 +937,10 @@ export function onClick(e) {
       }
       return;
     }
-    pushToken(draft, add.dataset.add, add.dataset.v);
+    if (!pushToken(draft, add.dataset.add, add.dataset.v)) {
+      toast(`一条最多 ${LIMITS.tokensPerItem} 块`);
+      return;
+    }
     rangeActive = false;
     selTok = null;
     refreshDraftUI();
@@ -890,7 +964,10 @@ export function onClick(e) {
 
   const rng = t.closest('[data-range]');
   if (rng) {
-    pushRange(draft, rng.dataset.range);
+    if (!pushRange(draft, rng.dataset.range)) {
+      toast(`一条最多 ${LIMITS.tokensPerItem} 块`);
+      return;
+    }
     rangeActive = true;
     selTok = lastRange(draft)?.id || null;
     refreshDraftUI();

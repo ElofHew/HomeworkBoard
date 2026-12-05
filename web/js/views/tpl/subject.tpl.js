@@ -35,7 +35,7 @@ export function subjectTpl(p) {
         </div>
 
         <div id="manual-area" hidden>
-          <textarea class="notice-input" id="manual-input" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段"></textarea>
+          <textarea class="notice-input" id="manual-input" maxlength="${p.maxChars}" placeholder="例如：背诵《赤壁赋》全文，明天早读默写第一段">${p.manualText}</textarea>
         </div>
 
         <button class="big-add" id="btn-add" data-act="add">

@@ -3,6 +3,8 @@ import {
   DEFAULT_NOTICE_TEMPLATES, DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, RAMPS,
+  LEGACY_ACTIONS, LEGACY_MATERIALS, LEGACY_ADDITIONAL, LEGACY_EXTRAS, LEGACY_PREFIX_IDS,
+  LIMITS,
 } from './palette.js';
 import { todayStr, addDays, dateLabel, dueText, uid } from './util.js';
 import { mix } from './color.js';
@@ -41,7 +43,7 @@ function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '' },
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '', startHidden: false },
       display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       motion: true,
@@ -95,15 +97,58 @@ function mergeEditor(src) {
   return out;
 }
 
-const EDITOR_MIGRATION = 'alpha-1.1';
+const EDITOR_MIGRATION = 'alpha-1.6';
 
-/** 一次性把老配置对齐到新的默认词表：去掉「听力」，补上中文范围前缀 */
+/**
+ * 一次性把老配置对齐到新词表。
+ * 这一版把自带的预设块整体重排过：老默认块直接换成新表，
+ * 只保留用户自己加的块（否则「积累」「周测卷」这类会被当成用户项留下来）。
+ */
 function migrateEditor(ed) {
   if (ed.migrate === EDITOR_MIGRATION) return;
-  ed.materials = (ed.materials || []).filter((m) => m !== '听力');
-  for (const p of DEFAULT_PREFIXES) {
-    if (!ed.prefixes.some((x) => x.label === p.label)) ed.prefixes.push({ ...p });
+
+  const legacy = {
+    action: LEGACY_ACTIONS,
+    material: LEGACY_MATERIALS,
+    extra: LEGACY_EXTRAS,
+    additional: LEGACY_ADDITIONAL,
+  };
+  const fresh = {
+    action: DEFAULT_ACTIONS,
+    material: DEFAULT_MATERIALS,
+    extra: DEFAULT_EXTRAS,
+    additional: DEFAULT_ADDITIONAL,
+  };
+
+  for (const id of Object.keys(fresh)) {
+    const cat = ed.cats.find((c) => c.id === id);
+    if (!cat) continue;
+    const mine = (cat.items || []).filter((v) => !legacy[id].includes(v) && !fresh[id].includes(v));
+    cat.items = [...fresh[id], ...mine].slice(0, LIMITS.presetPerCat);
   }
+
+  // 类别顺序：行为 → 材料 → 补充 → 附加 → 自己加的
+  const order = ['action', 'material', 'extra', 'additional'];
+  ed.cats = [
+    ...order.map((id) => ed.cats.find((c) => c.id === id)).filter(Boolean),
+    ...ed.cats.filter((c) => !order.includes(c.id)),
+  ];
+
+  // 范围：更新内置前缀文案，去掉「第…套」，补上「§ …」，再按新顺序排
+  ed.prefixes = (ed.prefixes || []).filter(
+    (p) => !LEGACY_PREFIX_IDS.includes(p.id) || DEFAULT_PREFIXES.some((d) => d.id === p.id)
+  );
+  for (const d of DEFAULT_PREFIXES) {
+    const hit = ed.prefixes.find((p) => p.id === d.id);
+    if (hit) Object.assign(hit, { label: d.label, before: d.before, after: d.after });
+    else ed.prefixes.push({ ...d });
+  }
+  const prefOrder = DEFAULT_PREFIXES.map((d) => d.id);
+  ed.prefixes = [
+    ...prefOrder.map((id) => ed.prefixes.find((p) => p.id === id)).filter(Boolean),
+    ...ed.prefixes.filter((p) => !prefOrder.includes(p.id)),
+  ].slice(0, LIMITS.presetRange);
+
   ed.migrate = EDITOR_MIGRATION;
 }
 
@@ -168,6 +213,17 @@ export function load() {
 
   S.settings.editor = mergeEditor(S.settings.editor);
   migrateEditor(S.settings.editor);
+  // 数量上限兜底：老数据或手改过的 JSON 超了就在这里截掉
+  {
+    const ed = S.settings.editor;
+    ed.types = ed.types.slice(0, LIMITS.types);
+    ed.marks = ed.marks.slice(0, LIMITS.marks);
+    ed.prefixes = ed.prefixes.slice(0, LIMITS.presetRange);
+    const builtinCats = ed.cats.filter((c) => c.builtin);
+    const userCats = ed.cats.filter((c) => !c.builtin).slice(0, LIMITS.userCats);
+    ed.cats = [...builtinCats, ...userCats];
+    for (const c of ed.cats) c.items = c.items.slice(0, LIMITS.presetPerCat);
+  }
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];

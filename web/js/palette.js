@@ -30,7 +30,7 @@ export const DEFAULT_SUBJECTS = [
   { id: 'geography', name: '地理', ramp: 'pink',   on: true },
 ];
 
-/** 作业类型：short 是展示屏和列表前面的小方块字 */
+/** 作业类型：short 是展示页和列表前面的小方块字 */
 export const DEFAULT_TYPES = [
   { id: 'written',  name: '书面', short: '书' },
   { id: 'recite',   name: '读背', short: '读' },
@@ -45,47 +45,71 @@ export const DEFAULT_MARKS = [
   { id: 'check',     name: '检查' },
 ];
 
+/* ---------- 自带的积木类别与预设块 ---------- */
+
+/** 行为（10 块） */
 export const DEFAULT_ACTIONS = [
-  '完成', '订正', '背诵', '默写', '抄写', '预习', '复习',
-  '整理', '熟读', '积累', '搜集',
+  '完成', '订正', '默写', '抄写', '预习', '复习', '整理', '查阅', '熟读', '背诵',
 ];
 
+/** 材料（10 块） */
 export const DEFAULT_MATERIALS = [
-  '练习册', '导学案', '试卷', '周测卷', '错题本', '课本',
-  '单词', '课后题', '笔记本', '作业本', '限时练',
+  '课本', '试卷', '习题', '词汇', '课文', '导学案', '练习册', '笔记本', '作业本', '错题本',
 ];
 
-/** 补充：把前后内容连起来的虚词与标点 */
-/** 积木类别：可增删改名，每类自带一组预设块 */
+/** 附加（5 块） */
+export const DEFAULT_ADDITIONAL = [
+  '翻译课文', '整理注释', '预习新课', '写到积累本', '放学收起来',
+];
+
+/** 补充：把前后内容连起来的虚词与标点（15 块） */
+export const DEFAULT_EXTRAS = [
+  '和', '或', '上', '并且', '写到', '补齐', '其一',
+  '，', '；', '、', '/', '“', '”', '（', '）',
+];
+
+/** 积木类别：顺序是 行为 → 材料 → 补充 → 附加；「范围」单独一行、不在这里 */
 export const DEFAULT_CATS = [
   { id: 'action', name: '行为', items: [] },
   { id: 'material', name: '材料', items: [] },
-  { id: 'additional', name: '附加', items: [] },
   { id: 'extra', name: '补充', items: [] },
+  { id: 'additional', name: '附加', items: [] },
 ];
 
-export const DEFAULT_ADDITIONAL = [
+/** 范围：before/after 夹住数字，例：P + 45-60 → P45-60 */
+export const DEFAULT_PREFIXES = [
+  { id: 'p',      label: 'P…',      before: 'P',     after: '' },
+  { id: 't',      label: 'T…',      before: 'T',     after: '' },
+  { id: 'unit',   label: 'Unit …',  before: 'Unit ', after: '' },
+  { id: 'sec',    label: '§ …',     before: '§ ',    after: '' },
+  { id: 'pagecn', label: '第…页',   before: '第',    after: '页' },
+  { id: 'qcn',    label: '第…题',   before: '第',    after: '题' },
+  { id: 'unitcn', label: '第…单元', before: '第',    after: '单元' },
+  { id: 'lesson', label: '第…课',   before: '第',    after: '课' },
+  { id: 'copy',   label: '第…份',   before: '第',    after: '份' },
+  { id: 'sheet',  label: '第…张',   before: '第',    after: '张' },
+];
+
+/**
+ * 上一版的默认值，只给迁移用：
+ * 迁移时把「老默认块」丢掉、换成新表，只保留用户自己加的块。
+ */
+export const LEGACY_ACTIONS = [
+  '完成', '订正', '背诵', '默写', '抄写', '预习', '复习', '整理', '熟读', '积累', '搜集',
+];
+export const LEGACY_MATERIALS = [
+  '练习册', '导学案', '试卷', '周测卷', '错题本', '课本',
+  '单词', '课后题', '笔记本', '作业本', '限时练',
+];
+export const LEGACY_ADDITIONAL = [
   '写到作业纸上', '翻译文章', '整理笔记', '写在积累本上',
 ];
-
-export const DEFAULT_EXTRAS = [
+export const LEGACY_EXTRAS = [
   '和', '或', '并', '其一', '部分', '跟上', '写到', '补齐',
   '，', '；', '、', '“', '”', '（', '）',
 ];
-
-/** 范围：before/after 夹住数字，例：P + 45-60 + '' → P45-60 */
-export const DEFAULT_PREFIXES = [
-  { id: 'p',      label: '页码 P', before: 'P',     after: '' },
-  { id: 't',      label: '题号 T', before: 'T',     after: '' },
-  { id: 'sheet',  label: '第…张',  before: '第',    after: '张' },
-  { id: 'copy',   label: '第…份',  before: '第',    after: '份' },
-  { id: 'lesson', label: '第…课',  before: '第',    after: '课' },
-  { id: 'set',    label: '第…套',  before: '第',    after: '套' },
-  { id: 'unit',   label: 'Unit',   before: 'Unit ', after: '' },
-  { id: 'pagecn', label: '第…页',  before: '第',    after: '页' },
-  { id: 'qcn',    label: '第…题',  before: '第',    after: '题' },
-  { id: 'unitcn', label: '第…单元', before: '第',   after: '单元' },
-];
+/** 老的范围前缀里去掉「第…套」，新增「§ …」 */
+export const LEGACY_PREFIX_IDS = ['p', 't', 'sheet', 'copy', 'lesson', 'set', 'unit', 'pagecn', 'qcn', 'unitcn'];
 
 /** 造句积木的代表色（预览里也用它） */
 export const DEFAULT_COLORS = {
@@ -120,3 +144,16 @@ export const DEFAULT_NOTICE_TEMPLATES = [
 
 /** 兼容旧名 */
 export const NOTICE_TEMPLATES = DEFAULT_NOTICE_TEMPLATES;
+
+/* ---------- 数量上限：防极端用法，正常使用远远够 ---------- */
+
+export const LIMITS = {
+  presetPerCat: 100,   // 单个积木类别最多 100 块（内置 + 自定义）
+  presetRange: 50,     // 范围前缀最多 50 个
+  tokensPerItem: 50,   // 拼句子模式一条最多 50 块
+  manualChars: 500,    // 直接写模式一条最多 500 字
+  userCats: 20,        // 自己最多加 20 个类别（加上自带 4 个 + 范围共 25 行）
+  userSubjects: 15,    // 自己最多加 15 个科目（加上自带九科共 24 个）
+  types: 10,
+  marks: 10,
+};
