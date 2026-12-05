@@ -157,6 +157,20 @@ HomeworkBoard/
   用 vh 而不是 vw：窗口化时宽度不大，vw 会让字显得特别小；也不再「内容少就放大」，
   否则窗口/全屏切换时字体会突然跳一大截。
 
+## 数量上限（`palette.LIMITS`）
+
+| 项 | 上限 | 落点 |
+|---|---|---|
+| 单类预设块 | 100 | 设置里加块、编辑器「加预设块」 |
+| 范围前缀 | 50 | 设置 → 编辑器 → 范围 |
+| 单条积木 | 50 | `compose.pushToken` / `pushRange`（超了返回 false，编辑器 toast） |
+| 直接写字数 | 500 | 输入框 `maxlength` |
+| 自己加的类别 | 20 | 设置 → 加类别 |
+| 自己加的科目 | 15 | 设置 → 加科目 |
+| 类型 / 处置 | 10 / 10 | 设置 → 编辑器 |
+
+`load()` 里还会按这些上限截一遍老数据，手改 JSON 也不会把界面撑坏。
+
 ## 桌面侧（`src-tauri/src/main.rs`）
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
@@ -166,6 +180,14 @@ HomeworkBoard/
 
 托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。
 
+开机自启：`set_autostart` 写 `HKCU\...\Run`，值为 `<exe> --autostart`；启动时读命令行里的 `--autostart`，再读 `settings.ui.startHidden` 决定 `w.hide()` 还是 `w.show()`（窗口在 conf 里 `visible:false`，由 setup 统一决定）。
+
+## 前端全局行为
+
+- 右键菜单：非输入框一律 `preventDefault`；输入框（INPUT/TEXTAREA/contentEditable）保留。
+- `Ctrl+P` 打印被拦截；`Ctrl+R`、`Ctrl +/-/0` 不动。
+- 毛玻璃下给次要文字提色、给积木加细描边、给工具按钮换次一级底色——只改颜色，不动布局。
+
 ---
 
 ## 踩过的坑
@@ -173,6 +195,9 @@ HomeworkBoard/
 - **大背景图渲染不出来、回退成纯色**：data URL 塞进 CSS 自定义属性（`--app-bg-image`）会被 Chromium 截断到约 1.9MB，2MB 以上的图就废了；直接写到元素的 `background-image` 上则完整保留，所以全局背景改用 `#bg-layer` 元素。
 - **WebView2 自定义协议（`register_uri_scheme_protocol`）在本项目里没生效**：`hwbg://localhost/<name>` 取不到图（试过 CORS 头也不行），最后放弃这条路，回到 data URL + 元素级样式。
 - **字体是否存在不能靠 `document.fonts.check`**：它对系统字体不可靠；改用 canvas 量「指定字体 + 兜底」与「纯兜底」的宽度差（`state.fontAvailable`）。
+- **窗口 `visible: false` 不保险**：开机自启要缩托盘时，只靠 conf 里 `visible:false` 不够（窗口仍可能被显示），setup 里必须显式 `w.hide()`；判断窗口是否真的隐藏看 `app_info().windowVisible`（`WebviewWindow::is_visible()`）。
+- **`refresh(selector, html)` 是整体替换 `outerHTML`**：传进去的 HTML 必须自带容器（如 `<div class="tpl-manage" id="ntpl-manage">…</div>`），只传内部片段会把容器连同 id 一起换掉。
+- **预设块大改要走迁移**：`palette.js` 里保留了 `LEGACY_*`，`migrateEditor`（`editor.migrate = 'alpha-1.6'`）把老的默认块换成新表、只保留用户自己加的块，并重排类别与范围前缀；改默认词表时务必同步这段和 `isBuiltin*`。
 - **canvas 缩略图会因跨源被污染**：只有 data URL 源才不会污染画布；换成协议地址就必须加 `crossOrigin` 且服务端回 CORS 头。
 
 1. **`closest('[data-theme]')` 一定命中 `<html>`**：主题写在 `documentElement` 上，任何点击都会先匹配到它，导致分支提前 return、按钮像坏了一样。设置在 `<html>`/`<body>` 上的 data 属性不能当按钮选择器。
