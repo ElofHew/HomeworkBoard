@@ -16,6 +16,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
+# 只打印开头那段注释当帮助
+usage() {
+  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
+}
+
 PROFILE="release"
 WANT_INSTALLER=0
 for arg in "$@"; do
@@ -23,7 +28,7 @@ for arg in "$@"; do
     --debug|-d) PROFILE="debug" ;;
     --release|-r) PROFILE="release" ;;
     --installer|-i) WANT_INSTALLER=1 ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
     *) echo "未知参数：$arg（--debug / --release / --installer）" >&2; exit 2 ;;
   esac
 done
