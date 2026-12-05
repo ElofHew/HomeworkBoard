@@ -338,8 +338,6 @@
   border-radius: 999px;
   padding: 0.12rem 0.6rem;
 }
-.range-tip { align-self: center; font-size: 0.72rem; color: var(--text-3); }
-
 /* 自定义块 */
 .custom-add {
   background: var(--surface);

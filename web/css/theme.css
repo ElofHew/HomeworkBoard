@@ -192,7 +192,6 @@ html[data-glass="1"] .week-col.is-today {
 
 /* 玻璃下：花哨壁纸会把次要文字糊掉，提一档颜色；列表卡片比玻璃面板再亮一档 */
 html[data-glass="1"] .row-label,
-html[data-glass="1"] .range-tip,
 html[data-glass="1"] .preview-label,
 html[data-glass="1"] .list-head,
 html[data-glass="1"] .flag-label,

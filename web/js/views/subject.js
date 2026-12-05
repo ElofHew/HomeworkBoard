@@ -343,10 +343,7 @@ function rangeRow() {
   ).join('');
   return `<div class="chiprow" data-blk="range">
     <span class="row-label">范围</span>
-    <div class="chiprow-scroll">
-      ${chips}
-      <span class="range-tip">↓ 用数字键</span>
-    </div>
+    <div class="chiprow-scroll">${chips}</div>
   </div>`;
 }
 

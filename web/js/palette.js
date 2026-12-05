@@ -78,10 +78,10 @@ export const DEFAULT_CATS = [
 
 /** 范围：before/after 夹住数字，例：P + 45-60 → P45-60 */
 export const DEFAULT_PREFIXES = [
-  { id: 'p',      label: 'P…',      before: 'P',     after: '' },
-  { id: 't',      label: 'T…',      before: 'T',     after: '' },
-  { id: 'unit',   label: 'Unit …',  before: 'Unit ', after: '' },
-  { id: 'sec',    label: '§ …',     before: '§ ',    after: '' },
+  { id: 'p',      label: '页码 P',    before: 'P',     after: '' },
+  { id: 't',      label: '题号 T',    before: 'T',     after: '' },
+  { id: 'unit',   label: '单元 Unit', before: 'Unit ', after: '' },
+  { id: 'sec',    label: '章节 §',    before: '§ ',    after: '' },
   { id: 'pagecn', label: '第…页',   before: '第',    after: '页' },
   { id: 'qcn',    label: '第…题',   before: '第',    after: '题' },
   { id: 'unitcn', label: '第…单元', before: '第',    after: '单元' },
