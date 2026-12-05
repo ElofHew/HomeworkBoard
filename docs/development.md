@@ -148,7 +148,7 @@ HomeworkBoard/
 - 瀑布流：`.board { column-count: 1|2|3 }` + `.card { break-inside: avoid }`，卡片按内容高度自理。
 - 填充模式：`.board.fill` 换成 grid，`grid-auto-rows: 1fr` 让卡片铺满。
 - 拖动：`position: fixed` 跟随指针，DOM 里换 `.card-ph` 占位块，松手后原地还原、不重绘。
-- 背景图存在 `backgrounds/`，`load_background` 返回 data URL 塞进 `--app-bg-image`；`data-bg="image"` 时 body 透明，深色模式压暗。
+- 背景图存在 `backgrounds/`，文件名是导入时的时间戳（`1796457789.jpg`），最多留 30 张，超出由 `prune_backgrounds` 删最旧的；`list_backgrounds` 按时间戳从新到旧返回，`load_background` 返回 data URL 塞进 `--app-bg-image`；`data-bg="image"` 时 body 透明，深色模式压暗。设置里的图库弹窗（`web/js/views/bgpicker.js`）把原图用 canvas 缩到 360px 宽再进 DOM，避免几十张原图占内存。
 - 毛玻璃由 `ui.glass` 控制，`data-glass="1"` + `--glass-blur/--glass-alpha` 让面板走 `backdrop-filter`。
 - 展示页轮播由 `display.showPager` 控制（默认关），开启后每页 6 张、12 秒一翻。
 - 字号：`--dsp = clamp(26px, 3.6vh, 80px)` × `--dsp-scale`（设置三档）× `--fit`（只在溢出时向下缩，最低 0.7）。
@@ -158,7 +158,7 @@ HomeworkBoard/
 ## 桌面侧（`src-tauri/src/main.rs`）
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
-`data_stats` / `pick_background` / `load_background` / `export_data_zip` / `import_data_zip` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
+`data_stats` / `pick_background` / `list_backgrounds` / `delete_background` / `load_background` / `export_data_zip` / `import_data_zip` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
 `list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 

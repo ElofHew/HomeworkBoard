@@ -177,6 +177,14 @@ export async function pickBackground() {
   try { return await core.invoke('pick_background'); } catch { return ''; }
 }
 
+export async function listBackgrounds() {
+  try { return await core.invoke('list_backgrounds'); } catch { return []; }
+}
+
+export async function deleteBackground(name) {
+  try { return await core.invoke('delete_background', { name }); } catch { return false; }
+}
+
 export async function loadBackground(name) {
   try { return await core.invoke('load_background', { name }); } catch { return ''; }
 }

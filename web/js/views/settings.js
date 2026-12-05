@@ -15,8 +15,9 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip, pickBackground,
+  exportDataZip, importDataZip,
 } from '../storage.js';
+import { openBgPicker } from './bgpicker.js';
 
 let rootEl = null;
 let section = 'look';
@@ -183,7 +184,7 @@ function lookSection() {
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
       </div>`)}
-    ${group('背景', '纯色或者一张自己的图；图片会复制进数据目录', `
+    ${group('背景', '纯色或者自己的图；图片会复制进数据目录，最多留 30 张', `
       <div class="erow pfx">
         <div class="seg" data-seg="bgkind">
           <button data-bg-kind="color" class="${bg.kind === 'image' ? '' : 'on'}">纯色</button>
@@ -194,8 +195,8 @@ function lookSection() {
       </div>
       <div class="erow pfx">
         <span class="elabel">图片</span>
-        <button class="btn small" data-act="bg-pick">选择图片…</button>
-        <span class="dim" id="bg-name" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bg.image ? esc(bg.image) : '还没选'}</span>
+        <button class="btn small" data-act="bg-pick">管理背景图…</button>
+        <span class="dim" style="flex:1">${bg.image ? '已经选了一张' : '还没选'}</span>
         ${bg.image ? '<button class="icon-btn" data-act="bg-clear" title="清除图片">×</button>' : ''}
       </div>
       <div class="erow pfx">
@@ -335,8 +336,8 @@ function boardSection() {
       </div>` : ''}
       ${(d.bgMode === 'image') ? `<div class="erow pfx">
         <span class="elabel">图片</span>
-        <button class="btn small" data-act="dbg-pick">选择图片…</button>
-        <span class="dim" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.bgImage ? esc(d.bgImage) : '还没选'}</span>
+        <button class="btn small" data-act="dbg-pick">管理背景图…</button>
+        <span class="dim" style="flex:1">${d.bgImage ? '已经选了一张' : '还没选'}</span>
         <div class="seg" data-seg="dbgfit">
           ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
     `<button data-dbg-fit="${v}" class="${(d.bgFit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
@@ -1061,13 +1062,16 @@ export function onClick(e) {
 
   const bgPick = e.target.closest('[data-act="bg-pick"]');
   if (bgPick) {
-    pickBackground().then((name) => {
-      if (!name) { toast('已取消'); return; }
-      Object.assign(state().settings.background, { kind: 'image', image: name });
-      save();
-      applyBackground();
-      rerender(['look']);
-      toast('背景图已换上');
+    openBgPicker({
+      title: '背景图',
+      current: state().settings.background.image || '',
+      onApply: (name) => {
+        Object.assign(state().settings.background, { kind: 'image', image: name });
+        save();
+        applyBackground();
+        rerender(['look']);
+        toast('背景图已换上');
+      },
     });
     return;
   }
@@ -1103,14 +1107,17 @@ export function onClick(e) {
 
   const dbgPick = e.target.closest('[data-act="dbg-pick"]');
   if (dbgPick) {
-    pickBackground().then((name) => {
-      if (!name) { toast('已取消'); return; }
-      state().settings.display.bgImage = name;
-      state().settings.display.bgMode = 'image';
-      save();
-      applyDisplayBackground();
-      rerender(['board']);
-      toast('展示屏背景已换上');
+    openBgPicker({
+      title: '展示页背景图',
+      current: state().settings.display.bgImage || '',
+      onApply: (name) => {
+        state().settings.display.bgImage = name;
+        state().settings.display.bgMode = 'image';
+        save();
+        applyDisplayBackground();
+        rerender(['board']);
+        toast('展示页背景已换上');
+      },
     });
     return;
   }

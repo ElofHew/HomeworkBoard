@@ -419,13 +419,69 @@ fn save_png(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, Stri
 
 /* ---------------- 背景图 ---------------- */
 
+/// 最多留 30 张，再多就把最旧的删掉
+const BG_KEEP: usize = 30;
+
 fn bg_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = data_dir(app)?.join("backgrounds");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
 
-/// 选一张图片，复制进数据目录，返回文件名
+fn is_bg_ext(ext: &str) -> bool {
+    matches!(ext, "jpg" | "jpeg" | "png" | "webp")
+}
+
+/// 文件名里的时间戳（秒）。老文件叫 bg-YYYYMMDD.ext，取不到就返回 None
+fn bg_stamp(name: &str) -> Option<u64> {
+    name.split('.').next()?.parse::<u64>().ok()
+}
+
+/// 列出背景图，按时间戳从新到旧排
+fn bg_files(dir: &Path) -> Vec<(PathBuf, u64)> {
+    let mut out = Vec::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let p = e.path();
+            let ext = p
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            if !is_bg_ext(&ext) {
+                continue;
+            }
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let mtime = e
+                .metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            out.push((p, bg_stamp(&name).unwrap_or(mtime)));
+        }
+    }
+    out.sort_by(|a, b| b.1.cmp(&a.1));
+    out
+}
+
+fn prune_backgrounds(dir: &Path) {
+    for (p, _) in bg_files(dir).into_iter().skip(BG_KEEP) {
+        let _ = fs::remove_file(p);
+    }
+}
+
+#[derive(Serialize)]
+struct BgFile {
+    name: String,
+    stamp: u64,
+}
+
+/// 选一张图片，复制进数据目录并用时间戳命名，返回文件名
 #[tauri::command]
 fn pick_background(app: AppHandle) -> Result<String, String> {
     let Some(src) = rfd::FileDialog::new()
@@ -433,14 +489,62 @@ fn pick_background(app: AppHandle) -> Result<String, String> {
         .pick_file() else {
         return Ok(String::new());
     };
-    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("png").to_lowercase();
-    if !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("png")
+        .to_lowercase();
+    if !is_bg_ext(&ext) {
         return Err("只支持 jpg / jpeg / png / webp".into());
     }
-    let name = format!("bg-{}.{ext}", today_hint().replace('-', ""));
-    let dst = bg_dir(&app)?.join(&name);
-    fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+    let dir = bg_dir(&app)?;
+    let mut stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut name = format!("{stamp}.{ext}");
+    // 同一秒里连着导入两张就往后顺延，免得互相覆盖
+    while dir.join(&name).exists() {
+        stamp += 1;
+        name = format!("{stamp}.{ext}");
+    }
+    fs::copy(&src, dir.join(&name)).map_err(|e| e.to_string())?;
+    prune_backgrounds(&dir);
     Ok(name)
+}
+
+/// 已导入的背景图列表，新的在前
+#[tauri::command]
+fn list_backgrounds(app: AppHandle) -> Result<Vec<BgFile>, String> {
+    let dir = bg_dir(&app)?;
+    Ok(bg_files(&dir)
+        .into_iter()
+        .map(|(p, stamp)| BgFile {
+            name: p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            stamp,
+        })
+        .collect())
+}
+
+/// 删掉一张背景图
+#[tauri::command]
+fn delete_background(app: AppHandle, name: String) -> Result<(), String> {
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    if safe.is_empty() {
+        return Err("文件名不对".into());
+    }
+    let path = bg_dir(&app)?.join(&safe);
+    match fs::remove_file(path) {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// 把背景图读成 data URL，前端直接塞进 CSS
@@ -728,6 +832,8 @@ fn main() {
             import_data_zip,
             pick_background,
             load_background,
+            list_backgrounds,
+            delete_background,
             export_backup,
             clear_all,
             list_snapshots,
