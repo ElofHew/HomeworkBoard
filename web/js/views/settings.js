@@ -146,7 +146,7 @@ function subjectRows() {
       </select>
       <input type="color" class="ecolor" data-subj-color="${esc(s.id)}"
         value="${esc(s.color || rampHex(RAMPS[s.ramp] || RAMPS.gray))}" title="自定义标记色">
-      <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示屏和编辑台显示"></button>
+      <button class="switch ${s.on ? 'on' : ''}" data-subj-toggle="${esc(s.id)}" title="在展示页和编辑台显示"></button>
       ${s.builtin
         ? '<span class="builtin-tag" title="内置项，只能停用不能删">内置</span>'
         : `<button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>`}
@@ -272,7 +272,7 @@ function uiSection() {
     ${group('半高模式', '大屏上半个屏幕够不着时，把编辑器压到屏幕下部', `
       <div class="erow pfx">
         <div class="seg" data-seg="half">
-          ${[['0', '关'], ['50', '50%'], ['65', '65%'], ['80', '80%']].map(([v, label]) =>
+          ${[['0', '关'], ['60', '60%'], ['75', '75%'], ['90', '90%']].map(([v, label]) =>
     `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
       </div>`)}
@@ -352,7 +352,15 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">轮播</span>
         <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
-        <span class="dim">科目超过 6 个时每 12 秒翻一页，默认关闭</span>
+        <span class="dim">一屏放不下时按内容自动分页，默认关闭</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">间隔</span>
+        <div class="seg" data-seg="pagersec">
+          ${[[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s'], [60, '60s']].map(([v, n]) =>
+    `<button data-pager-sec="${v}" class="${Number(d.pagerSeconds) === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+        <span class="dim">翻页间隔</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">时钟</span>
@@ -369,7 +377,7 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">拖动</span>
         <button class="switch ${state().settings.display.drag === false ? '' : 'on'}" id="drag-on"></button>
-        <span class="dim">手动排布时可拖动卡片换位置</span>
+        <span class="dim">手动排布时可拖动卡片换位置；开着轮播时拖到小点上可以换到别的页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">填充</span>
@@ -437,9 +445,17 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">历史快照</div>
-          <div class="setting-desc" id="snap-info">每天首次改动前自动留一份，最多保留 30 天。</div>
+          <div class="setting-desc" id="snap-info">每天首次改动前自动留一份。</div>
         </div>
         <button class="btn" data-act="open-snap">查看</button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">保留</span>
+        <div class="seg" data-seg="snapkeep">
+          ${[[7, '7 天'], [14, '14 天'], [30, '30 天']].map(([v, n]) =>
+    `<button data-snap-keep="${v}" class="${Number(state().settings.snapshotKeep) === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+        <span class="dim">超出天数的旧快照自动删掉</span>
       </div>
       <div class="snap-list" id="snap-list"></div>`)}
     ${group('数据迁移', '把整个数据目录打包成 zip，换电脑时整份搬过去', `
@@ -511,8 +527,8 @@ const SECTIONS = [
   ['look', '外观', lookSection],
   ['ui', '界面', uiSection],
   ['editor', '编辑器', editorSection],
-  ['board', '展示屏', boardSection],
-  ['notice', '通知', noticeSection],
+  ['board', '展示页', boardSection],
+  ['notice', '通知条', noticeSection],
   ['data', '数据', dataSection],
   ['about', '关于', aboutSection],
 ];
@@ -592,16 +608,22 @@ export function render(root) {
     el.textContent = `${st.days} 天记录 · ${mb} · ${st.snapshots} 份快照`;
   });
 
+  refreshSnaps();
+}
+
+/** 快照列表与说明：设置里改保留天数后也要重画一遍 */
+function refreshSnaps() {
   snapshots().then((list) => {
-    const el = root.querySelector('#snap-info');
+    const keep = Number(state().settings.snapshotKeep) || 30;
+    const el = rootEl.querySelector('#snap-info');
     if (el) {
       el.textContent = list && list.length
-        ? `已保留 ${list.length} 份，最近一份 ${list[0].name.replace('board-', '').replace('.json', '')}`
-        : '每天首次改动前自动留一份，最多保留 30 天。';
+        ? `已保留 ${list.length} 份（上限 ${keep} 天），最近一份 ${list[0].name.replace('board-', '').replace('.json', '')}`
+        : `每天首次改动前自动留一份，最多保留 ${keep} 天。`;
     }
-    const box = root.querySelector('#snap-list');
+    const box = rootEl.querySelector('#snap-list');
     if (!box) return;
-    const items = (list || []).slice(0, 6);
+    const items = (list || []).slice(0, 7);
     box.innerHTML = items.map((s) => {
       const day = s.name.replace('board-', '').replace('.json', '');
       const kb = Math.max(1, Math.round(s.size / 1024));
@@ -1148,6 +1170,24 @@ export function onClick(e) {
     state().settings.display.showPager = on;
     pagerBtn.classList.toggle('on', on);
     save();
+    return;
+  }
+
+  const pagerSec = e.target.closest('[data-pager-sec]');
+  if (pagerSec) {
+    state().settings.display.pagerSeconds = Number(pagerSec.dataset.pagerSec);
+    rootEl.querySelectorAll('[data-pager-sec]').forEach((b) => b.classList.toggle('on', b === pagerSec));
+    save();
+    return;
+  }
+
+  const snapKeep = e.target.closest('[data-snap-keep]');
+  if (snapKeep) {
+    state().settings.snapshotKeep = Number(snapKeep.dataset.snapKeep);
+    rootEl.querySelectorAll('[data-snap-keep]').forEach((b) => b.classList.toggle('on', b === snapKeep));
+    save();
+    // 落盘时 Rust 会按新天数清一遍，清完再刷新列表
+    setTimeout(refreshSnaps, 700);
     return;
   }
 

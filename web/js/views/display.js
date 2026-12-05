@@ -16,7 +16,10 @@ let boardEl = null;
 let currentDate = '';
 let clockDay = '';
 let pageTimer = null;
-const PER_PAGE = 6;
+/* 轮播：分页结果、当前页、小点容器 */
+let pagerPages = [];
+let pagerPage = 0;
+let pagerDots = null;
 let locked = false;
 let isFs = false;
 let dragAbort = null;
@@ -195,6 +198,9 @@ export function destroy() {
   timer = null;
   clearInterval(pageTimer);
   pageTimer = null;
+  pagerDots = null;
+  pagerPages = [];
+  pagerPage = 0;
   window.removeEventListener('resize', fit);
   dragAbort?.abort();
   dragAbort = null;
@@ -271,8 +277,17 @@ function bindDrag(root) {
     ghost.style.left = `${e.clientX - offX}px`;
     ghost.style.top = `${e.clientY - offY}px`;
 
+    // 指针压到分页小点上：翻到那一页，这样就能把卡片拖到别的页去
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const dot = hit?.closest('.board-pager [data-p]');
+    if (dot) {
+      const p = Number(dot.dataset.p);
+      if (p !== pagerPage) showPage(p);
+      return;
+    }
+
     // 指针压到别的卡片上就把原位卡片挪过去，其它卡片顺势让位
-    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card');
+    const under = hit?.closest('.card');
     if (!under || under === card || under.classList.contains('drag-ghost')) return;
     const r = under.getBoundingClientRect();
     const before = e.clientX < r.left || (e.clientX <= r.right && e.clientY < r.top + r.height / 2);
@@ -286,18 +301,24 @@ function bindDrag(root) {
 
   const onUp = () => {
     if (!card) return;
+    const dragged = card;
     if (!moved) { card = null; return; }
     ghost?.remove();
     ghost = null;
-    card.classList.remove('is-dragging');
+    dragged.classList.remove('is-dragging');
     const order = [...root.querySelectorAll('.card')].map((c) => c.dataset.sid);
     card = null;
     moved = false;
     const before = state().settings.display.order || [];
-    if (order.join() === before.join()) return;
-    state().settings.display.order = order;
-    save();
-    fit();
+    if (order.join() !== before.join()) {
+      state().settings.display.order = order;
+      save();
+    }
+    // 顺序变了要重新分页，并翻到被拖动的那张所在的页
+    setupPaging();
+    const idx = pagerPages.findIndex((list) => list.includes(dragged));
+    if (idx >= 0 && idx !== pagerPage) showPage(idx);
+    else fit();
   };
 
   dragAbort = new AbortController();
@@ -308,38 +329,87 @@ function bindDrag(root) {
   window.addEventListener('pointercancel', onUp, opt);
 }
 
-/** 科目多到一屏放不下时，按每页 6 张轮播，底部给一排小点 */
+/** 当前这一页放不放得下：整体不溢出，且没有哪张卡片自己被裁 */
+function pageFits() {
+  if (!boardEl) return true;
+  if (boardEl.scrollHeight > boardEl.clientHeight + 2) return false;
+  if (boardEl.scrollWidth > boardEl.clientWidth + 2) return false;
+  return !Array.from(boardEl.querySelectorAll('.card'))
+    .some((c) => c.style.display !== 'none' && c.scrollHeight > c.clientHeight + 2);
+}
+
+/**
+ * 按内容分页：不再固定每页几张。
+ * 一张一张往当前页里加，每加一张就实测一次放不放得下；
+ * 放不下就把这张挪到下一页，所以每页装几张完全由内容和屏幕决定。
+ */
+function splitPages(cards) {
+  cards.forEach((c) => { c.style.display = ''; });
+  boardEl.style.setProperty('--fit', '1');
+
+  const pages = [];
+  let cur = [];
+  for (const c of cards) {
+    cur.push(c);
+    cards.forEach((x) => { x.style.display = cur.includes(x) ? '' : 'none'; });
+    // 一张都放不下也照样给它一页，后面 fit() 会把字号缩下去
+    if (!pageFits() && cur.length > 1) {
+      cur.pop();
+      pages.push(cur);
+      cur = [c];
+    }
+  }
+  if (cur.length) pages.push(cur);
+  cards.forEach((c) => { c.style.display = ''; });
+  return pages;
+}
+
+function showPage(p) {
+  if (!pagerPages.length) return;
+  pagerPage = Math.max(0, Math.min(pagerPages.length - 1, p));
+  pagerPages.forEach((list, i) => {
+    list.forEach((c) => { c.style.display = i === pagerPage ? '' : 'none'; });
+  });
+  pagerDots?.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === pagerPage));
+  fit();
+}
+
+/** 轮播：一屏放不下时按内容自动分页，底部给一排小点 */
 function setupPaging() {
   clearInterval(pageTimer);
   pageTimer = null;
+  pagerDots?.remove();
+  pagerDots = null;
+  pagerPages = [];
+  pagerPage = 0;
   if (!boardEl) return;
-  if (state().settings.display.showPager !== true) return;
-  const cards = Array.from(boardEl.querySelectorAll('.card'));
-  if (cards.length <= PER_PAGE) return;
 
-  const pages = Math.ceil(cards.length / PER_PAGE);
-  let page = 0;
+  const disp = state().settings.display;
+  if (disp.showPager !== true) return;
+  const cards = Array.from(boardEl.querySelectorAll('.card'));
+  if (cards.length < 2) return;
+
+  const pages = splitPages(cards);
+  if (pages.length <= 1) {
+    cards.forEach((c) => { c.style.display = ''; });
+    fit();
+    return;
+  }
+  pagerPages = pages;
 
   const dots = document.createElement('div');
   dots.className = 'board-pager';
-  dots.innerHTML = Array.from({ length: pages }, (_, i) => `<i data-p="${i}" class="${i === 0 ? 'on' : ''}"></i>`).join('');
+  dots.innerHTML = pages.map((_, i) => `<i data-p="${i}" class="${i === 0 ? 'on' : ''}"></i>`).join('');
   boardEl.after(dots);
-
-  const show = (p) => {
-    page = p;
-    cards.forEach((c, i) => {
-      c.style.display = i >= p * PER_PAGE && i < (p + 1) * PER_PAGE ? '' : 'none';
-    });
-    dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === p));
-    fit();
-  };
-
-  show(0);
+  pagerDots = dots;
   dots.addEventListener('click', (e) => {
     const d = e.target.closest('[data-p]');
-    if (d) show(Number(d.dataset.p));
+    if (d) showPage(Number(d.dataset.p));
   });
-  pageTimer = setInterval(() => show((page + 1) % pages), 12000);
+
+  showPage(0);
+  const sec = [10, 15, 20, 30, 60].includes(Number(disp.pagerSeconds)) ? Number(disp.pagerSeconds) : 15;
+  pageTimer = setInterval(() => showPage((pagerPage + 1) % pagerPages.length), sec * 1000);
 }
 
 /** 「今晚必交」：先按条目文字排；放不下就只留科目 + 项数；再放不下才收成 +N */

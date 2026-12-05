@@ -94,7 +94,7 @@ HomeworkBoard/
 |---|---|
 | `config/settings.json` | `{ settings, recent }` |
 | `days/YYYY-MM-DD.json` | `{ notices, assignments }`，一天一个文件 |
-| `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把「组装后的完整状态」存一份，保留 30 份 |
+| `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把「组装后的完整状态」存一份；保留天数读 `settings.snapshotKeep`（7 / 14 / 30，默认 30），`save_settings` / `save_day` 写完都会 `prune_snapshots` 清一遍 |
 | `board.json.migrated` | 老版本单文件，迁移后留底 |
 
 写入都是 `.tmp` + rename；前端 `storage.js` 维护 `lastSettings` / `lastDays` 快照，落盘时只写变化的文件（`save_settings` / `save_day` / `delete_day`）。

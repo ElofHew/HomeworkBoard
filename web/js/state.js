@@ -42,7 +42,7 @@ function defaults() {
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true },
-      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false },
+      display: { scale: 1, showMinutes: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       motion: true,
       glass: { on: false, blur: 14, alpha: 0.62 },
@@ -51,6 +51,7 @@ function defaults() {
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       notice: { pos: 'top', scale: 1, bg: '' },
+      snapshotKeep: 30,
     },
     days: {},
     recent: [],
@@ -170,6 +171,12 @@ export function load() {
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
+  // 半高档位改成了 60 / 75 / 90：老档位就近迁过去，免得升级后突然变成「关」
+  const halfOld = { 50: 60, 65: 75, 80: 90 };
+  const halfNow = Number(S.settings.ui.half) || 0;
+  if (halfOld[halfNow]) S.settings.ui.half = halfOld[halfNow];
+  // 快照保留天数只认 7 / 14 / 30
+  S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
   S.settings.ui.glass = { ...d.settings.ui.glass, ...(S.settings.ui.glass || {}) };
@@ -306,7 +313,7 @@ export function applyUi() {
   // 优化缩放：按视口宽度长字号；关掉就退回固定基准，交给 WebView
   if (u.optimize === false) root.dataset.fitScale = '0';
   else delete root.dataset.fitScale;
-  const half = [50, 65, 80].includes(Number(u.half)) ? Number(u.half) : 0;
+  const half = [60, 75, 90].includes(Number(u.half)) ? Number(u.half) : 0;
   root.style.setProperty('--half-k', String(half ? half / 100 : 1));
   if (half) root.dataset.half = String(half);
   else delete root.dataset.half;

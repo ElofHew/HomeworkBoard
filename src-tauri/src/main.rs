@@ -15,6 +15,18 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 const SNAPSHOT_KEEP: usize = 30;
 
+/// 快照保留天数：读 settings.json 里的 snapshotKeep（7 / 14 / 30），读不到就用默认 30
+fn snapshot_keep(dir: &Path) -> usize {
+    let v = read_json(&dir.join("config").join("settings.json"))
+        .and_then(|c| {
+            c.get("settings")
+                .and_then(|s| s.get("snapshotKeep"))
+                .and_then(|x| x.as_u64())
+        })
+        .unwrap_or(SNAPSHOT_KEEP as u64) as usize;
+    v.clamp(1, 365)
+}
+
 /* ---------------- 防息屏 ---------------- */
 
 #[cfg(windows)]
@@ -77,24 +89,28 @@ fn snapshot_once_per_day(dir: &Path, day: &str) -> Result<(), String> {
     }
     let full = assemble(dir);
     write_atomic(&target, &serde_json::to_string_pretty(&full).unwrap_or_default())?;
-    prune_snapshots(&snap_dir);
+    prune_snapshots(dir);
     Ok(())
 }
 
-fn prune_snapshots(snap_dir: &Path) {
-    let Ok(entries) = fs::read_dir(snap_dir) else {
+/// 只留最近 N 份（每天一份，所以 N 份 ≈ N 天）；N 由设置里的保留天数决定
+fn prune_snapshots(dir: &Path) {
+    let snap_dir = dir.join("snapshots");
+    let Ok(entries) = fs::read_dir(&snap_dir) else {
         return;
     };
+    let keep = snapshot_keep(dir);
     let mut files: Vec<PathBuf> = entries
         .filter_map(|e| e.ok())
         .map(|e| e.path())
         .filter(|p| p.extension().map(|x| x == "json").unwrap_or(false))
         .collect();
-    if files.len() <= SNAPSHOT_KEEP {
+    if files.len() <= keep {
         return;
     }
+    // 文件名是 board-YYYY-MM-DD.json，字典序就是时间顺序
     files.sort();
-    let drop_count = files.len() - SNAPSHOT_KEEP;
+    let drop_count = files.len() - keep;
     for p in files.into_iter().take(drop_count) {
         let _ = fs::remove_file(p);
     }
@@ -240,8 +256,12 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
 #[tauri::command]
 fn save_settings(app: AppHandle, payload: String, today: String) -> Result<(), String> {
     let payload = pretty(&payload)?;
-    snapshot_once_per_day(&data_dir(&app)?, &today)?;
-    write_atomic(&config_dir(&app)?.join("settings.json"), &payload)
+    let dir = data_dir(&app)?;
+    snapshot_once_per_day(&dir, &today)?;
+    write_atomic(&config_dir(&app)?.join("settings.json"), &payload)?;
+    // 保留天数可能刚被改小，这里立刻按新值清一遍
+    prune_snapshots(&dir);
+    Ok(())
 }
 
 #[tauri::command]
@@ -253,7 +273,9 @@ fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Res
     }
     let dir = data_dir(&app)?;
     snapshot_once_per_day(&dir, &today)?;
-    write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)
+    write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)?;
+    prune_snapshots(&dir);
+    Ok(())
 }
 
 /// 用某份快照覆盖当前数据；覆盖前自动导出一份备份
