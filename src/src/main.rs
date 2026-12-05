@@ -215,6 +215,8 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
         .unwrap_or(false);
 
     if !app_json.exists() && !has_days {
+        // 全新安装：开机自启默认关闭，不继承旧安装留下的注册表项
+        let _ = app.autolaunch().disable();
         return Ok(None);
     }
     // 版本对不上就当全新开始，不做任何转换
