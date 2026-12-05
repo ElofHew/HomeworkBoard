@@ -9,6 +9,7 @@
 ;            /DAPP_VERSION=1.6.0-alpha.1 /DAPP_FILEVERSION=1.6.0.1 installer.nsi
 ;
 ; 下面每个 !ifndef 都能用 /D 覆盖，默认值只为本机调试方便。
+; 本文件必须存成 UTF-8 带 BOM，否则 makensis 会把中文当 ANSI 读。
 ; ---------------------------------------------------------------------------
 
 Unicode true
@@ -29,6 +30,10 @@ Unicode true
 !endif
 !ifndef APP_EXE
   !define APP_EXE "HomeworkBoard.exe"
+!endif
+; 老版本可能还在用这个文件名，升级时一起结束掉
+!ifndef APP_EXE_OLD
+  !define APP_EXE_OLD "homework-board.exe"
 !endif
 !ifndef APP_VERSION
   !define APP_VERSION "0.0.0"
@@ -53,6 +58,8 @@ Unicode true
   !define DATA_DIR "top.danevan.homeworkboard"
 !endif
 
+!define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
+
 ; ---------------------------------------------------------------------- 基本项
 Name "${APP_NAME}"
 OutFile "${OUT_FILE}"
@@ -76,6 +83,7 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_UNICON "..\src\icons\icon.ico"
 !define MUI_WELCOMEPAGE_TITLE "${APP_NAME} ${APP_VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "这个向导会把${APP_NAME}装到你的电脑上。$\r$\n$\r$\n装好之后，课代表可以直接拼句子布置作业，班长可以写班级通知，切到展示页就能全屏给全班看。$\r$\n$\r$\n点「下一步」继续。"
+!define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "现在运行${APP_NAME}"
 !define MUI_FINISHPAGE_SHOWREADME "${APP_URL}"
@@ -83,6 +91,7 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -93,51 +102,113 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
 
-; ---------------------------------------------------------------------- 安装
-Section "安装${APP_NAME}" SecInstall
+; ---------------------------------------------------------------------- 提示
+; 检测到旧版本就说是「更新」，顺便把安装目录沿用过来
+Function .onInit
+  ReadRegStr $0 HKLM "Software\${APP_ID}" "Version"
+  ReadRegStr $1 HKLM "Software\${APP_ID}" "InstallDir"
+  ${If} $0 == ""
+    Goto done
+  ${EndIf}
+  ${If} $1 != ""
+    StrCpy $INSTDIR $1
+  ${EndIf}
+  IfSilent done
+  ${If} $0 == "${APP_VERSION}"
+    MessageBox MB_YESNO|MB_ICONQUESTION "这台电脑已经装了${APP_NAME} ${APP_VERSION}（同一版本）。$\r$\n要重新安装一遍吗？" IDYES done
+  ${Else}
+    MessageBox MB_YESNO|MB_ICONINFORMATION "检测到已安装${APP_NAME} $0。$\r$\n将更新到 ${APP_VERSION}，安装位置和作业数据都会保留。" IDYES done
+  ${EndIf}
+  Abort
+  done:
+FunctionEnd
 
-  ; 升级覆盖前先关掉还在跑的旧版本，不然后面的 File 会失败
+; 安装前把正在跑的旧实例关掉；关不掉就等，最多试 5 次
+Function KillRunning
+  ${IfNot} ${FileExists} "$INSTDIR\${APP_EXE}"
+    Return
+  ${EndIf}
+  StrCpy $2 0
+  loop:
+    nsExec::Exec 'taskkill /IM "${APP_EXE}" /F'
+    nsExec::Exec 'taskkill /IM "${APP_EXE_OLD}" /F'
+    Sleep 500
+    ; 程序还在跑时，以追加方式打开 exe 会失败；打不开就说明没退干净
+    ClearErrors
+    FileOpen $3 "$INSTDIR\${APP_EXE}" a
+    ${IfNot} ${Errors}
+      FileClose $3
+      Return
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${If} $2 < 5
+      Goto loop
+    ${EndIf}
+  IfSilent +2
+  MessageBox MB_OK|MB_ICONSTOP "${APP_NAME}还在运行，先退出它（托盘图标右键 → 退出）再点确定。" IDOK
   nsExec::Exec 'taskkill /IM "${APP_EXE}" /F'
-  nsExec::Exec 'taskkill /IM "homework-board.exe" /F'
+FunctionEnd
 
+; ---------------------------------------------------------------------- 安装
+Section "!${APP_NAME}" SecCore
+
+  SectionIn RO
   SetShellVarContext all
+
+  Call KillRunning
+
   SetOutPath "$INSTDIR"
   File /oname=${APP_EXE} "${APP_SRC}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\卸载${APP_NAME}.lnk" "$INSTDIR\uninstall.exe"
-  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
-
   WriteRegStr HKLM "Software\${APP_ID}" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\${APP_ID}" "Version" "${APP_VERSION}"
 
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayName" "${APP_NAME}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayVersion" "${APP_VERSION}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "Publisher" "${APP_PUBLISHER}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayIcon" "$INSTDIR\${APP_EXE}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "URLInfoAbout" "${APP_URL}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "NoModify" 1
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "NoRepair" 1
+  WriteRegStr HKLM "${REG_UNINST}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKLM "${REG_UNINST}" "DisplayVersion" "${APP_VERSION}"
+  WriteRegStr HKLM "${REG_UNINST}" "Publisher" "${APP_PUBLISHER}"
+  WriteRegStr HKLM "${REG_UNINST}" "DisplayIcon" "$INSTDIR\${APP_EXE}"
+  WriteRegStr HKLM "${REG_UNINST}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "${REG_UNINST}" "URLInfoAbout" "${APP_URL}"
+  WriteRegStr HKLM "${REG_UNINST}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKLM "${REG_UNINST}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+  WriteRegDWORD HKLM "${REG_UNINST}" "NoModify" 1
+  WriteRegDWORD HKLM "${REG_UNINST}" "NoRepair" 1
 
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "EstimatedSize" "$0"
+  WriteRegDWORD HKLM "${REG_UNINST}" "EstimatedSize" "$0"
 
 SectionEnd
+
+Section "桌面快捷方式" SecDesktop
+  SetShellVarContext all
+  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+SectionEnd
+
+Section "开始菜单快捷方式" SecStartMenu
+  SetShellVarContext all
+  CreateDirectory "$SMPROGRAMS\${APP_NAME}"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\卸载${APP_NAME}.lnk" "$INSTDIR\uninstall.exe"
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "程序本体（必装）。"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "在桌面放一个快捷方式。"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "在开始菜单里放一个文件夹，里面有程序和卸载入口。"
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---------------------------------------------------------------------- 卸载
 Section "Uninstall"
 
   nsExec::Exec 'taskkill /IM "${APP_EXE}" /F'
-  nsExec::Exec 'taskkill /IM "homework-board.exe" /F'
+  nsExec::Exec 'taskkill /IM "${APP_EXE_OLD}" /F'
+  Sleep 400
 
   SetShellVarContext all
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\${APP_EXE_OLD}"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
@@ -146,7 +217,7 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APP_NAME}"
   Delete "$DESKTOP\${APP_NAME}.lnk"
 
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
+  DeleteRegKey HKLM "${REG_UNINST}"
   DeleteRegKey HKLM "Software\${APP_ID}"
 
   ; 作业数据在用户目录里，删不删问一句（静默卸载时保留）
