@@ -157,6 +157,7 @@ html[data-glass="1"] .week-col,
 html[data-glass="1"] .modal,
 html[data-glass="1"] .export-menu,
 html[data-glass="1"] .chiprow,
+html[data-glass="1"] .statusbar,
 html[data-glass="1"] .snap-row {
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
