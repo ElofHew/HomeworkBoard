@@ -1,0 +1,216 @@
+/* theme.css —— 通用工具类、全局背景、毛玻璃 */
+/* ===== 通用工具类：图标按钮、图标+文字按钮 ===== */
+.bar-ico {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.bar-ico:hover { background: var(--surface-2); color: var(--text); }
+
+.btn.with-ico,
+.mini.with-ico,
+.foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.btn.with-ico svg, .foot-btn svg { display: block; flex: none; }
+
+.foot-btn {
+  color: var(--text-2);
+  font-size: 0.82rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid transparent;
+}
+.foot-btn:hover { background: var(--surface-2); color: var(--text); }
+/* 当前就在这个子页时，把对应入口点亮 */
+.foot-btn.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+/* 导出菜单：浮在按钮上方 */
+.export-wrap { position: relative; display: inline-flex; }
+.export-menu {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  min-width: 7rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 40;
+}
+.export-menu[hidden] { display: none; }
+.export-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text);
+  font-size: 0.86rem;
+  text-align: left;
+}
+.export-menu button:hover { background: var(--surface-2); }
+
+/* 通知预设：页面内编辑态 */
+.tpl.editing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: grab;
+  padding-right: 1.1em;
+}
+.tpl .tpl-x {
+  position: absolute;
+  top: -0.55rem;
+  right: -0.55rem;
+  z-index: 2;
+  cursor: pointer;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-style: normal;
+  font-size: 0.78em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.tpl-x:hover { transform: scale(1.15); }
+.tpl-list { padding-top: 0.55rem; row-gap: 0.75rem; }
+.tpl.editing:active { cursor: grabbing; }
+.tpl.tpl-add {
+  border: 1px dashed var(--line);
+  color: var(--text-2);
+  background: transparent;
+}
+.tpl.tpl-add:hover { border-color: var(--accent); color: var(--accent); }
+.tpl-last {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+}
+.tpl-last span { flex: 1; color: var(--text-2); }
+
+/* 时点单独一行，和「截止」左对齐；功能上仍是一组可选时点 */
+.flag-line.sub-line { padding-left: 0; }
+.flag-line.sub-line .flag-label { opacity: 1; }
+
+.big-add { display: flex; align-items: center; justify-content: center; gap: 0.4em; }
+
+
+/* 关闭动效：只去动画，不影响布局 */
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+
+/* ===== 全局背景：纯色铺底，图片盖在上面 ===== */
+/* 用真实元素而不是 body::before：图片的 data URL 直接写在这个元素的 background-image 上。
+   走 CSS 自定义属性会被 Chromium 截断（约 1.9MB），2MB 以上的图就渲染不出来。 */
+#bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--app-bg, #F4F3EF);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* 深色模式把背景图整体压暗，浅色保持原样 */
+html[data-theme="dark"][data-bg="image"] #bg-layer { filter: brightness(0.52) saturate(0.92); }
+html[data-bg="image"] body { background-color: transparent; }
+/* 展示页自带图片时也压暗，避免黑板字被亮图顶掉 */
+html[data-theme="dark"][data-dsp-image="1"] .view-display { background-blend-mode: multiply; background-color: rgba(0, 0, 0, 0.55); }
+
+/* ===== 毛玻璃 ===== */
+/* 只给本身有底色和圆角的容器加玻璃；.pane / .side / .list-wrap 只是布局壳，
+   给它们加底色会多出一层直角面板，看着像画面被切开 */
+html[data-glass="1"] .bar,
+html[data-glass="1"] .preview,
+html[data-glass="1"] .flags,
+html[data-glass="1"] .setting,
+html[data-glass="1"] .stat-card,
+html[data-glass="1"] .stats-block,
+html[data-glass="1"] .week-col,
+html[data-glass="1"] .modal,
+html[data-glass="1"] .export-menu,
+html[data-glass="1"] .chiprow,
+html[data-glass="1"] .snap-row {
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  /* 先占住合成层，否则首帧只画半透明底、下一帧才补模糊 */
+  transform: translateZ(0);
+  will-change: backdrop-filter;
+  /* 底色不要渐变：从实色淡到半透明会看着像“卡一下” */
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+html[data-glass="1"] .list-wrap {
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  transform: translateZ(0);
+  will-change: backdrop-filter;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+html[data-glass="1"] .build-tools {
+  align-self: flex-start;
+  padding: 0.2rem 0.4rem;
+  border-radius: 999px;
+  backdrop-filter: blur(var(--glass-blur, 14px));
+  background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
+  transform: translateZ(0);
+  will-change: backdrop-filter;
+}
+html[data-glass="1"] .week-col.is-today {
+  background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+
+/* 玻璃下：花哨壁纸会把次要文字糊掉，提一档颜色；列表卡片比玻璃面板再亮一档 */
+html[data-glass="1"] .row-label,
+html[data-glass="1"] .range-tip,
+html[data-glass="1"] .preview-label,
+html[data-glass="1"] .list-head,
+html[data-glass="1"] .flag-label,
+html[data-glass="1"] .mark-preview,
+html[data-glass="1"] .preview-text .ph,
+html[data-glass="1"] .empty-hint {
+  color: var(--text-2);
+}
+/* 工具条按钮在玻璃胶囊里会糊成一片，换成次一级底色，边界清楚 */
+html[data-glass="1"] .build-tools .mini {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+html[data-glass="1"] .item-row { background: var(--surface-2); }
+/* 积木在玻璃行里给一圈细描边，边界才清楚（border-box，不影响尺寸） */
+html[data-glass="1"] .chip:not(.on):not(.hint):not(.slot):not(.chip-del) {
+  border: 1px solid var(--line);
+}
+
+
+/* 统计切筛选时直接换内容，不再淡入 */

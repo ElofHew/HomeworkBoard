@@ -1,0 +1,20 @@
+/* responsive.css —— 窄窗与矮屏适配（必须最后加载） */
+/* ============ 窄窗：单列排版 ============ */
+/* 放在文件末尾，才有机会盖掉前面 #build-area { flex: 1 } 之类的规则 */
+@media (max-width: 1100px) {
+  .composer {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-bottom: 1.2rem;
+  }
+  .pane { min-height: auto; }
+  .pane-compose { overflow: visible; }
+  #build-area { flex: none; min-height: auto; }
+  .side { flex: none; }
+  .list-wrap { flex: none; }
+  .list { flex: none; max-height: 45vh; }
+  .flags { flex: none; }
+  /* 单列时预览不必占满整行 */
+  .preview { flex: none; }
+}

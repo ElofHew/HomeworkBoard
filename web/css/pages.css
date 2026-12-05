@@ -1,0 +1,245 @@
+/* pages.css —— 班级通知页与设置页 */
+/* ============ 通知页 ============ */
+.page-narrow {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.15rem;
+}
+.narrow-inner { max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 0.7rem; }
+
+.notice-input {
+  width: 100%;
+  min-height: 9rem;
+  padding: 0.95rem 1.1rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.65;
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.notice-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tpl-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.tpl {
+  min-height: 2.4rem;
+  padding: 0 0.95rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--text-2);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+@media (hover: hover) {
+  .tpl:hover { background: var(--surface-2); color: var(--text); border-color: var(--line-strong); }
+}
+.tpl:active { transform: scale(0.98); }
+
+/* ============ 设置页 ============ */
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.8rem 1.05rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition: border-color 0.15s ease;
+}
+@media (hover: hover) {
+  .setting:hover { border-color: var(--line-strong); }
+}
+.setting-main { flex: 1; min-width: 0; }
+.setting-title { font-size: 0.98rem; }
+.setting-desc { font-size: 0.8rem; color: var(--text-3); margin-top: 0.2rem; line-height: 1.55; word-break: break-all; }
+.setting-group-title { font-size: 0.78rem; color: var(--text-3); padding: 0.6rem 0.2rem 0; }
+
+/* 设置：左菜单 + 右内容。底部不留边距，内容一直贴到窗口下沿 */
+.set-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.9rem 1.15rem 0;
+  max-width: 96rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-content: start;
+}
+.set-nav button {
+  text-align: left;
+  padding: 0.52rem 0.8rem;
+  border-radius: 0.7rem;
+  font-size: 0.92rem;
+  color: var(--text-2);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.set-nav button.on {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+@media (hover: hover) {
+  .set-nav button:not(.on):hover { background: var(--surface-2); }
+}
+
+.set-body {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-right: 0.25rem;
+}
+/* 每个分区最后一张卡片与窗口底边留点距离，别贴得严丝合缝 */
+.set-pane { display: flex; flex-direction: column; gap: 0.7rem; padding-bottom: 1.4rem; }
+
+.egroup {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.egroup-title {
+  font-size: 0.76rem;
+  color: var(--text-3);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.15rem;
+}
+.egroup-title .dim { font-size: 0.72rem; }
+
+.erow { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.erow.pfx { flex-wrap: wrap; }
+.erow.add { margin-top: 0.3rem; }
+.erow-list { display: flex; flex-direction: column; gap: 0.35rem; }
+
+/* 词表用标签展示，一条一行太占地方 */
+.etags { display: flex; flex-wrap: wrap; gap: 0.32rem; align-items: center; }
+.etag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.88rem;
+  padding: 0.2rem 0.25rem 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.etag-x {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.etag-x:hover { background: var(--surface-3); color: var(--danger); }
+.etag-txt {
+  font-size: 0.88rem;
+  color: var(--text);
+  padding: 0 0.1rem;
+}
+.etag-txt:hover { color: var(--accent); }
+.einput.eadd { flex: 0 1 9rem; }
+
+.einput {
+  font: inherit;
+  font-size: 0.88rem;
+  min-height: 2.05rem;
+  padding: 0 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+.einput:focus { outline: none; border-color: var(--accent); }
+.einput.w-name { flex: 0 1 11rem; }
+.einput.w-sm { flex: 0 0 4.6rem; }
+
+.esel {
+  font: inherit;
+  font-size: 0.85rem;
+  min-height: 2.05rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 0 0.3rem;
+}
+
+.ecolor {
+  width: 2.4rem;
+  height: 1.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.4rem;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.erange { flex: 0 0 9rem; accent-color: var(--accent); }
+.elabel { font-size: 0.8rem; color: var(--text-3); min-width: 3.2em; }
+
+/* 配色方案色块 */
+.swatch {
+  width: 2.1rem;
+  height: 1.6rem;
+  border-radius: 0.45rem;
+  background: var(--sw);
+  border: 2px solid transparent;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.swatch.on { border-color: var(--text); }
+.swatch:active { transform: scale(0.94); }
+
+.btn.small { min-height: 2rem; padding: 0 0.8rem; font-size: 0.85rem; }
+
+.switch {
+  flex: none;
+  width: 3.2rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  background: var(--surface-3);
+  position: relative;
+  transition: background 0.15s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(1.4rem); }

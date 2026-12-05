@@ -1,0 +1,166 @@
+/* components.css —— Toast、右上角通知卡、弹窗、背景图库 */
+/* ============ Toast / Modal ============ */
+/* 右上角通知卡（检测到新版本时用） */
+.app-notice {
+  position: fixed;
+  right: 1.25rem;
+  top: 4.2rem;
+  z-index: 92;
+  width: 20rem;
+  max-width: 82vw;
+  padding: 0.8rem 1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  cursor: pointer;
+}
+.app-notice.show { opacity: 1; transform: none; pointer-events: auto; }
+.app-notice:hover { border-color: var(--accent); }
+.app-notice-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  color: var(--text-2);
+  font-size: 1rem;
+  line-height: 1;
+}
+.app-notice-close:hover { background: var(--surface-2); color: var(--text); }
+.app-notice-title { font-size: 0.95rem; font-weight: 600; padding-right: 1.4rem; }
+.app-notice-desc { margin-top: 0.2rem; font-size: 0.82rem; color: var(--text-2); line-height: 1.4; }
+
+.toast {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 3.4rem;
+  transform: translateY(10px);
+  opacity: 0;
+  pointer-events: none;
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.72rem 1.05rem;
+  border-radius: var(--r-md);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  z-index: 90;
+  max-width: 90vw;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.toast button { color: var(--accent); font-size: 0.9rem; font-weight: 500; }
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 1rem;
+  animation: maskIn 0.16s ease-out both;
+}
+
+.modal {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 1.25rem;
+  width: min(28rem, 100%);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  animation: modalIn 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes maskIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.modal h3 { margin: 0; font-size: 1.1rem; font-weight: 500; }
+.modal p { margin: 0; font-size: 0.9rem; color: var(--text-2); line-height: 1.6; }
+.modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.modal-actions .btn { flex: none; }
+
+/* 背景图选择器：三列等尺寸缩略图，不显示文件名 */
+.modal.wide { width: min(46rem, 100%); }
+.bg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding: 0.2rem;
+}
+.bg-cell {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background-color: var(--surface-2);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.1s ease;
+}
+.bg-cell.on { box-shadow: 0 0 0 3px var(--accent); }
+.bg-cell:active { transform: scale(0.98); }
+/* 编辑态：整张图盖一层很淡的灰 + 中间红叉，点哪儿都是删除 */
+.bg-del-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(20, 20, 20, 0.28);
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bg-del-mask svg { display: block; filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95)); }
+.bg-cell.bg-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border: 1px dashed var(--line-strong);
+  background-color: transparent;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.bg-cell.bg-add:hover { border-color: var(--accent); color: var(--accent); }
+.bg-empty { grid-column: 1 / -1; padding: 1.2rem 0.5rem; text-align: center; font-size: 0.88rem; }
+
+.pin-dots { display: flex; gap: 0.7rem; justify-content: center; padding: 0.4rem 0; }
+.pin-dot {
+  width: 0.85rem; height: 0.85rem; border-radius: 50%;
+  background: var(--surface-3);
+}
+.pin-dot.on { background: var(--accent); }
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+.pin-pad .key { min-height: 3rem; font-size: 1.2rem; }
+
+.file-notice { padding: 4rem 2rem; text-align: center; color: var(--text); }
+.file-notice h1 { font-size: 1.4rem; font-weight: 500; }
+.file-notice p { color: var(--text-2); font-size: 0.95rem; line-height: 1.8; }

@@ -1,0 +1,146 @@
+/* base.css —— 基础变量、全局基础样式、通用顶栏 */
+/* ============ 基础变量：浅色 / 深色 ============ */
+:root {
+  --bg: #F4F3EF;
+  --surface: #FFFFFF;
+  --surface-2: #EFEDE7;
+  --surface-3: #E6E4DC;
+  --text: #1A1A18;
+  --text-2: #575653;
+  --text-3: #8C8A83;
+  --line: rgba(0, 0, 0, 0.10);
+  --line-strong: rgba(0, 0, 0, 0.18);
+  --accent: #185FA5;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #E6F1FB;
+  --warn-fg: #7A4A00;
+  --warn-bg: #FBEFD8;
+  --danger: #B02A2A;
+  --ok: #2E6B1E;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --tap: 3rem;
+  --font-default: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* 造句积木配色：行为 / 材料 / 补充 / 范围 / 自定义 */
+  --blk-action: #2C7BC9;   --blk-action-soft: #E4EFFA;
+  --blk-material: #2E7D53; --blk-material-soft: #E4F2EA;
+  --blk-extra: #B7791F;    --blk-extra-soft: #FAEFDC;
+  --blk-range: #6C5CE7;    --blk-range-soft: #EDEAFD;
+  --blk-custom: #6B6B66;   --blk-custom-soft: #F3F2EE;
+  --blk-ink: #FFFFFF;
+}
+
+[data-theme="dark"] {
+  --bg: #14151A;
+  --surface: #1D1F26;
+  --surface-2: #262931;
+  --surface-3: #30343E;
+  --text: #EFF0F2;
+  --text-2: #ADB0B8;
+  --text-3: #7A7E88;
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.20);
+  --accent: #4E9BE8;
+  --accent-fg: #08131F;
+  --accent-soft: #16283C;
+  --warn-fg: #F0C070;
+  --warn-bg: #2E2517;
+  --danger: #E37A7A;
+  --ok: #9BD07A;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  --blk-action: #6FB0EE;   --blk-action-soft: #16283C;
+  --blk-material: #7BC79E; --blk-material-soft: #14291F;
+  --blk-extra: #E0A23C;    --blk-extra-soft: #2E2413;
+  --blk-range: #A99BF5;    --blk-range-soft: #221E3A;
+  --blk-custom: #B9B7AF;   --blk-custom-soft: #2A2A26;
+  --blk-ink: #10131A;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  /* 整页缩放：设置里的「界面缩放」改的是 --ui-scale */
+  /* 按视口宽度长：1080p 约 17px、1440p 约 23px、4K 约 32px，再用 --ui-scale 微调 */
+  font-size: calc(clamp(15px, 0.9vw, 32px) * var(--ui-scale, 1));
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  /* 自定义字体在「设置 → 界面」里设，写进 --app-font；没设就用默认字体栈 */
+  font-family: var(--app-font, var(--font-default));
+  line-height: 1.45;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  overflow: hidden;
+}
+
+input, textarea { user-select: text; -webkit-user-select: text; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app { height: 100vh; display: flex; flex-direction: column; }
+
+.dim { color: var(--text-3); }
+
+/* ============ 通用顶栏 ============ */
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1.15rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+}
+
+.bar-title {
+  font-size: 1.15rem;
+  font-weight: 500;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.bar-sub { font-size: 0.85rem; color: var(--text-3); font-weight: 400; }
+.bar-spacer { flex: 1; }
+
+.btn {
+  min-height: var(--tap);
+  padding: 0 1.1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: background 0.12s, border-color 0.12s, transform 0.06s;
+}
+
+.btn:active { transform: scale(0.97); background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 500; }
+.btn.primary:active { background: var(--accent); opacity: 0.9; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+.btn.danger { color: var(--danger); border-color: var(--line-strong); }
+.btn:disabled { opacity: 0.35; cursor: default; }
