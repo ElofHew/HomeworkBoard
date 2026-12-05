@@ -252,32 +252,38 @@ export function toggleTheme() {
   return next;
 }
 
-/** 全局背景：纯色 / 图片（读成 data URL 塞进 CSS） */
+/**
+ * 全局背景：纯色 / 图片。
+ * 图片的 data URL 直接写到 #bg-layer 的 background-image 上——不能走 CSS 自定义属性，
+ * Chromium 会把超长的变量值截断（约 1.9MB），2MB 以上的图就渲染不出来、回退成纯色。
+ */
 export async function applyBackground() {
   const b = state().settings.background || {};
   const root = document.documentElement;
+  const layer = document.getElementById('bg-layer');
   const fallback = themeName() === 'dark' ? '#14151A' : '#F4F3EF';
   root.style.setProperty('--app-bg', b.color || fallback);
 
-  if (b.kind === 'image' && b.image) {
-    const url = await loadBackground(b.image);
-    if (url) {
-      root.dataset.bg = 'image';
-      root.style.setProperty('--app-bg-image', `url("${url}")`);
-      root.style.setProperty('--app-bg-fit', b.fit || 'cover');
-      return;
-    }
+  const url = b.kind === 'image' && b.image ? await loadBackground(b.image) : '';
+  if (!layer) return;
+  if (url) {
+    root.dataset.bg = 'image';
+    layer.style.backgroundImage = `url("${url}")`;
+    layer.style.backgroundSize = b.fit || 'cover';
+  } else {
+    root.dataset.bg = 'color';
+    layer.style.backgroundImage = '';
   }
-  root.dataset.bg = 'color';
-  root.style.removeProperty('--app-bg-image');
 }
 
-/** 展示屏背景：跟随全局就留空，让 body 的层透出来 */
+/** 展示页背景：跟随全局就留空，让底下的层透出来；独立图片同样直接写在元素上 */
 export async function applyDisplayBackground() {
   const root = document.documentElement;
   const d = state().settings.display;
+  const el = document.querySelector('.view-display');
   delete root.dataset.dspImage;
-  root.style.removeProperty('--dsp-bg-image');
+  if (el) el.style.backgroundImage = '';
+
   if (d.bgMode === 'color') {
     root.style.setProperty('--dsp-bg-color', d.bg || (themeName() === 'dark' ? '#14151A' : '#F4F3EF'));
   } else if (d.bgMode === 'image' && d.bgImage) {
@@ -285,14 +291,16 @@ export async function applyDisplayBackground() {
     root.style.setProperty('--dsp-bg-color', 'transparent');
     if (url) {
       root.dataset.dspImage = '1';
-      root.style.setProperty('--dsp-bg-image', `url("${url}")`);
-      root.style.setProperty('--dsp-bg-fit', d.bgFit || 'cover');
+      const target = document.querySelector('.view-display');
+      if (target) {
+        target.style.backgroundImage = `url("${url}")`;
+        target.style.backgroundSize = d.bgFit || 'cover';
+      }
     }
     return;
   } else {
     root.style.setProperty('--dsp-bg-color', 'transparent');
   }
-  root.style.removeProperty('--dsp-bg-image');
 }
 
 export function applyTheme() {

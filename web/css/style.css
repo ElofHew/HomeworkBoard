@@ -1300,6 +1300,18 @@ button {
 }
 .bg-cell.on { box-shadow: 0 0 0 3px var(--accent); }
 .bg-cell:active { transform: scale(0.98); }
+/* 编辑态：整张图盖一层半透明红 + 中间红叉，点哪儿都是删除 */
+.bg-del-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(176, 42, 42, 0.42);
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bg-del-mask svg { display: block; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 .bg-cell.bg-add {
   display: flex;
   flex-direction: column;
@@ -1312,24 +1324,6 @@ button {
   font-size: 0.85rem;
 }
 .bg-cell.bg-add:hover { border-color: var(--accent); color: var(--accent); }
-.bg-x {
-  position: absolute;
-  top: -0.35rem;
-  right: -0.35rem;
-  z-index: 2;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--danger);
-  color: #fff;
-  font-size: 0.85rem;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-.bg-x:hover { transform: scale(1.12); }
 .bg-empty { grid-column: 1 / -1; padding: 1.2rem 0.5rem; text-align: center; font-size: 0.88rem; }
 
 .pin-dots { display: flex; gap: 0.7rem; justify-content: center; padding: 0.4rem 0; }
@@ -2138,19 +2132,19 @@ input[readonly], select[disabled] { opacity: 0.75; cursor: default; }
 
 
 /* ===== 全局背景：纯色铺底，图片盖在上面 ===== */
-body::before {
-  content: '';
+/* 用真实元素而不是 body::before：图片的 data URL 直接写在这个元素的 background-image 上。
+   走 CSS 自定义属性会被 Chromium 截断（约 1.9MB），2MB 以上的图就渲染不出来。 */
+#bg-layer {
   position: fixed;
   inset: 0;
   z-index: -1;
   background-color: var(--app-bg, #F4F3EF);
-  background-image: var(--app-bg-image, none);
-  background-size: var(--app-bg-fit, cover);
+  background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 /* 深色模式把背景图整体压暗，浅色保持原样 */
-html[data-theme="dark"][data-bg="image"] body::before { filter: brightness(0.52) saturate(0.92); }
+html[data-theme="dark"][data-bg="image"] #bg-layer { filter: brightness(0.52) saturate(0.92); }
 html[data-bg="image"] body { background-color: transparent; }
 /* 展示页自带图片时也压暗，避免黑板字被亮图顶掉 */
 html[data-theme="dark"][data-dsp-image="1"] .view-display { background-blend-mode: multiply; background-color: rgba(0, 0, 0, 0.55); }

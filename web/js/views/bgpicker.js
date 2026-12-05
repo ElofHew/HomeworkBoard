@@ -1,7 +1,8 @@
 /**
  * 背景图选择器：设置里「外观 → 背景」和「展示页 → 独立图片」共用。
  * 弹窗里只显示等尺寸缩略图（不显示文件名），点一下选中、底部「应用」生效；
- * 「编辑」后每张右上角出现红叉可删除；列表末尾的虚线「添加」再导入一张。
+ * 「编辑」后整张图盖一层半透明红色 + 中间红叉，这时点整张图就是删除，
+ * 也不能再选中/应用；列表末尾的虚线「添加」再导入一张。
  */
 import { listBackgrounds, loadBackground, pickBackground, deleteBackground } from '../storage.js';
 import { state, save, applyBackground, applyDisplayBackground } from '../state.js';
@@ -17,12 +18,16 @@ function shrink(url, maxW = 360) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, maxW / (img.width || 1));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.width * k));
-      c.height = Math.max(1, Math.round(img.height * k));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.72));
+      try {
+        const k = Math.min(1, maxW / (img.width || 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      } catch {
+        resolve(url); // 缩不了就直接用原图，CSS 会 cover
+      }
     };
     img.onerror = () => resolve('');
     img.src = url;
@@ -81,11 +86,13 @@ export function openBgPicker({ title = '背景图', current = '', onApply }) {
       box.classList.add('wide');
       const grid = box.querySelector('#bg-grid');
       const editBtn = box.querySelector('[data-k="edit"]');
+      const okBtn = box.querySelector('[data-k="ok"]');
 
       const paint = () => {
         const mine = token;
-        const cells = files.map((f) => `<div class="bg-cell${f.name === selected ? ' on' : ''}" data-bg="${esc(f.name)}" role="button">
-            ${editing ? `<button class="bg-x" data-bg-del="${esc(f.name)}" title="删掉这张">×</button>` : ''}
+        const cells = files.map((f) => `<div class="bg-cell${f.name === selected && !editing ? ' on' : ''}${editing ? ' is-del' : ''}"
+              data-bg="${esc(f.name)}" role="button">
+            ${editing ? `<span class="bg-del-mask">${icon('close', '2.2rem')}</span>` : ''}
           </div>`).join('');
         const add = `<button class="bg-cell bg-add" data-bg-add title="导入一张新图片">${icon('plus', '1.5em')}<span>添加</span></button>`;
         grid.innerHTML = (files.length ? cells : '<div class="bg-empty dim">还没有背景图，点下面的「添加」导入一张</div>') + add;
@@ -97,53 +104,55 @@ export function openBgPicker({ title = '背景图', current = '', onApply }) {
           const cell = grid.querySelector(`[data-bg="${CSS.escape(f.name)}"]`);
           if (cell && url) cell.style.backgroundImage = `url("${url}")`;
         });
+
+        editBtn.textContent = editing ? '完成' : '编辑';
+        okBtn.disabled = editing;
+        okBtn.title = editing ? '编辑时不能应用，先点「完成」' : '';
       };
 
-      const reload = async (keepSelected) => {
+      const reload = async () => {
         token += 1;
         const list = await listBackgrounds();
         files = (list || []).slice().sort((a, b) => (b.stamp || 0) - (a.stamp || 0));
-        if (!keepSelected && !files.some((f) => f.name === selected)) selected = '';
+        if (!files.some((f) => f.name === selected)) selected = '';
         paint();
       };
 
-      reload(true);
+      const remove = async (name) => {
+        await deleteBackground(name);
+        thumbs.delete(name);
+        if (selected === name) selected = '';
+        const used = clearRefs(name);
+        await reload();
+        if (used) toast('这张正在用，已经改回纯色');
+      };
+
+      reload();
 
       grid.addEventListener('click', async (e) => {
-        // 叉号在缩略图里面，必须先判，否则会被选中逻辑吃掉
-        const del = e.target.closest('[data-bg-del]');
-        if (del) {
-          e.stopPropagation();
-          const name = del.dataset.bgDel;
-          await deleteBackground(name);
-          thumbs.delete(name);
-          if (selected === name) selected = '';
-          const used = clearRefs(name);
-          await reload(true);
-          if (used) toast('这张正在用，已经改回纯色');
-          return;
-        }
         if (e.target.closest('[data-bg-add]')) {
           const name = await pickBackground();
           if (!name) { toast('已取消'); return; }
           selected = name;
-          await reload(true);
-          toast('已导入，点「应用」换上');
+          await reload();
+          toast(editing ? '已导入，点「完成」后再应用' : '已导入，点「应用」换上');
           return;
         }
         const cell = e.target.closest('[data-bg]');
         if (!cell) return;
+        // 编辑态：点整张图就是删除，不选也不应用
+        if (editing) { await remove(cell.dataset.bg); return; }
         selected = cell.dataset.bg;
         grid.querySelectorAll('[data-bg]').forEach((c) => c.classList.toggle('on', c === cell));
       });
 
       editBtn.onclick = () => {
         editing = !editing;
-        editBtn.textContent = editing ? '完成' : '编辑';
         paint();
       };
       box.querySelector('[data-k="cancel"]').onclick = () => close();
-      box.querySelector('[data-k="ok"]').onclick = () => {
+      okBtn.onclick = () => {
+        if (editing) { toast('先点「完成」退出编辑'); return; }
         if (!selected) { toast('先点一张图'); return; }
         close();
         onApply(selected);

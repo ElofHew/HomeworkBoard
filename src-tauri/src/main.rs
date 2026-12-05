@@ -569,7 +569,9 @@ fn delete_background(app: AppHandle, name: String) -> Result<(), String> {
     }
 }
 
-/// 把背景图读成 data URL，前端直接塞进 CSS
+/// 把背景图读成 data URL，前端直接写到元素的 background-image 上
+/// （不能塞进 CSS 自定义属性：Chromium 会把超长的变量值截断，约 1.9MB，
+///  2MB 以上的图会渲染不出来、回退成纯色）
 #[tauri::command]
 fn load_background(app: AppHandle, name: String) -> Result<String, String> {
     let safe: String = name
