@@ -15,9 +15,46 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip,
+  exportDataZip, importDataZip, openUrl,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
+
+/** 作者的 GitHub 头像；每次打开设置页都重新取一次 */
+const AVATAR_URL = 'https://avatars.githubusercontent.com/u/178002520?v=4';
+const AVATAR_TIMEOUT = 10000;
+
+/**
+ * 关于页头像：先摆默认图标，10 秒内图片加载出来就换成真头像，
+ * 加载失败或超时本次就一直是默认图标。
+ */
+function mountAvatar() {
+  const box = rootEl?.querySelector('#about-avatar');
+  if (!box) return;
+  box.innerHTML = icon('avatar', '100%');
+
+  const img = new Image();
+  let settled = false;
+  const timer = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    img.src = '';
+  }, AVATAR_TIMEOUT);
+
+  img.onload = () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    img.className = 'about-avatar-img';
+    box.innerHTML = '';
+    box.appendChild(img);
+  };
+  img.onerror = () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+  };
+  img.src = AVATAR_URL;
+}
 
 let rootEl = null;
 let section = 'look';
@@ -507,12 +544,42 @@ function dataSection() {
 
 function aboutSection() {
   return `
-    ${group('关于', '', `
+    ${group('版本', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title" id="about-title">班级作业板</div>
-          <div class="setting-desc">本机应用，不联网、不上传任何数据。数据以 JSON 存在数据目录里，直接拷走就能备份。</div>
+          <div class="setting-desc" id="about-ver">读取中…</div>
         </div>
+      </div>`)}
+    ${group('作者', '', `
+      <div class="setting">
+        <div class="about-avatar" id="about-avatar">${icon('avatar', '100%')}</div>
+        <div class="setting-main">
+          <div class="setting-title">ElofHew（Dan_Evan）</div>
+          <div class="setting-desc">项目作者</div>
+        </div>
+      </div>`)}
+    ${group('项目', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">班级作业板</div>
+          <div class="setting-desc about-desc">一个用于教室大屏电脑的作业展示前端项目，用于课代表布置作业并展示到大屏，也可用于班长发布班级通知。
+基于 Tauri 框架，使用 Rust + 前端技术，运行时使用系统 Webview 渲染。
+仅支持 Windows 10 及以上。（应该也没有教室电脑是 Mac 或 Linux 发行版吧……）</div>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">开源协议</div>
+          <div class="setting-desc">MIT LICENSE</div>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">源码</div>
+          <div class="setting-desc">github.com/ElofHew/HomeworkBoard</div>
+        </div>
+        <button class="btn with-ico" data-act="gh">${icon('github', '1.15em')}<span>GitHub项目仓库</span></button>
       </div>`)}
     ${group('快捷键', '', `
       <div class="setting">
@@ -598,6 +665,8 @@ export function render(root) {
     if (btn) btn.classList.toggle('on', !!info.autostart);
     const title = root.querySelector('#about-title');
     if (title) title.textContent = `班级作业板 ${prettyVersion(info.version)}`;
+    const ver = root.querySelector('#about-ver');
+    if (ver) ver.textContent = `Tauri ${info.tauri} · Windows 桌面应用`;
   });
   dataStats().then((st) => {
     const el = root.querySelector('#data-stats');
@@ -609,6 +678,7 @@ export function render(root) {
   });
 
   refreshSnaps();
+  mountAvatar();
 }
 
 /** 快照列表与说明：设置里改保留天数后也要重画一遍 */
@@ -1079,6 +1149,14 @@ export function onClick(e) {
     save();
     applyBackground();
     later(() => rerender(['look']));
+    return;
+  }
+
+  const gh = e.target.closest('[data-act="gh"]');
+  if (gh) {
+    openUrl('https://github.com/ElofHew/HomeworkBoard').then((ok) => {
+      if (!ok) toast('打不开浏览器');
+    });
     return;
   }
 

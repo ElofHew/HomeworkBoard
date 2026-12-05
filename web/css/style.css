@@ -1808,6 +1808,24 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 .snap-row .dim { flex: 1; }
 
 
+/* 关于页：作者头像（默认图标或 GitHub 头像）与多行描述 */
+.about-avatar {
+  flex: none;
+  width: 4.2rem;
+  height: 4.2rem;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.about-avatar svg { width: 62%; height: 62%; display: block; }
+.about-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.about-desc { white-space: pre-line; }
+
 /* 设置页搜索 */
 .set-search {
   width: 12rem;

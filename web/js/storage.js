@@ -125,6 +125,16 @@ export async function openDataDir() {
   }
 }
 
+/** 用系统默认浏览器打开一个网页 */
+export async function openUrl(url) {
+  try {
+    await core.invoke('open_url', { url });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function appInfo() {
   try {
     return await core.invoke('app_info');

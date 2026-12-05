@@ -779,6 +779,20 @@ fn open_data_dir(app: AppHandle) -> Result<String, String> {
     Ok(shown)
 }
 
+/// 用系统默认浏览器打开一个网页（关于页的仓库按钮用）
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let u = url.trim();
+    if !u.starts_with("https://") || u.chars().any(|c| c.is_whitespace() || c == '"') {
+        return Err("只允许打开 https 网页链接".into());
+    }
+    std::process::Command::new("explorer")
+        .arg(u)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn data_path(app: AppHandle) -> Result<String, String> {
     Ok(data_dir(&app)?.to_string_lossy().into_owned())
@@ -862,6 +876,7 @@ fn main() {
             read_snapshot,
             open_data_dir,
             data_path,
+            open_url,
             set_awake,
             set_fullscreen,
             set_autostart,
