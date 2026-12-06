@@ -129,7 +129,7 @@ function editCustom(tk) {
       const ta = box.querySelector('#tok-input');
       setTimeout(() => { ta.focus(); ta.select(); }, 30);
       const commit = () => {
-        const v = ta.value.trim();
+        const v = ta.value.replace(/[\r\n]+/g, ' ').trim();
         close();
         if (!v) { dropToken(tk.id); return; }
         tk.text = v;
@@ -137,6 +137,11 @@ function editCustom(tk) {
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
       box.querySelector('[data-k="del"]').onclick = () => { close(); dropToken(tk.id); };
+      ta.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        commit();
+      });
       box.querySelector('[data-k="cancel"]').onclick = () => close();
     }
   );
@@ -277,6 +282,11 @@ function templateModal() {
       });
       box.querySelector('[data-k="close"]').onclick = () => close();
       setTimeout(() => box.querySelector('#tpl-name')?.focus(), 30);
+      box.querySelector('#tpl-name')?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        box.querySelector('[data-k="save"]')?.click();
+      });
     }
   );
 }
@@ -310,6 +320,11 @@ function addPresetModal() {
       const inp = box.querySelector('#preset-name');
       let cat = 'actions';
       setTimeout(() => inp.focus(), 30);
+      inp.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        commit();
+      });
       box.addEventListener('click', (e) => {
         const b = e.target.closest('[data-cat]');
         if (!b) return;
@@ -477,9 +492,19 @@ export function render(root) {
   ma.hidden = !manual;
   root.querySelector('#build-area').hidden = manual;
   root.querySelector('#manual-input')?.addEventListener('input', (e) => {
-    manualText = e.target.value;
+    // 单行输入：粘贴进来的换行也压掉
+    const v = e.target.value.replace(/[\r\n]+/g, ' ');
+    if (v !== e.target.value) e.target.value = v;
+    manualText = v;
     syncEstimate();
     syncAddBtn();
+  });
+  // 输入框里不许换行：回车直接加入/保存
+  root.querySelector('#manual-input')?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!manualText.trim()) return;
+    addCurrent();
   });
   bindFlags();
   syncCount();
@@ -842,7 +867,7 @@ function addCustom() {
       const ta = box.querySelector('#custom-input');
       setTimeout(() => ta.focus(), 30);
       const commit = () => {
-        const v = ta.value.trim();
+        const v = ta.value.replace(/[\r\n]+/g, ' ').trim();
         close();
         if (!v) return;
         if (!pushToken(draft, 'custom', v)) { toast(`一条最多 ${LIMITS.tokensPerItem} 块`); return; }
@@ -851,7 +876,9 @@ function addCustom() {
       box.querySelector('[data-k="ok"]').onclick = commit;
       box.querySelector('[data-k="cancel"]').onclick = () => close();
       ta.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit();
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        commit();
       });
     }
   );
