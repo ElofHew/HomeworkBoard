@@ -38,21 +38,21 @@ export function partsOf(draft) {
   ));
 }
 
-/** 结尾是字母/数字 */
-const LATIN_END = /[A-Za-z0-9]$/;
-/** 开头是字母/数字 */
+/** 块的开头是不是字母/数字 */
 const LATIN_HEAD = /^[A-Za-z0-9]/;
 
 export function buildText(draft) {
-  // 块与块直接相连，只有「字母/数字接字母/数字」才补一个空格（如 P45 T12）；
-  // 设置里可以整体关掉。块内部自带的空格（「Unit 」）照旧保留。
-  const gap = editor().spaceLatin !== false;
+  // 规则：块的第一字是字母/数字时，在它前面补一个空格和前一块隔开（第一个块不用）；
+  // 只管范围块还是所有块，看设置里的 spaceScope。块内部自带的空格照旧保留。
+  const cfg = editor();
+  const on = cfg.spaceLatin !== false;
+  const allBlocks = cfg.spaceScope === 'all';
   let out = '';
   for (const p of partsOf(draft)) {
     if (p.empty) continue;
     const t = String(p.text || '').trim();
     if (!t) continue;
-    if (out && gap && LATIN_END.test(out) && LATIN_HEAD.test(t)) out += ' ';
+    if (out && on && LATIN_HEAD.test(t) && (allBlocks || p.kind === 'range')) out += ' ';
     out += t;
   }
   return out;

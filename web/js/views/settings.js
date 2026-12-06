@@ -352,9 +352,16 @@ function editorSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">非中文字符自动加空格</div>
-          <div class="setting-desc">相邻两块都是字母或数字时补一个空格，如「P45 T12」；关掉就完全不加</div>
+          <div class="setting-desc">块以字母或数字开头时，和前面隔开一个空格</div>
         </div>
         <button class="switch ${editor().spaceLatin === false ? '' : 'on'}" id="space-latin"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">应用范围</span>
+        <div class="seg">
+          <button data-space-scope="range" class="${editor().spaceScope === 'all' ? '' : 'on'}">只范围块</button>
+          <button data-space-scope="all" class="${editor().spaceScope === 'all' ? 'on' : ''}">所有块</button>
+        </div>
       </div>`)}
     <div class="erow add">
       <button class="btn" data-act="editor-reset">恢复默认积木</button>
@@ -1056,6 +1063,15 @@ export function onClick(e) {
       void pane.offsetWidth;
       pane.classList.add('pane-in');
     }
+    return;
+  }
+
+  const scopeBtn = e.target.closest('[data-space-scope]');
+  if (scopeBtn) {
+    const v = scopeBtn.dataset.spaceScope === 'all' ? 'all' : 'range';
+    editor().spaceScope = v;
+    save();
+    rootEl.querySelectorAll('[data-space-scope]').forEach((b) => b.classList.toggle('on', b === scopeBtn));
     return;
   }
 
