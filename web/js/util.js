@@ -69,6 +69,8 @@ const NO_SPACE_AFTER = /[“‘（【《]$/;
 export function needsSpace(prev, next) {
   if (!prev || !next) return false;
   if (NO_SPACE_BEFORE.test(next) || NO_SPACE_AFTER.test(prev.slice(-1))) return false;
+  // 中文接中文、中文标点都不加空格，只有拉丁字母与数字才和前文隔开
+  if (CJK_HEAD.test(next)) return false;
   return !(CJK_END.test(prev) && CJK_HEAD.test(next));
 }
 

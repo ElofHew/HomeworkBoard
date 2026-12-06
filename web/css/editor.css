@@ -150,6 +150,7 @@
   word-break: break-word;
 }
 
+.preview-text .tok:first-child { margin-left: 0; }
 .preview-text .ph { color: var(--text-3); font-weight: 400; font-size: 1.1rem; }
 .preview-text mark {
   background: var(--accent-soft);
@@ -160,9 +161,11 @@
 }
 
 /* 预览里的每一块积木：和左边积木行同色，一眼看出句子是怎么拼的 */
+/* 块与块之间一律用同一个小间距，不靠塞空格字符 */
 .preview-text .tok {
   border-radius: 0.26em;
   padding: 0 0.16em;
+  margin: 0 0.12em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }

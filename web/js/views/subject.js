@@ -172,10 +172,8 @@ function previewHTML() {
   const parts = partsOf(draft);
   if (!parts.length) return '<span class="ph">点上面的积木搭一句</span>';
   let out = '';
-  let prev = '';
   for (const p of parts) {
     const text = String(p.text || '').trim();
-    if (prev && needsSpace(prev, text)) out += ' ';
     const cls = ['tok'];
     if (p.empty) cls.push('is-empty');
     if (rangeActive && selTok === p.id) cls.push('is-sel');
@@ -184,7 +182,6 @@ function previewHTML() {
     const style = p.kind === 'range' ? '' : `style="color:${ink.ink};background:${ink.soft}"`;
     out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" draggable="true" ${style}
       >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
-    if (!p.empty) prev = text;
   }
   return out;
 }
