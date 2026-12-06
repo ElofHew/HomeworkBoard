@@ -47,7 +47,7 @@ export function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '', startHidden: false },
+      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '', startHidden: false, hotkey: true },
       display: { scale: 1, showMinutes: true, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       motion: true,

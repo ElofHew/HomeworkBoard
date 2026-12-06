@@ -798,6 +798,37 @@ fn start_hidden(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// 全局快捷键 Ctrl+Alt+H
+fn hotkey_short() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyH)
+}
+
+/// 快捷键是否启用：读 app.json 的 ui.hotkey，读不到就当作开
+fn hotkey_enabled(dir: &Path) -> bool {
+    read_json(&dir.join("app.json"))
+        .and_then(|c| c.get("settings").and_then(|s| s.get("ui")).and_then(|u| u.get("hotkey")).cloned())
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true)
+}
+
+#[tauri::command]
+fn set_hotkey(app: AppHandle, on: bool) -> Result<bool, String> {
+    let gs = app.global_shortcut();
+    let sc = hotkey_short();
+    // 先注销再注册，避免重复注册报错
+    let _ = gs.unregister(sc);
+    if on {
+        gs.on_shortcut(sc, move |app, _s, ev| {
+            if ev.state() == ShortcutState::Pressed {
+                reveal(app, false);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    *app.state::<SelfCheck>().hotkey.lock().unwrap() = on;
+    Ok(on)
+}
+
 #[tauri::command]
 fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
     let al = app.autolaunch();
@@ -870,6 +901,7 @@ fn main() {
             set_awake,
             set_fullscreen,
             set_autostart,
+            set_hotkey,
             autostart_enabled,
             app_info
         ])
@@ -932,16 +964,17 @@ fn main() {
 
             *app.state::<SelfCheck>().tray.lock().unwrap() = tray_ok;
 
-            /* 全局热键 Ctrl+Alt+H */
-            let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyH);
-            let hotkey_ok = handle
-                .global_shortcut()
-                .on_shortcut(shortcut, move |app, _s, ev| {
-                    if ev.state() == ShortcutState::Pressed {
-                        reveal(app, false);
-                    }
-                })
-                .is_ok();
+            /* 全局热键 Ctrl+Alt+H（设置里关掉就不注册） */
+            let hotkey_on = hotkey_enabled(&data_dir(&handle).unwrap_or_default());
+            let hotkey_ok = hotkey_on
+                && handle
+                    .global_shortcut()
+                    .on_shortcut(hotkey_short(), move |app, _s, ev| {
+                        if ev.state() == ShortcutState::Pressed {
+                            reveal(app, false);
+                        }
+                    })
+                    .is_ok();
             *app.state::<SelfCheck>().hotkey.lock().unwrap() = hotkey_ok;
 
             /* 开机自启拉起时：按设置决定显示主页还是缩到托盘。

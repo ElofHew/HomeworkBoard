@@ -15,7 +15,7 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip, openUrl,
+  exportDataZip, importDataZip, setHotkey, openUrl,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
 import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
@@ -620,6 +620,7 @@ function aboutSection() {
           <div class="setting-title">Ctrl + Alt + H</div>
           <div class="setting-desc">随时叫到最前面；关窗只是缩到托盘，退出在托盘菜单</div>
         </div>
+        <button class="switch ${state().settings.ui.hotkey === false ? '' : 'on'}" id="hotkey-on"></button>
       </div>`)}`;
 }
 
@@ -1047,6 +1048,15 @@ export function onClick(e) {
       void pane.offsetWidth;
       pane.classList.add('pane-in');
     }
+    return;
+  }
+
+  const hk = e.target.closest('#hotkey-on');
+  if (hk) {
+    const next = !hk.classList.contains('on');
+    hk.classList.toggle('on', next);
+    setSetting('ui', { ...state().settings.ui, hotkey: next });
+    setHotkey(next);
     return;
   }
 

@@ -211,6 +211,14 @@ export async function clearAll() {
   try { return await core.invoke('clear_all'); } catch { return ''; }
 }
 
+export async function setHotkey(on) {
+  try {
+    return await core.invoke('set_hotkey', { on });
+  } catch (e) {
+    return !on;
+  }
+}
+
 export async function setAutostart(on) {
   try {
     return await core.invoke('set_autostart', { on });
