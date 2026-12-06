@@ -50,6 +50,7 @@ export function vernameOf(version) {
   const core = `${p.major}.${p.minor}`;
   if (p.stage === 1) return `Alpha ${core}`;
   if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'} ${core}`;
+  if (p.pre === 'stable') return `Stable ${core}`;
   return core;
 }
 
@@ -59,6 +60,7 @@ export function tagOf(version) {
   const core = `${p.major}.${p.minor}`;
   if (p.stage === 1) return `Alpha-${core}`;
   if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'}-${core}`;
+  if (p.pre === 'stable') return `V${core}`;
   return core;
 }
 

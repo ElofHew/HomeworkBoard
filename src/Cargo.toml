@@ -1,6 +1,6 @@
 [package]
 name = "homework-board"
-version = "1.7.0-beta.1"
+version = "2.0.0-stable"
 description = "班级作业板"
 authors = ["ElofHew"]
 license = "MIT"
