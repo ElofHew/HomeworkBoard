@@ -214,6 +214,18 @@ HomeworkBoard/
 }
 ```
 
+### 文件属性（exe / 安装包）
+
+Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
+
+| 字段 | 来源 |
+|---|---|
+| 公司 / 版权 | `tauri.conf.json` 的 `bundle.publisher` / `bundle.copyright` |
+| 产品名 / 文件说明 | `productName`（exe 内部名，保持 `HomeworkBoard`） |
+| 安装包的说明与产品名 | `installer.nsi` 里的 `APP_NAME` / `VIAddVersionKey` |
+
+`Cargo.toml` 里的 `authors` / `license` 只是元数据，不写进 exe 资源。
+
 程序启动 3 秒后（或设置页点「检测更新」时）拉
 `https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json`，
 **只比 `vercode`**：远程比本地大就在右上角弹通知，点击打开 `releases/tag/<tag>`。不做下载与静默安装。
