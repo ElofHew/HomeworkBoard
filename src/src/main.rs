@@ -321,6 +321,10 @@ fn zip_dir(dir: &Path, out: &Path) -> Result<(), String> {
             let p = e.path();
             let rel = p.strip_prefix(base).map_err(|x| x.to_string())?;
             let name = rel.to_string_lossy().replace('\\', "/");
+            // 导出物、旧备份、导入暂存都不进包，不然包越滚越大
+            if matches!(name.as_str(), "exports" | "backups" | "import-tmp") {
+                continue;
+            }
             if p.is_dir() {
                 zw.add_directory(format!("{name}/"), *opts).map_err(|x| x.to_string())?;
                 walk(base, &p, zw, opts)?;
@@ -351,10 +355,11 @@ fn export_data_zip(app: AppHandle) -> Result<String, String> {
         .save_file();
     let Some(target) = target else { return Ok(String::new()) };
 
-    let tmp = dir.join("board-export.zip");
+    let tmp = std::env::temp_dir().join(format!("homework-board-export-{}.zip", std::process::id()));
     zip_dir(&dir, &tmp)?;
-    fs::copy(&tmp, &target).map_err(|e| e.to_string())?;
+    let copied = fs::copy(&tmp, &target);
     let _ = fs::remove_file(&tmp);
+    copied.map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
 }
 
@@ -372,6 +377,15 @@ fn apply_data_zip(dir: &Path, src: &Path) -> Result<(), String> {
         // 只接受本版本导出的包（根目录必须有 app.json），别的 zip 一律不解
         if !staging.join("app.json").exists() {
             return Err("这个压缩包里没有 app.json，不是本版本的数据包".into());
+        }
+        let schema = read_json(&staging.join("app.json"))
+            .and_then(|v| v.get("schema").and_then(|x| x.as_u64()));
+        if schema != Some(SCHEMA) {
+            return Err(format!(
+                "这个包的数据版本是 {}，当前程序只认 {}，不能直接导入",
+                schema.map(|n| n.to_string()).unwrap_or_else(|| "未知".into()),
+                SCHEMA
+            ));
         }
         // app.json 是文件，单独拷；其余按目录整份覆盖
         fs::copy(staging.join("app.json"), dir.join("app.json")).map_err(|e| e.to_string())?;
@@ -407,8 +421,9 @@ fn import_data_zip(app: AppHandle) -> Result<String, String> {
     let dir = data_dir(&app)?;
 
     // 先把当前数据打成一份保险，再解压覆盖
-    let backup = dir.join("exports").join(format!("before-import-{}.zip", today_hint()));
-    fs::create_dir_all(dir.join("exports")).ok();
+    let stamp = format!("{}-{}", today_hint(), now_hms());
+    let backup = dir.join("backups").join(format!("before-import-{stamp}.zip"));
+    fs::create_dir_all(dir.join("backups")).ok();
     let _ = zip_dir(&dir, &backup);
 
     apply_data_zip(&dir, &src)?;
@@ -641,7 +656,8 @@ fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
 #[tauri::command]
 fn export_backup(app: AppHandle) -> Result<String, String> {
     let dir = data_dir(&app)?;
-    let out = dir.join("exports");
+    // exports 留给「导出」功能（PNG / HTML / CSV / ZIP），备份单独放 backups
+    let out = dir.join("backups");
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let full = assemble(&dir);
     let stamp = today_hint();
@@ -661,13 +677,10 @@ fn clear_all(app: AppHandle) -> Result<String, String> {
     let backup = export_backup(app.clone()).unwrap_or_default();
     let dir = data_dir(&app)?;
     let _ = fs::remove_file(dir.join("app.json"));
-    if let Ok(it) = fs::read_dir(dir.join("days")) {
-        for e in it.flatten() {
-            let p = e.path();
-            if p.extension().map(|x| x == "json").unwrap_or(false) {
-                let _ = fs::remove_file(&p);
-            }
-        }
+    // 按天数据、快照、壁纸一起清：这三样都算「全部数据」
+    for sub in ["days", "snapshots", "backgrounds"] {
+        let _ = fs::remove_dir_all(dir.join(sub));
+        let _ = fs::create_dir_all(dir.join(sub));
     }
     Ok(backup)
 }
@@ -750,15 +763,6 @@ fn list_snapshots(app: AppHandle) -> Result<Vec<Snapshot>, String> {
 }
 
 #[tauri::command]
-fn read_snapshot(app: AppHandle, name: String) -> Result<String, String> {
-    if name.contains('/') || name.contains('\\') || name.contains("..") {
-        return Err("非法文件名".into());
-    }
-    let path = data_dir(&app)?.join("snapshots").join(name);
-    fs::read_to_string(path).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 fn open_data_dir(app: AppHandle) -> Result<String, String> {
     let dir = data_dir(&app)?;
     let shown = dir.to_string_lossy().into_owned();
@@ -809,6 +813,17 @@ fn start_hidden(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// 本地时间的时分秒，给备份文件名用
+fn now_hms() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // 与 today_hint 用同一把尺子（UTC），日期和时间不会互相打架
+    let secs = now % 86_400;
+    format!("{:02}{:02}{:02}", secs / 3600, (secs % 3600) / 60, secs % 60)
+}
+
 /// 全局快捷键 Ctrl+Alt+H
 fn hotkey_short() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyH)
@@ -846,11 +861,6 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
     let r = if on { al.enable() } else { al.disable() };
     r.map_err(|e| e.to_string())?;
     al.is_enabled().map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn autostart_enabled(app: AppHandle) -> bool {
-    app.autolaunch().is_enabled().unwrap_or(false)
 }
 
 #[tauri::command]
@@ -905,7 +915,6 @@ fn main() {
             export_backup,
             clear_all,
             list_snapshots,
-            read_snapshot,
             open_data_dir,
             data_path,
             open_url,
@@ -913,7 +922,6 @@ fn main() {
             set_fullscreen,
             set_autostart,
             set_hotkey,
-            autostart_enabled,
             app_info
         ])
         .setup(|app| {
@@ -1070,6 +1078,50 @@ mod tests {
         assert!(dir.join("snapshots").join("board-2026-12-06.json").exists(), "快照没导进来");
         // 临时目录清干净
         assert!(!dir.join("import-tmp").exists(), "import-tmp 没清理");
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn zip_dir_skips_exports_and_backups() {
+        let base = std::env::temp_dir().join(format!("hwb-zip-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let dir = base.join("data");
+        for sub in ["days", "exports", "backups", "import-tmp"] {
+            fs::create_dir_all(dir.join(sub)).unwrap();
+            fs::write(dir.join(sub).join("x.json"), "{}").unwrap();
+        }
+        fs::write(dir.join("app.json"), "{}").unwrap();
+
+        let out = base.join("out.zip");
+        zip_dir(&dir, &out).unwrap();
+
+        let file = fs::File::open(&out).unwrap();
+        let mut za = zip::ZipArchive::new(file).unwrap();
+        let names: Vec<String> = (0..za.len()).map(|i| za.by_index(i).unwrap().name().to_string()).collect();
+        assert!(names.iter().any(|n| n == "app.json"), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("days/")), "{names:?}");
+        assert!(!names.iter().any(|n| n.starts_with("exports/")), "exports 不该进包：{names:?}");
+        assert!(!names.iter().any(|n| n.starts_with("backups/")), "backups 不该进包：{names:?}");
+        assert!(!names.iter().any(|n| n.starts_with("import-tmp/")), "import-tmp 不该进包：{names:?}");
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn apply_data_zip_rejects_other_schema() {
+        let base = std::env::temp_dir().join(format!("hwb-import-schema-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let dir = base.join("data");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("app.json"), r#"{"schema":2}"#).unwrap();
+
+        let src = base.join("old.zip");
+        write_zip(&src, &[("app.json", r#"{"schema":1,"settings":{}}"#)]);
+
+        let err = apply_data_zip(&dir, &src).unwrap_err();
+        assert!(err.contains("数据版本"), "提示不够明确：{err}");
+        assert_eq!(fs::read_to_string(dir.join("app.json")).unwrap(), r#"{"schema":2}"#);
 
         let _ = fs::remove_dir_all(&base);
     }

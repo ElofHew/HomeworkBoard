@@ -535,7 +535,7 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">导出备份</div>
-          <div class="setting-desc">存到数据目录的 exports</div>
+          <div class="setting-desc">存到数据目录的 backups</div>
         </div>
         <button class="btn" data-act="export">导出</button>
       </div>
@@ -1728,7 +1728,7 @@ export function onClick(e) {
   if (act === 'zip-import') {
     confirmDialog({
       title: '导入数据包？',
-      message: '当前数据会被压缩包里的内容整份替换。导入前会自动备份到 exports。',
+      message: '当前数据会被压缩包里的内容整份替换。导入前会自动备份到 backups。',
       okText: '选择文件',
       danger: true,
     }).then((ok) => {
@@ -1744,14 +1744,14 @@ export function onClick(e) {
   }
 
   if (act === 'export') {
-    exportBackup().then((p) => toast(p ? '已导出到数据目录 / exports' : '导出失败'));
+    exportBackup().then((p) => toast(p ? '已导出到数据目录 / backups' : '导出失败'));
     return;
   }
 
   if (act === 'clear-all') {
     confirmDialog({
       title: '清除全部数据？',
-      message: '作业、通知和设置会一起清掉。清之前会自动导出一份备份到 exports。',
+      message: '作业、通知和设置会一起清掉。清之前会自动导出一份备份到 backups。',
       okText: '全部清除',
       danger: true,
     }).then((ok) => {
