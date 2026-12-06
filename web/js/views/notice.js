@@ -70,6 +70,11 @@ function refreshTplList() {
 function bindTplDrag() {
   const list = rootEl.querySelector('#tpl-list');
   if (!list || !tplEdit) return;
+  // 每次刷新列表都会调进来，只挂一次；否则拖一次会被处理好几遍、把顺序拖乱
+  if (list.dataset.bound === '1') return;
+  list.dataset.bound = '1';
+
+  list.addEventListener('dragend', () => { dragIdx = null; });
   list.addEventListener('dragstart', (e) => {
     const el = e.target.closest('[data-idx]');
     if (!el) return;

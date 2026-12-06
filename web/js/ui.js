@@ -65,7 +65,7 @@ export function openModal(innerHTML, onMount) {
 export function confirmDialog({ title, message = '', okText = '确定', cancelText = '取消', danger = false }) {
   return new Promise((resolve) => {
     openModal(
-      `<h3>${esc(title)}</h3>${message ? `<p>${message}</p>` : ''}
+      `<h3>${esc(title)}</h3>${message ? `<p>${esc(message)}</p>` : ''}
        <div class="modal-actions">
          <button class="btn ghost" data-k="cancel">${esc(cancelText)}</button>
          <button class="btn ${danger ? 'danger' : 'primary'}" data-k="ok">${esc(okText)}</button>
@@ -99,6 +99,9 @@ function pinPrompt(title, subtitle = '') {
        <div class="pin-pad">${pad}</div>
        <div class="modal-actions"><button class="btn ghost" data-k="cancel">取消</button></div>`,
       (box, close) => {
+        // 点遮罩关掉弹窗时也要给个结果，否则 await 会一直挂着
+        const mask = box.parentElement;
+        mask?.addEventListener('click', (e) => { if (e.target === mask) resolve(null); });
         const render = () => { box.querySelector('#pin-dots').innerHTML = dots(); };
         box.addEventListener('click', (e) => {
           const b = e.target.closest('[data-k]');
@@ -118,6 +121,8 @@ function pinPrompt(title, subtitle = '') {
 }
 
 export async function askPin(expected) {
+  // 没设密码就别弹窗，直接放行
+  if (!String(expected || '')) return true;
   const got = await pinPrompt('请输入管理密码');
   if (got === null) return false;
   if (got === String(expected || '')) return true;
