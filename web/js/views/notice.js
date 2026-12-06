@@ -104,6 +104,14 @@ let tplEdit = false;
 let dragIdx = null;
 
 export function onClick(e) {
+  // 返回主页也顺手保存：这个按钮走的是全局 data-go，这里先接管
+  if (e.target.closest('.bar-ico[data-go="#/"]')) {
+    e.stopPropagation();
+    const n = saveAll();
+    if (n) toast(`已保存 ${n} 条通知`);
+    location.hash = '#/';
+    return;
+  }
   // 叉号在预设里面，必须先判，否则会被下面的填充逻辑吃掉
   const delTpl = e.target.closest('[data-tpl-del]');
   if (delTpl) {
@@ -194,13 +202,18 @@ export function onClick(e) {
     return;
   }
 
-  if (act === 'save' || act === 'save-show') {
-    const clean = list.map((n) => ({ ...n, text: (n.text || '').trim() })).filter((n) => n.text);
-    setNotices(viewDate(), clean);
-    toast(clean.length ? `已保存 ${clean.length} 条通知` : '通知已清空');
-    // 「保存」只落盘不跳页；「去展示」保存完直接进展示页
-    if (act === 'save-show') location.hash = '#/display';
+  if (act === 'save-show') {
+    const n = saveAll();
+    toast(n ? `已保存 ${n} 条通知` : '通知已清空');
+    location.hash = '#/display';
   }
+}
+
+/** 把当前编辑的内容落到当天；返回保存了多少条 */
+function saveAll() {
+  const clean = list.map((n) => ({ ...n, text: (n.text || '').trim() })).filter((n) => n.text);
+  setNotices(viewDate(), clean);
+  return clean.length;
 }
 
 /** 重绘条目后重新挂监听 */
