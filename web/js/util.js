@@ -57,23 +57,6 @@ export function dueText(due, slot, base = todayStr()) {
   return day;
 }
 
-/** 中文连写规则：汉字之间不加空格，汉字与拉丁/数字之间加一个空格 */
-const CJK_END = /[\u4e00-\u9fa5\u3011\u300b\u3009\u300f\uff09]$/;
-const CJK_HEAD = /^[\u4e00-\u9fa5\u3010\u300a\u3008\u300c\uff08]/;
-/** 这些标点紧跟在前文后面，不占空格 */
-const NO_SPACE_BEFORE = /^[，。、；：）》】”’！？]$/;
-/** 这些符号后面不加空格 */
-const NO_SPACE_AFTER = /[“‘（【《]$/;
-
-/** 两段文字之间要不要空格 */
-export function needsSpace(prev, next) {
-  if (!prev || !next) return false;
-  if (NO_SPACE_BEFORE.test(next) || NO_SPACE_AFTER.test(prev.slice(-1))) return false;
-  // 中文接中文、中文标点都不加空格，只有拉丁字母与数字才和前文隔开
-  if (CJK_HEAD.test(next)) return false;
-  return !(CJK_END.test(prev) && CJK_HEAD.test(next));
-}
-
 export function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
 
 /** 复制到剪贴板：先走 Clipboard API，失败再退回 execCommand */

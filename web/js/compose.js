@@ -1,4 +1,4 @@
-import { uid, needsSpace } from './util.js';
+import { uid } from './util.js';
 import { prefixes, editor } from './state.js';
 import { LIMITS } from './palette.js';
 
@@ -39,13 +39,12 @@ export function partsOf(draft) {
 }
 
 export function buildText(draft) {
-  let out = '';
-  for (const p of partsOf(draft)) {
-    const t = String(p.text || '').trim();
-    if (!t || p.empty) continue;
-    out += (out && needsSpace(out, t) ? ' ' : '') + t;
-  }
-  return out;
+  // 块与块直接相连：不加空格，也不动块内部的写法（比如「Unit 」自带的后空格）
+  return partsOf(draft)
+    .filter((p) => !p.empty)
+    .map((p) => String(p.text || '').trim())
+    .filter(Boolean)
+    .join('');
 }
 
 export const isDraftReady = (draft) => buildText(draft).length > 0;

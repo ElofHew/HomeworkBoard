@@ -6,7 +6,7 @@ import {
 import { RAMPS, LIMITS } from '../palette.js';
 import { subjectAccent, catInk, catVars } from '../color.js';
 import {
-  addDays, diffDays, dateLabel, weekday, dueText, uid, esc, needsSpace,
+  addDays, diffDays, dateLabel, weekday, dueText, uid, esc,
 } from '../util.js';
 import {
   emptyDraft, buildText, partsOf, pushToken, pushRange, removeToken,
