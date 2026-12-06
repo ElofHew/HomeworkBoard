@@ -11,7 +11,6 @@ const core = window.__TAURI__.core;
 let cache = null;
 let pending = null;
 let timer = null;
-let lastError = null;
 
 /** 上一次落盘的内容，用来做 diff */
 let lastSettings = null;
@@ -33,7 +32,6 @@ export async function init() {
     cache = raw ? JSON.parse(raw) : null;
     if (cache) seedLast(cache);
   } catch (e) {
-    lastError = e;
     console.warn('读取数据文件失败', e);
     cache = null;
   }
@@ -85,9 +83,7 @@ export async function flush() {
       await core.invoke('delete_day', { date });
       lastDays.delete(date);
     }
-    lastError = null;
   } catch (e) {
-    lastError = e;
     console.warn('落盘失败', e);
   }
 }
@@ -99,10 +95,6 @@ export function dropPending() {
   cache = null;
   lastSettings = null;
   lastDays = new Map();
-}
-
-export function lastWriteError() {
-  return lastError;
 }
 
 export const store = { read, write, clear };
@@ -148,14 +140,6 @@ export async function snapshots() {
     return await core.invoke('list_snapshots');
   } catch (e) {
     return [];
-  }
-}
-
-export async function restoreSnapshot(name) {
-  try {
-    return await core.invoke('read_snapshot', { name });
-  } catch (e) {
-    return null;
   }
 }
 
