@@ -105,12 +105,6 @@ export function save() {
   store.write(S);
 }
 
-export function setSetting(key, value) {
-  state().settings[key] = value;
-  save();
-  if (key === 'theme') applyTheme();
-}
-
 /* ---------- 历史 ---------- */
 
 function prune() {

@@ -6,6 +6,13 @@ import { state, save } from './store.js';
 import { loadBackground } from '../storage.js';
 import { mix } from '../color.js';
 
+/** 改一项设置并落盘；改主题的话顺手把界面重画一遍 */
+export function setSetting(key, value) {
+  state().settings[key] = value;
+  save();
+  if (key === 'theme') applyTheme();
+}
+
 const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 /** 把 hex 颜色按比例混向另一色，用来生成浅底 */
