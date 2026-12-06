@@ -227,6 +227,7 @@ HomeworkBoard/
   node .workbuddy/test/run-tests.mjs --exe target/release/homework-board.exe
   ```
 - `manual-test.md`：安装包、原生对话框、托盘、热键、自启、全屏、防息屏这些**自动化测不到**的，按那份清单手工过。
+- `check-modules.mjs` / `check-imports.mjs`：拆模块后的两道保险——前者把模块在 Node 里 stub 掉 `window`/`document` 后全部 import 一遍并跑几个纯函数（查漏导出、循环依赖），后者静态扫出「用了某个名字却没导入」的地方。**拆完模块先跑这两个，再开浏览器。**
 
 新增功能时，优先往 `run-tests.mjs` 里补一条断言，别只靠肉眼点。
 
