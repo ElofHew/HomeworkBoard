@@ -210,9 +210,7 @@ function lookSection() {
         <input type="time" class="einput w-name" data-auto="lightFrom" value="${esc(s.autoTheme?.lightFrom || '07:00')}">
         <span class="elabel">深色从</span>
         <input type="time" class="einput w-name" data-auto="darkFrom" value="${esc(s.autoTheme?.darkFrom || '19:00')}">
-      </div>
-      <div class="erow pfx" style="justify-content:flex-end">
-        <span class="elabel">手动切换</span>
+        <span class="elabel" style="margin-left:auto">手动切换</span>
         <div class="seg" data-seg="theme">
           <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
           <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
