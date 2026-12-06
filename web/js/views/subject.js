@@ -379,6 +379,8 @@ function itemRow(it) {
       ${estimateOn() ? `<span class="pill">${mins}′</span>` : ''}
     </span>
     <button class="icon-btn" data-del="${it.id}" title="删除">×</button>
+    <button class="icon-btn" data-up="${it.id}" title="上移">↑</button>
+    <button class="icon-btn" data-down="${it.id}" title="下移">↓</button>
   </div>`;
 }
 
@@ -556,13 +558,36 @@ function bindPvDrag() {
   });
 }
 
+/** 点 ↑ / ↓ 手动换位置：和拖动走同一套 order，拖动不好用时的兜底 */
+function moveItem(id, delta) {
+  const items = sortedItems();
+  const i = items.findIndex((x) => x.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= items.length) return;
+  [items[i], items[j]] = [items[j], items[i]];
+  items.forEach((x, k) => { x.order = k; });
+  putAssignment(date(), subjectId, items);
+  refreshList();
+}
+
 /** 右侧列表可以拖动排序；拖完把顺序写进每条作业的 order */
 function bindListDrag() {
   const list = rootEl.querySelector('#list');
-  if (!list) return;
+  const wrap = rootEl.querySelector('.list-wrap');
+  if (!list || !wrap) return;
   let dragId = null;
 
-  list.addEventListener('dragstart', (e) => {
+  /** 按指针位置算出插到哪一行之前；都不满足就排到最后 */
+  const insertion = (e) => {
+    const rows = [...list.querySelectorAll('.item-row')].filter((r) => r.dataset.edit !== dragId);
+    const before = rows.find((r) => {
+      const b = r.getBoundingClientRect();
+      return e.clientY < b.top + b.height / 2;
+    });
+    return { rows, before };
+  };
+
+  wrap.addEventListener('dragstart', (e) => {
     const row = e.target.closest('.item-row');
     if (!row) return;
     dragJustHappened = true;
@@ -572,39 +597,40 @@ function bindListDrag() {
     e.dataTransfer.setData('text/plain', dragId);
   });
 
-  list.addEventListener('dragend', () => {
+  wrap.addEventListener('dragend', () => {
     dragId = null;
-    list.querySelectorAll('.item-row').forEach((r) => r.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+    list.querySelectorAll('.item-row').forEach((r) => r.classList.remove('is-dragging', 'drop-before'));
     setTimeout(() => { dragJustHappened = false; }, 120);
   });
 
-  list.addEventListener('dragover', (e) => {
+  // 指针滑出列表（比如拖到第一行上方）也不该变成禁止符号，所以监听整个包裹层
+  wrap.addEventListener('dragenter', (e) => {
     if (!dragId) return;
-    // 拖到行与行之间、或列表空白处也要能放，否则松手没反应
     e.preventDefault();
-    const row = e.target.closest('.item-row');
-    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
-    if (!row || row.dataset.edit === dragId) return;
-    const r = row.getBoundingClientRect();
-    const before = e.clientY < r.top + r.height / 2;
-    row.classList.add(before ? 'drop-before' : 'drop-after');
   });
 
-  list.addEventListener('drop', (e) => {
+  wrap.addEventListener('dragover', (e) => {
     if (!dragId) return;
     e.preventDefault();
-    const row = e.target.closest('.item-row');
+    // 不指定 dropEffect，光标会显示成「禁止」
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before'));
+    const { before } = insertion(e);
+    if (before) before.classList.add('drop-before');
+  });
+
+  wrap.addEventListener('drop', (e) => {
+    if (!dragId) return;
+    e.preventDefault();
     const items = sortedItems().filter((i) => i.id !== dragId);
     const moved = getItems(date(), subjectId).find((i) => i.id === dragId);
     if (!moved) { dragId = null; return; }
-    // 落在某一行上就插到它前/后；落在空白处就排到最后
+    // 落在某一行上半就插到它前面；落在所有行下半或空白处就排到最后
+    const { before } = insertion(e);
     let at = items.length;
-    if (row && row.dataset.edit !== dragId) {
-      const idx = items.findIndex((i) => i.id === row.dataset.edit);
-      if (idx >= 0) {
-        const r = row.getBoundingClientRect();
-        at = e.clientY < r.top + r.height / 2 ? idx : idx + 1;
-      }
+    if (before) {
+      const idx = items.findIndex((i) => i.id === before.dataset.edit);
+      if (idx >= 0) at = idx;
     }
     items.splice(at, 0, moved);
     items.forEach((it, i) => { it.order = i; });
@@ -810,9 +836,6 @@ function addCurrent() {
     text,
     type: draft.type,
     marks: draft.marks.slice(),
-    // 老字段继续写，兼容旧快照与旧展示逻辑
-    needSubmit: draft.marks.includes('submit'),
-    needCheck: draft.marks.includes('selfcheck'),
     due: draft.due,
     slot: draft.slot || '',
     minutes: estimateOn() && draft.minutes ? Number(draft.minutes) : null,
@@ -986,6 +1009,11 @@ export function onClick(e) {
     deleteItem(del.dataset.del);
     return;
   }
+
+  const up = t.closest('[data-up]');
+  if (up) { moveItem(up.dataset.up, -1); return; }
+  const down = t.closest('[data-down]');
+  if (down) { moveItem(down.dataset.down, 1); return; }
 
   const row = t.closest('[data-edit]');
   if (row) {

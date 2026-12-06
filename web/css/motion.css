@@ -521,7 +521,6 @@ html[data-fit-scale="0"] .view-display { --dsp: calc(24px * var(--dsp-scale, 1))
 .item-row { cursor: grab; }
 .item-row.is-dragging { opacity: 0.45; cursor: grabbing; }
 .item-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.item-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 
 
 /* 周视图 */
