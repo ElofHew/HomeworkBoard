@@ -324,7 +324,10 @@ fn zip_dir(dir: &Path, out: &Path) -> Result<(), String> {
             if p.is_dir() {
                 zw.add_directory(format!("{name}/"), *opts).map_err(|x| x.to_string())?;
                 walk(base, &p, zw, opts)?;
-            } else if p.extension().map(|x| x == "json").unwrap_or(false) || p.extension().map(|x| x == "png").unwrap_or(false) {
+            } else if matches!(
+                p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase().as_str(),
+                "json" | "png" | "jpg" | "jpeg" | "webp"
+            ) {
                 zw.start_file(name, *opts).map_err(|x| x.to_string())?;
                 use std::io::Write;
                 zw.write_all(&fs::read(&p).map_err(|x| x.to_string())?).map_err(|x| x.to_string())?;
@@ -355,6 +358,47 @@ fn export_data_zip(app: AppHandle) -> Result<String, String> {
     Ok(target.to_string_lossy().into_owned())
 }
 
+/// 把一个数据包解到数据目录：app.json 覆盖，days / backgrounds / snapshots 整份替换。
+/// 抽出来是为了能单独测——之前把 app.json 当目录读，导入必定失败。
+fn apply_data_zip(dir: &Path, src: &Path) -> Result<(), String> {
+    let file = fs::File::open(src).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let staging = dir.join("import-tmp");
+    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+
+    let result = (|| -> Result<(), String> {
+        zip.extract(&staging).map_err(|e| e.to_string())?;
+        // 只接受本版本导出的包（根目录必须有 app.json），别的 zip 一律不解
+        if !staging.join("app.json").exists() {
+            return Err("这个压缩包里没有 app.json，不是本版本的数据包".into());
+        }
+        // app.json 是文件，单独拷；其余按目录整份覆盖
+        fs::copy(staging.join("app.json"), dir.join("app.json")).map_err(|e| e.to_string())?;
+        for sub in ["days", "backgrounds", "snapshots"] {
+            let from = staging.join(sub);
+            let to = dir.join(sub);
+            if !from.exists() {
+                continue;
+            }
+            let _ = fs::remove_dir_all(&to);
+            fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+            for e in fs::read_dir(&from).map_err(|e| e.to_string())?.flatten() {
+                let p = e.path();
+                if p.is_file() {
+                    if let Some(name) = p.file_name() {
+                        let _ = fs::copy(&p, to.join(name));
+                    }
+                }
+            }
+        }
+        Ok(())
+    })();
+
+    let _ = fs::remove_dir_all(&staging);
+    result
+}
+
 #[tauri::command]
 fn import_data_zip(app: AppHandle) -> Result<String, String> {
     let Some(src) = rfd::FileDialog::new().add_filter("Zip", &["zip"]).pick_file() else {
@@ -367,40 +411,7 @@ fn import_data_zip(app: AppHandle) -> Result<String, String> {
     fs::create_dir_all(dir.join("exports")).ok();
     let _ = zip_dir(&dir, &backup);
 
-    let file = fs::File::open(&src).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
-    let staging = dir.join("import-tmp");
-    let _ = fs::remove_dir_all(&staging);
-    fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
-    zip.extract(&staging).map_err(|e| e.to_string())?;
-
-    // 只接受本版本导出的包（根目录必须有 app.json），别的 zip 一律不解
-    if !staging.join("app.json").exists() {
-        let _ = fs::remove_dir_all(&staging);
-        return Err("这个压缩包里没有 app.json，不是本版本的数据包".into());
-    }
-
-    for sub in ["app.json", "days", "backgrounds"] {
-        let from = staging.join(sub);
-        let to = dir.join(sub);
-        if !from.exists() {
-            continue;
-        }
-        let _ = fs::remove_dir_all(&to);
-        fs::create_dir_all(&to).map_err(|e| e.to_string())?;
-        for e in fs::read_dir(&from).map_err(|e| e.to_string())?.flatten() {
-            let p = e.path();
-            if p.is_file() {
-                if let Some(name) = p.file_name() {
-                    let _ = fs::copy(&p, to.join(name));
-                }
-            }
-        }
-    }
-    if staging.join("app.json").exists() {
-        let _ = fs::copy(staging.join("app.json"), dir.join("app.json"));
-    }
-    let _ = fs::remove_dir_all(&staging);
+    apply_data_zip(&dir, &src)?;
     Ok(src.to_string_lossy().into_owned())
 }
 
@@ -1004,5 +1015,83 @@ fn reveal(app: &AppHandle, fullscreen: bool) {
         let _ = w.unminimize();
         let _ = w.set_focus();
         let _ = w.set_fullscreen(fullscreen);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_zip(path: &Path, entries: &[(&str, &str)]) {
+        let file = fs::File::create(path).unwrap();
+        let mut zw = zip::ZipWriter::new(file);
+        let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+        use std::io::Write;
+        for (name, body) in entries {
+            if body.is_empty() && name.ends_with('/') {
+                zw.add_directory(*name, opts).unwrap();
+            } else {
+                zw.start_file(*name, opts).unwrap();
+                zw.write_all(body.as_bytes()).unwrap();
+            }
+        }
+        zw.finish().unwrap();
+    }
+
+    #[test]
+    fn apply_data_zip_replaces_whole_dataset() {
+        let base = std::env::temp_dir().join(format!("hwb-import-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let dir = base.join("data");
+        fs::create_dir_all(dir.join("days")).unwrap();
+        fs::create_dir_all(dir.join("snapshots")).unwrap();
+        fs::write(dir.join("app.json"), r#"{"schema":2,"settings":{}}"#).unwrap();
+        fs::write(dir.join("days").join("2026-12-05.json"), r#"{"date":"2026-12-05"}"#).unwrap();
+
+        let src = base.join("pkg.zip");
+        write_zip(&src, &[
+            ("app.json", r#"{"schema":2,"settings":{"theme":"dark"}}"#),
+            ("days/", ""),
+            ("days/2026-12-06.json", r#"{"date":"2026-12-06"}"#),
+            ("backgrounds/", ""),
+            ("backgrounds/1796479513.png", "png-bytes"),
+            ("snapshots/board-2026-12-06.json", r#"{"schema":2}"#),
+        ]);
+
+        apply_data_zip(&dir, &src).unwrap();
+
+        // app.json 被整份替换
+        let app = fs::read_to_string(dir.join("app.json")).unwrap();
+        assert!(app.contains("dark"), "app.json 没有被覆盖：{app}");
+        // 旧的那天被清掉，新的那天在
+        assert!(!dir.join("days").join("2026-12-05.json").exists(), "旧的按天数据没清掉");
+        assert!(dir.join("days").join("2026-12-06.json").exists(), "新的按天数据没导进来");
+        assert!(dir.join("backgrounds").join("1796479513.png").exists(), "背景图没导进来");
+        assert!(dir.join("snapshots").join("board-2026-12-06.json").exists(), "快照没导进来");
+        // 临时目录清干净
+        assert!(!dir.join("import-tmp").exists(), "import-tmp 没清理");
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn apply_data_zip_rejects_foreign_package() {
+        let base = std::env::temp_dir().join(format!("hwb-import-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let dir = base.join("data");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("app.json"), r#"{"schema":2}"#).unwrap();
+        fs::create_dir_all(dir.join("days")).unwrap();
+        fs::write(dir.join("days").join("2026-12-05.json"), r#"{"date":"2026-12-05"}"#).unwrap();
+
+        let src = base.join("other.zip");
+        write_zip(&src, &[("readme.txt", "not a data package")]);
+
+        assert!(apply_data_zip(&dir, &src).is_err());
+        // 失败时不能动到现有数据
+        assert!(dir.join("days").join("2026-12-05.json").exists(), "失败的导入改动了数据");
+        assert_eq!(fs::read_to_string(dir.join("app.json")).unwrap(), r#"{"schema":2}"#);
+
+        let _ = fs::remove_dir_all(&base);
     }
 }
