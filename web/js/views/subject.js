@@ -147,9 +147,6 @@ function editCustom(tk) {
   );
 }
 
-/** 刚拖完就松手：浏览器可能还会补一个 click，这里挡一下 */
-let dragJustHappened = false;
-
 function sortedItems() {
   const order = types().map((t) => t.id);
   const items = getItems(date(), subjectId).slice();
@@ -367,7 +364,7 @@ function itemRow(it) {
   const mk = itemMarks(it);
   const mins = it.minutes || estimateMinutes(it.text, it.type);
   const on = editingId === it.id;
-  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" draggable="true" title="点一下编辑这一条，按住可拖动排序">
+  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条；用 ↑ ↓ 调整顺序">
     <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
@@ -512,7 +509,6 @@ export function render(root) {
   syncCount();
   syncAddBtn();
   bindKeys();
-  bindListDrag();
   bindPvDrag();
 }
 
@@ -558,7 +554,7 @@ function bindPvDrag() {
   });
 }
 
-/** 点 ↑ / ↓ 手动换位置：和拖动走同一套 order，拖动不好用时的兜底 */
+/** 点 ↑ / ↓ 换位置：把新顺序写进每条的 order */
 function moveItem(id, delta) {
   const items = sortedItems();
   const i = items.findIndex((x) => x.id === id);
@@ -568,77 +564,6 @@ function moveItem(id, delta) {
   items.forEach((x, k) => { x.order = k; });
   putAssignment(date(), subjectId, items);
   refreshList();
-}
-
-/** 右侧列表可以拖动排序；拖完把顺序写进每条作业的 order */
-function bindListDrag() {
-  const list = rootEl.querySelector('#list');
-  const wrap = rootEl.querySelector('.list-wrap');
-  if (!list || !wrap) return;
-  let dragId = null;
-
-  /** 按指针位置算出插到哪一行之前；都不满足就排到最后 */
-  const insertion = (e) => {
-    const rows = [...list.querySelectorAll('.item-row')].filter((r) => r.dataset.edit !== dragId);
-    const before = rows.find((r) => {
-      const b = r.getBoundingClientRect();
-      return e.clientY < b.top + b.height / 2;
-    });
-    return { rows, before };
-  };
-
-  wrap.addEventListener('dragstart', (e) => {
-    const row = e.target.closest('.item-row');
-    if (!row) return;
-    dragJustHappened = true;
-    dragId = row.dataset.edit;
-    row.classList.add('is-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', dragId);
-  });
-
-  wrap.addEventListener('dragend', () => {
-    dragId = null;
-    list.querySelectorAll('.item-row').forEach((r) => r.classList.remove('is-dragging', 'drop-before'));
-    setTimeout(() => { dragJustHappened = false; }, 120);
-  });
-
-  // 指针滑出列表（比如拖到第一行上方）也不该变成禁止符号，所以监听整个包裹层
-  wrap.addEventListener('dragenter', (e) => {
-    if (!dragId) return;
-    e.preventDefault();
-  });
-
-  wrap.addEventListener('dragover', (e) => {
-    if (!dragId) return;
-    e.preventDefault();
-    // 不指定 dropEffect，光标会显示成「禁止」
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before'));
-    const { before } = insertion(e);
-    if (before) before.classList.add('drop-before');
-  });
-
-  wrap.addEventListener('drop', (e) => {
-    if (!dragId) return;
-    e.preventDefault();
-    const items = sortedItems().filter((i) => i.id !== dragId);
-    const moved = getItems(date(), subjectId).find((i) => i.id === dragId);
-    if (!moved) { dragId = null; return; }
-    // 落在某一行上半就插到它前面；落在所有行下半或空白处就排到最后
-    const { before } = insertion(e);
-    let at = items.length;
-    if (before) {
-      const idx = items.findIndex((i) => i.id === before.dataset.edit);
-      if (idx >= 0) at = idx;
-    }
-    items.splice(at, 0, moved);
-    items.forEach((it, i) => { it.order = i; });
-    putAssignment(date(), subjectId, items);
-    dragId = null;
-    refreshList();
-    toast('顺序已保存');
-  });
 }
 
 /** 编辑器快捷键：Enter 加入 / 保存，Backspace 退格，Esc 取消编辑或取消选中 */
@@ -1017,7 +942,6 @@ export function onClick(e) {
 
   const row = t.closest('[data-edit]');
   if (row) {
-    if (dragJustHappened) return;
     const id = row.dataset.edit;
     if (editingId === id) { stopEdit(); return; }
     startEdit(id);
