@@ -142,6 +142,9 @@ function editCustom(tk) {
   );
 }
 
+/** 刚拖完就松手：浏览器可能还会补一个 click，这里挡一下 */
+let dragJustHappened = false;
+
 function sortedItems() {
   const order = types().map((t) => t.id);
   const items = getItems(date(), subjectId).slice();
@@ -537,6 +540,7 @@ function bindListDrag() {
   list.addEventListener('dragstart', (e) => {
     const row = e.target.closest('.item-row');
     if (!row) return;
+    dragJustHappened = true;
     dragId = row.dataset.edit;
     row.classList.add('is-dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -546,29 +550,38 @@ function bindListDrag() {
   list.addEventListener('dragend', () => {
     dragId = null;
     list.querySelectorAll('.item-row').forEach((r) => r.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+    setTimeout(() => { dragJustHappened = false; }, 120);
   });
 
   list.addEventListener('dragover', (e) => {
-    const row = e.target.closest('.item-row');
-    if (!row || !dragId || row.dataset.edit === dragId) return;
+    if (!dragId) return;
+    // 拖到行与行之间、或列表空白处也要能放，否则松手没反应
     e.preventDefault();
+    const row = e.target.closest('.item-row');
+    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+    if (!row || row.dataset.edit === dragId) return;
     const r = row.getBoundingClientRect();
     const before = e.clientY < r.top + r.height / 2;
-    list.querySelectorAll('.item-row').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
     row.classList.add(before ? 'drop-before' : 'drop-after');
   });
 
   list.addEventListener('drop', (e) => {
-    const row = e.target.closest('.item-row');
-    if (!row || !dragId) return;
+    if (!dragId) return;
     e.preventDefault();
-    const r = row.getBoundingClientRect();
-    const before = e.clientY < r.top + r.height / 2;
+    const row = e.target.closest('.item-row');
     const items = sortedItems().filter((i) => i.id !== dragId);
     const moved = getItems(date(), subjectId).find((i) => i.id === dragId);
-    if (!moved) return;
-    const idx = items.findIndex((i) => i.id === row.dataset.edit);
-    items.splice(before ? Math.max(0, idx) : idx + 1, 0, moved);
+    if (!moved) { dragId = null; return; }
+    // 落在某一行上就插到它前/后；落在空白处就排到最后
+    let at = items.length;
+    if (row && row.dataset.edit !== dragId) {
+      const idx = items.findIndex((i) => i.id === row.dataset.edit);
+      if (idx >= 0) {
+        const r = row.getBoundingClientRect();
+        at = e.clientY < r.top + r.height / 2 ? idx : idx + 1;
+      }
+    }
+    items.splice(at, 0, moved);
     items.forEach((it, i) => { it.order = i; });
     putAssignment(date(), subjectId, items);
     dragId = null;
@@ -949,6 +962,7 @@ export function onClick(e) {
 
   const row = t.closest('[data-edit]');
   if (row) {
+    if (dragJustHappened) return;
     const id = row.dataset.edit;
     if (editingId === id) { stopEdit(); return; }
     startEdit(id);

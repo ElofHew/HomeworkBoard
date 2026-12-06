@@ -503,7 +503,7 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  cursor: pointer;
+  cursor: grab;
   transition: border-color 0.15s ease, background 0.15s ease;
   background: var(--surface);
   border: 1px solid var(--line);
