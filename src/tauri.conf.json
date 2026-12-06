@@ -29,6 +29,8 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
+    "publisher": "ElofHew",
+    "copyright": "MIT License",
     "shortDescription": "班级作业板",
     "longDescription": "教室大屏上的作业张贴板：课代表点几下布置作业，班长写通知，全屏展示给全班看。"
   }
