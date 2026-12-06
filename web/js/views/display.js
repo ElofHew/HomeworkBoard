@@ -170,7 +170,7 @@ export function render(root) {
     style,
     dateLabel: dateLabel(today),
     weekday: weekday(today),
-    controls: displayControls({ locked, icon }),
+    controls: displayControls({ locked, icon, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' }),
     clock: disp.showClock === false ? '' : '<div class="dsp-clock" id="clock">--:--</div>',
     noticeTop,
     tonight: tonightHTML,
