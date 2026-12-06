@@ -35,6 +35,8 @@ function defaultEditor() {
     marks: clone(DEFAULT_MARKS),
     colors: { ...DEFAULT_COLORS },
     minutes: clone(DEFAULT_MINUTES),
+    // 相邻两块都是字母/数字时补一个空格（如 P45 T12）；关掉就完全不加
+    spaceLatin: true,
   };
 }
 

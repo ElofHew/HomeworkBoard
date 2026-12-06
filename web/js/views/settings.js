@@ -348,6 +348,14 @@ function editorSection() {
     ${group('类型', '', typeEditor())}
     ${group('处置', '', markEditor())}
     ${group('用时估算', '', minuteEditor())}
+    ${group('句子拼接', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">非中文字符自动加空格</div>
+          <div class="setting-desc">相邻两块都是字母或数字时补一个空格，如「P45 T12」；关掉就完全不加</div>
+        </div>
+        <button class="switch ${editor().spaceLatin === false ? '' : 'on'}" id="space-latin"></button>
+      </div>`)}
     <div class="erow add">
       <button class="btn" data-act="editor-reset">恢复默认积木</button>
     </div>`;
@@ -1048,6 +1056,15 @@ export function onClick(e) {
       void pane.offsetWidth;
       pane.classList.add('pane-in');
     }
+    return;
+  }
+
+  const sp = e.target.closest('#space-latin');
+  if (sp) {
+    const next = !sp.classList.contains('on');
+    sp.classList.toggle('on', next);
+    editor().spaceLatin = next;
+    save();
     return;
   }
 

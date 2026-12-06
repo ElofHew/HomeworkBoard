@@ -38,13 +38,24 @@ export function partsOf(draft) {
   ));
 }
 
+/** 结尾是字母/数字 */
+const LATIN_END = /[A-Za-z0-9]$/;
+/** 开头是字母/数字 */
+const LATIN_HEAD = /^[A-Za-z0-9]/;
+
 export function buildText(draft) {
-  // 块与块直接相连：不加空格，也不动块内部的写法（比如「Unit 」自带的后空格）
-  return partsOf(draft)
-    .filter((p) => !p.empty)
-    .map((p) => String(p.text || '').trim())
-    .filter(Boolean)
-    .join('');
+  // 块与块直接相连，只有「字母/数字接字母/数字」才补一个空格（如 P45 T12）；
+  // 设置里可以整体关掉。块内部自带的空格（「Unit 」）照旧保留。
+  const gap = editor().spaceLatin !== false;
+  let out = '';
+  for (const p of partsOf(draft)) {
+    if (p.empty) continue;
+    const t = String(p.text || '').trim();
+    if (!t) continue;
+    if (out && gap && LATIN_END.test(out) && LATIN_HEAD.test(t)) out += ' ';
+    out += t;
+  }
+  return out;
 }
 
 export const isDraftReady = (draft) => buildText(draft).length > 0;
