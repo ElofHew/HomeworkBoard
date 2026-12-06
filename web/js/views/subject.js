@@ -348,8 +348,15 @@ function addPresetModal() {
   );
 }
 
+/** 下面那排范围块的高亮：只有选中范围块、或刚加过范围块时才亮 */
+function activePrefix() {
+  if (!rangeActive) return null;
+  const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'range');
+  return sel?.prefix || lastRange(draft)?.prefix || null;
+}
+
 function rangeRow() {
-  const active = lastRange(draft)?.prefix || draft.lastPrefix;
+  const active = activePrefix();
   const chips = prefixes().map(
     (p) => `<button class="chip ${p.id === active ? 'hint' : ''}" data-range="${esc(p.id)}">${esc(p.label)}</button>`
   ).join('');
@@ -633,9 +640,9 @@ function refreshDraftUI() {
   const pv = rootEl.querySelector('#pv');
   if (pv) pv.innerHTML = previewHTML();
 
-  const active = lastRange(draft)?.prefix || draft.lastPrefix;
+  const active = activePrefix();
   rootEl.querySelectorAll('[data-range]').forEach((b) => {
-    b.classList.toggle('hint', b.dataset.range === active);
+    b.classList.toggle('hint', !!active && b.dataset.range === active);
   });
 
   const minsVal = rootEl.querySelector('#mins-val');
