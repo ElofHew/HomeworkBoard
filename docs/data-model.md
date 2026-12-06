@@ -14,7 +14,8 @@
 | `days/YYYY-MM-DD.json` | `{ date, notices, subjects, checks }`，一天一个文件 |
 | `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把完整状态存一份；保留天数读 `settings.snapshotKeep`（7 / 14 / 30） |
 | `backgrounds/<时间戳>.<ext>` | 导入的壁纸，最多 30 张 |
-| `exports/` | PNG / HTML / CSV / ZIP / 备份 |
+| `backups/` | 备份 JSON、导入前的保险 ZIP（打包数据包时跳过） |
+| `exports/` | PNG / HTML / CSV / 数据包 ZIP |
 
 **`schema` 固定为 2。** 读到的 `schema` 不等于 2 就当没有数据，**不做任何转换或迁移**——本项目不保证跨大版本兼容，换新版就是全新开始。
 
