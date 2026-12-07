@@ -86,6 +86,7 @@ HomeworkBoard/
 ├── installer/installer.nsi   NSIS 安装包脚本
 ├── meta.json                 版本元数据（远程更新检测读它）
 ├── docs/                     使用与开发文档
+├── images/                   README / docs 用界面截图（WebP）
 ├── web/                      前端（编译期嵌入 exe）
 │   ├── index.html
 │   ├── help/                  应用内使用说明（独立窗口，图片外联）
