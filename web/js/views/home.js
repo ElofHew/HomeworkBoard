@@ -9,6 +9,7 @@ import { estimateMinutes } from '../compose.js';
 import { drawDay, buildDayHTML } from '../export-image.js';
 import { savePng, saveExport, openExports } from '../storage.js';
 import { toast } from '../ui.js';
+import { openHelp } from '../help.js';
 
 export function subjVars(subject) {
   return subjectVars(subject, (r) => RAMPS[r] || RAMPS.gray);
@@ -61,6 +62,7 @@ export function render(root) {
     dateSub, cards, noticeCard,
     foot: footHTML({ showExport: true }),
     bell: icon('bell', '1.35em'),
+    help: icon('help', '1.35em'),
     gear: icon('gear', '1.35em'),
     themeIcon: icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', '1.35em'),
     screen: icon('screen', '1.1em'),
@@ -68,6 +70,11 @@ export function render(root) {
 }
 
 export function onClick(e) {
+  if (e.target.closest('[data-act="help"]')) {
+    openHelp();
+    return;
+  }
+
   if (e.target.closest('[data-act="theme"]')) {
     const next = toggleTheme();
     toast(next === 'dark' ? '已切到深色' : '已切到浅色');

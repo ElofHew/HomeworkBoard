@@ -6,6 +6,7 @@ export function homeTpl(p) {
       <div class="bar-spacer"></div>
       <button class="head-ico" data-act="theme" title="切换深浅色">${p.themeIcon}</button>
       <button class="head-ico" data-go="#/notice" title="班级通知">${p.bell}</button>
+      <button class="head-ico" data-act="help" title="使用说明">${p.help}</button>
       <button class="head-ico" data-go="#/settings" title="设置">${p.gear}</button>
       <button class="btn primary with-ico" data-go="#/display" id="btn-show">${p.screen}<span>展示</span></button>
     </header>
