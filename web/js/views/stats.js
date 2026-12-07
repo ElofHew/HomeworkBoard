@@ -21,7 +21,7 @@ const RANGES = [
 
 function minsOf(it) {
   if (!estimateOn()) return 0;
-  return it.minutes || estimateMinutes(it.text, it.type);
+  return it.minutes ?? estimateMinutes(it.text, it.type);
 }
 
 function csvCell(v) {

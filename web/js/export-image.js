@@ -74,7 +74,7 @@ export function drawDay(date) {
     ctx.fillText(`${s.name}`, PAD, y);
     ctx.fillStyle = cssVar('--text-3');
     ctx.font = font(22);
-    const total = a.items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
+    const total = a.items.reduce((n, it) => n + (it.minutes ?? estimateMinutes(it.text, it.type)), 0);
     ctx.fillText(`${a.items.length} 项${estimateOn() && total ? ` · 约 ${total} 分` : ''}`, PAD + 110, y + 6);
     y += 48;
 

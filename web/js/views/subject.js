@@ -75,7 +75,7 @@ function startEdit(id) {
       marks: itemMarks(it).slice(),
       due: it.due,
       slot: it.slot || '',
-      minutes: it.minutes ? String(it.minutes) : '',
+      minutes: it.minutes ?? '',
     };
     manualText = it.text;
     render(rootEl);
@@ -91,7 +91,7 @@ function startEdit(id) {
     marks: itemMarks(it).slice(),
     due: it.due,
     slot: it.slot || '',
-    minutes: it.minutes ? String(it.minutes) : '',
+    minutes: it.minutes ?? '',
   };
   render(rootEl);
   toast('已载入，改完点「保存修改」');
@@ -372,7 +372,7 @@ function rangeRow() {
 function itemRow(it) {
   const ty = types().find((t) => t.id === it.type) || types()[0];
   const mk = itemMarks(it);
-  const mins = it.minutes || estimateMinutes(it.text, it.type);
+  const mins = it.minutes ?? estimateMinutes(it.text, it.type);
   const on = editingId === it.id;
   return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条；拖动排序">
     <span class="item-grip" title="拖动排序">${icon('grip', '1em')}</span>

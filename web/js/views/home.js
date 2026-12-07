@@ -32,7 +32,7 @@ export function render(root) {
       : '未布置';
     const keys = [...new Set(items.map((i) => `${i.due}|${i.slot || ''}`))].sort();
     const mins = estimateOn()
-      ? items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0)
+      ? items.reduce((n, it) => n + (it.minutes ?? estimateMinutes(it.text, it.type)), 0)
       : 0;
     const foot = filled
       ? `${items.length} 项 · ${keys.map((k) => dueText(...k.split('|'), date)).join(' / ')}${mins ? ` · 约 ${mins} 分` : ''}`
