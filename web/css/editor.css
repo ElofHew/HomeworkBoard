@@ -527,6 +527,19 @@
   padding: 0.6rem 0.7rem;
 }
 .item-row.is-new { animation: rowIn 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.item-row.is-dragging { opacity: 0.55; border-style: dashed; cursor: grabbing; }
+.item-grip {
+  flex: none;
+  width: 1.1rem;
+  color: var(--text-3);
+  opacity: 0.55;
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.item-row:hover .item-grip { opacity: 0.9; }
 
 @keyframes rowIn {
   from { opacity: 0; transform: translateY(-6px) scale(0.98); background: var(--accent-soft); }
@@ -587,6 +600,8 @@
   align-items: center;
   justify-content: center;
 }
+.icon-btn.danger { color: var(--danger); }
+.icon-btn svg { display: block; }
 .icon-btn:active { background: var(--surface-2); color: var(--danger); }
 
 .empty-hint {

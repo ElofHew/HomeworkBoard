@@ -29,6 +29,7 @@ let rangeActive = false;
 let rootEl = null;
 /* 拖动块后紧跟的 click 不应再当成“选中/编辑” */
 let suppressTokClick = false;
+let suppressItemClick = false;
 
 const date = () => viewDate();
 
@@ -373,7 +374,8 @@ function itemRow(it) {
   const mk = itemMarks(it);
   const mins = it.minutes || estimateMinutes(it.text, it.type);
   const on = editingId === it.id;
-  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条；用 ↑ ↓ 调整顺序">
+  return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条；拖动排序">
+    <span class="item-grip" title="拖动排序">${icon('grip', '1em')}</span>
     <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
     <span class="item-meta">
@@ -384,9 +386,9 @@ function itemRow(it) {
   }).join('')}
       ${estimateOn() ? `<span class="pill">${mins}′</span>` : ''}
     </span>
-    <button class="icon-btn" data-del="${it.id}" title="删除">×</button>
-    <button class="icon-btn" data-up="${it.id}" title="上移">↑</button>
-    <button class="icon-btn" data-down="${it.id}" title="下移">↓</button>
+    <button class="icon-btn danger" data-del="${it.id}" title="删除" aria-label="删除">${icon('close', '1em')}</button>
+    <button class="icon-btn" data-up="${it.id}" title="上移" aria-label="上移">${icon('up', '1em')}</button>
+    <button class="icon-btn" data-down="${it.id}" title="下移" aria-label="下移">${icon('down', '1em')}</button>
   </div>`;
 }
 
@@ -505,6 +507,7 @@ export function render(root) {
   syncAddBtn();
   bindKeys();
   bindPvDrag();
+  bindItemDrag();
   syncToolBtns();
 }
 
@@ -580,6 +583,85 @@ function moveItem(id, delta) {
   items.forEach((x, k) => { x.order = k; });
   putAssignment(date(), subjectId, items);
   refreshList();
+}
+
+/** 拖完条目后，把 DOM 顺序写回每条的 order */
+function applyItemOrder(ids) {
+  const items = sortedItems();
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+  for (const it of items) if (!ordered.includes(it)) ordered.push(it);
+  ordered.forEach((it, i) => { it.order = i; });
+  putAssignment(date(), subjectId, ordered);
+  refreshList();
+}
+
+let itemDragAbort = null;
+/** 右侧条目拖动排序：移动超过 7px 才算拖，普通点击仍然编辑 */
+function bindItemDrag() {
+  const listEl = rootEl.querySelector('#list');
+  if (!listEl) return;
+  itemDragAbort?.abort();
+  itemDragAbort = new AbortController();
+  const opt = { signal: itemDragAbort.signal };
+
+  let row = null;
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
+
+  const onDown = (e) => {
+    const el = e.target.closest('.item-row');
+    if (!el || e.button !== 0 || e.target.closest('button')) return;
+    // 触摸屏只在左侧把手上拖，避免把列表滚动当成排序
+    if (e.pointerType !== 'mouse' && !e.target.closest('.item-grip')) return;
+    row = el;
+    startX = e.clientX;
+    startY = e.clientY;
+    moved = false;
+  };
+
+  const onMove = (e) => {
+    if (!row) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
+      moved = true;
+      suppressItemClick = true;
+      row.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.item-row');
+    if (!under || under === row) return;
+    const r = under.getBoundingClientRect();
+    const before = e.clientY < r.top + r.height / 2;
+    const parent = row.parentNode;
+    if (!parent) return;
+    if (before) {
+      if (row.nextSibling !== under) parent.insertBefore(row, under);
+    } else if (under.nextSibling !== row) {
+      parent.insertBefore(row, under.nextSibling);
+    }
+  };
+
+  const onUp = () => {
+    if (!row) return;
+    const dragged = row;
+    const didMove = moved;
+    row = null;
+    moved = false;
+    dragged.classList.remove('is-dragging');
+    if (didMove) {
+      suppressItemClick = true;
+      setTimeout(() => { suppressItemClick = false; }, 0);
+      const ids = [...listEl.querySelectorAll('.item-row')].map((el) => el.dataset.edit);
+      applyItemOrder(ids);
+    }
+  };
+
+  listEl.addEventListener('pointerdown', onDown, opt);
+  window.addEventListener('pointermove', onMove, { ...opt, passive: false });
+  window.addEventListener('pointerup', onUp, opt);
+  window.addEventListener('pointercancel', onUp, opt);
 }
 
 /** 选中预览里的一块后，用工具栏左右移动 */
@@ -925,9 +1007,10 @@ function deleteItem(id) {
 export function onClick(e) {
   const t = e.target;
 
-  // 拖动预览块结束后浏览器还会补一次 click，这里吞掉，不要把拖动当成点选
-  if (suppressTokClick) {
+  // 拖动预览块或条目结束后浏览器还会补一次 click，这里吞掉，不要把拖动当成点选
+  if (suppressTokClick || suppressItemClick) {
     suppressTokClick = false;
+    suppressItemClick = false;
     return;
   }
 

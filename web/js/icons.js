@@ -17,6 +17,8 @@ export const ICONS = {
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/><path d="M8 12h11"/>',
   left: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
   right: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+  up: '<path d="M5.5 14.5 12 8l6.5 6.5"/>',
+  down: '<path d="M5.5 9.5 12 16l6.5-6.5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.2c-.9.4-1.1.9-1.1 1.6"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/>',
   save: '<path d="M5 4.8h10.2L19 8.6V19a.8.8 0 0 1-.8.8H5.8A.8.8 0 0 1 5 19z"/><path d="M8.5 4.8v4.4h6.2V4.8"/><path d="M8.5 19v-4.6h7V19"/>',
   moon: '<path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.4 8.4 0 1 0 10.5 10.5z"/>',
