@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>班级作业板（HomeworkBoard）使用说明书</title>
+<style>
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f3f7; --text: #1f2328;
+  --muted: #5b6573; --border: #d7dde5; --accent: #185fa5; --accent-soft: #e7f1fb;
+  --code-bg: #f2f4f7; --quote-bg: #fff8e6; --shadow: 0 10px 30px rgba(20,30,45,.08);
+}
+html[data-theme="dark"] {
+  --bg: #15181d; --surface: #1d2128; --surface-2: #252a33; --text: #e6e9ee;
+  --muted: #a8b2c0; --border: #343b46; --accent: #6cb6ff; --accent-soft: #1c3248;
+  --code-bg: #111419; --quote-bg: #332b18; --shadow: 0 10px 30px rgba(0,0,0,.28);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.75; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); }
+.topbar .brand { font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
+.topbar .badge { font-size: .78rem; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
+.topbar .spacer { flex: 1; }
+.topbar button, .toc-search { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.topbar button { cursor: pointer; }
+.topbar button:hover { border-color: var(--accent); }
+.menu-btn { display: none; }
+.layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); max-width: 1500px; margin: 0 auto; }
+.sidebar { position: sticky; top: 62px; align-self: start; height: calc(100vh - 62px); overflow-y: auto; padding: 22px 16px 40px; border-right: 1px solid var(--border); background: var(--surface); }
+.toc-title { font-weight: 700; margin-bottom: 10px; }
+.toc-search { width: 100%; margin-bottom: 14px; }
+.toc-group { margin-bottom: 6px; }
+.toc-group > a { display: block; font-weight: 600; padding: 5px 8px; border-radius: 7px; color: var(--text); }
+.toc-sub { margin: 0 0 8px 10px; border-left: 1px solid var(--border); padding-left: 8px; }
+.toc-h3 { display: block; font-size: .9rem; color: var(--muted); padding: 3px 8px; border-radius: 7px; }
+.toc a:hover, .toc a.active { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc-empty { color: var(--muted); font-size: .9rem; padding: 6px 8px; }
+main { min-width: 0; padding: 36px clamp(20px, 5vw, 64px) 100px; background: var(--bg); }
+main > h1:first-child { margin-top: 0; font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.3; }
+h1, h2, h3, h4 { line-height: 1.35; scroll-margin-top: 80px; }
+h2 { margin-top: 2.2em; padding-bottom: .35em; border-bottom: 2px solid var(--border); }
+h3 { margin-top: 1.7em; }
+.anchor { opacity: 0; margin-right: .35em; color: var(--muted); font-weight: 400; }
+h:hover > .anchor { opacity: 1; }
+p { margin: .8em 0; }
+blockquote { margin: 1.2em 0; padding: 10px 16px; border-left: 4px solid var(--accent); background: var(--quote-bg); border-radius: 0 8px 8px 0; }
+blockquote p { margin: .3em 0; }
+code { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: .92em; background: var(--code-bg); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+pre { overflow-x: auto; background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px; line-height: 1.5; }
+pre code { background: none; border: 0; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 1.2em 0; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; background: var(--surface); border-radius: 10px; overflow: hidden; }
+th, td { border: 1px solid var(--border); padding: 9px 12px; text-align: left; vertical-align: top; }
+th { background: var(--surface-2); font-weight: 700; }
+tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+img { display: block; width: 100%; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); margin: 1.4em auto .4em; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 2.5em 0; }
+ul, ol { padding-left: 1.6em; }
+li { margin: .35em 0; }
+#to-top { position: fixed; right: 22px; bottom: 24px; z-index: 40; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; box-shadow: var(--shadow); display: none; }
+@media (max-width: 900px) {
+  .menu-btn { display: inline-block; }
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; left: 0; top: 62px; bottom: 0; width: 280px; height: auto; transform: translateX(-105%); transition: transform .2s; z-index: 25; }
+  body.nav-open .sidebar { transform: none; }
+  main { padding-top: 24px; }
+}
+@media print {
+  @page { size: A4; margin: 17mm 15mm; }
+  :root { --bg: #fff; --surface: #fff; --surface-2: #f6f6f6; --text: #000; --muted: #333; --border: #bbb; --accent: #000; --accent-soft: #eee; --code-bg: #f6f6f6; --quote-bg: #fff; --shadow: none; }
+  body { font-size: 10.5pt; line-height: 1.55; }
+  .topbar, .sidebar, #to-top, .anchor { display: none !important; }
+  .layout { display: block; max-width: none; }
+  main { padding: 0; background: #fff; }
+  h2, h3 { page-break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  img, table, pre, blockquote { page-break-inside: avoid; }
+  img { max-height: 105mm; object-fit: contain; box-shadow: none; }
+  a { color: #000; text-decoration: none; }
+  .table-wrap { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button">目录</button>
+  <span class="brand">班级作业板 · 使用说明书</span>
+  <span class="badge">Stable 2.0</span>
+  <span class="spacer"></span>
+  <button id="theme-btn" type="button">深色</button>
+  <button id="print-btn" type="button">打印</button>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="toc-title">目录 <span id="toc-count" style="font-weight:400;color:var(--muted);font-size:.85rem"></span></div>
+    <input class="toc-search" id="toc-search" type="search" placeholder="筛选章节…" autocomplete="off">
+    <nav class="toc" id="toc">
+<div class="toc-group"><a class="toc-h2" href="#1-先认识这个软件">1. 先认识这个软件</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#11-它解决什么问题">1.1 它解决什么问题</a>
+<a class="toc-h3" href="#12-角色与推荐用法">1.2 角色与推荐用法</a>
+<a class="toc-h3" href="#13-数据放在哪里">1.3 数据放在哪里</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#2-技术小知识taurirustwebview2">2. 技术小知识：Tauri、Rust、WebView2</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#21-tauri-是什么">2.1 Tauri 是什么</a>
+<a class="toc-h3" href="#22-rust-是什么">2.2 Rust 是什么</a>
+<a class="toc-h3" href="#23-webview2-是什么">2.3 WebView2 是什么</a>
+<a class="toc-h3" href="#24-为什么本项目采用这套技术">2.4 为什么本项目采用这套技术</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#3-下载安装与第一次启动">3. 下载、安装与第一次启动</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#31-在哪里下载">3.1 在哪里下载</a>
+<a class="toc-h3" href="#32-安装步骤安装包">3.2 安装步骤（安装包）</a>
+<a class="toc-h3" href="#33-便携使用单个-exe">3.3 便携使用（单个 exe）</a>
+<a class="toc-h3" href="#34-第一次启动建议做的四件事">3.4 第一次启动建议做的四件事</a>
+<a class="toc-h3" href="#35-升级与卸载">3.5 升级与卸载</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#4-界面总览与日期切换">4. 界面总览与日期切换</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#41-七个页面">4.1 七个页面</a>
+<a class="toc-h3" href="#42-底栏与查看日期">4.2 底栏与查看日期</a>
+<a class="toc-h3" href="#43-常见图标">4.3 常见图标</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#5-首页看作业写通知导出">5. 首页：看作业、写通知、导出</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#51-科目卡片">5.1 科目卡片</a>
+<a class="toc-h3" href="#52-通知卡">5.2 通知卡</a>
+<a class="toc-h3" href="#53-导出">5.3 导出</a>
+<a class="toc-h3" href="#54-首页底栏">5.4 首页底栏</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#6-布置作业">6. 布置作业</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#61-进入与退出">6.1 进入与退出</a>
+<a class="toc-h3" href="#62-两种输入方式">6.2 两种输入方式</a>
+<a class="toc-h3" href="#63-积木造句">6.3 积木造句</a>
+<a class="toc-h3" href="#64-工具按钮">6.4 工具按钮</a>
+<a class="toc-h3" href="#65-范围与数字键盘">6.5 范围与数字键盘</a>
+<a class="toc-h3" href="#66-句子中的空格">6.6 句子中的空格</a>
+<a class="toc-h3" href="#67-条目属性">6.7 条目属性</a>
+<a class="toc-h3" href="#68-加入修改与排序">6.8 加入、修改与排序</a>
+<a class="toc-h3" href="#69-模板与沿用上次">6.9 模板与沿用上次</a>
+<a class="toc-h3" href="#610-数量上限">6.10 数量上限</a>
+<a class="toc-h3" href="#611-哪些能改哪些不能">6.11 哪些能改，哪些不能</a>
+<a class="toc-h3" href="#612-快捷键">6.12 快捷键</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#7-班级通知">7. 班级通知</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#71-写通知">7.1 写通知</a>
+<a class="toc-h3" href="#72-自动保存">7.2 自动保存</a>
+<a class="toc-h3" href="#73-管理预设">7.3 管理预设</a>
+<a class="toc-h3" href="#74-通知显示在哪里">7.4 通知显示在哪里</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#8-展示页">8. 展示页</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#81-展示页结构">8.1 展示页结构</a>
+<a class="toc-h3" href="#82-勾选完成">8.2 勾选完成</a>
+<a class="toc-h3" href="#83-右上角按钮">8.3 右上角按钮</a>
+<a class="toc-h3" href="#84-锁定与-pin">8.4 锁定与 PIN</a>
+<a class="toc-h3" href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>
+<a class="toc-h3" href="#86-展示页背景与字号">8.6 展示页背景与字号</a>
+<a class="toc-h3" href="#87-防息屏">8.7 防息屏</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#9-周视图">9. 周视图</a>
+<div class="toc-group"><a class="toc-h2" href="#10-统计与导出">10. 统计与导出</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#101-统计范围">10.1 统计范围</a>
+<a class="toc-h3" href="#102-排序与图表">10.2 排序与图表</a>
+<a class="toc-h3" href="#103-导出-csv">10.3 导出 CSV</a>
+<a class="toc-h3" href="#104-其他导出">10.4 其他导出</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#11-设置详解">11. 设置详解</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#111-外观">11.1 外观</a>
+<a class="toc-h3" href="#112-界面">11.2 界面</a>
+<a class="toc-h3" href="#113-编辑器">11.3 编辑器</a>
+<a class="toc-h3" href="#114-展示页">11.4 展示页</a>
+<a class="toc-h3" href="#115-通知条">11.5 通知条</a>
+<a class="toc-h3" href="#116-数据">11.6 数据</a>
+<a class="toc-h3" href="#117-关于">11.7 关于</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#12-数据备份与恢复">12. 数据、备份与恢复</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#121-数据目录">12.1 数据目录</a>
+<a class="toc-h3" href="#122-三种备份方式">12.2 三种备份方式</a>
+<a class="toc-h3" href="#123-恢复">12.3 恢复</a>
+<a class="toc-h3" href="#124-数据保留与兼容">12.4 数据保留与兼容</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#13-常见问题">13. 常见问题</a>
+<div class="toc-group"><a class="toc-h2" href="#14-快捷键与使用限制">14. 快捷键与使用限制</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#141-快捷键">14.1 快捷键</a>
+<a class="toc-h3" href="#142-使用限制">14.2 使用限制</a>
+</div>
+<div class="toc-group"><a class="toc-h2" href="#15-术语与功能索引">15. 术语与功能索引</a>
+<div class="toc-sub">
+<a class="toc-h3" href="#151-术语">15.1 术语</a>
+<a class="toc-h3" href="#152-功能索引">15.2 功能索引</a>
+</div>
+</div></nav>
+  </aside>
+  <main id="content">
+<h1 id="班级作业板homeworkboard使用说明书">班级作业板（HomeworkBoard）使用说明书</h1>
+<blockquote><p>适用版本：<strong>Stable 2.0</strong>（<code>2.0.0-stable</code>）</p><p>适用对象：班主任、任课老师、课代表、班长、值日生，以及需要查看作业的同学</p><p>适用系统：<strong>Windows 10 1809 及以上</strong>，需要 Microsoft WebView2 运行时（Windows 11 通常已自带）</p><p>本手册只讲软件怎么用，不要求读者懂编程，也不涉及代码修改与开发。</p></blockquote>
+<p>班级作业板是放在教室大屏上的作业张贴板。课代表点几下把作业拼出来，班长顺手写一条通知，全班在展示页上查看。程序常驻系统托盘，关掉窗口不会退出。</p>
+<p><img loading="lazy" src="images/home.webp" alt="首页"></p>
+<p><em>首页：科目卡片、通知入口、本周 / 统计 / 导出，以及底部五天时间线。</em></p>
+<hr>
+<h2 id="1-先认识这个软件"><a class="anchor" href="#1-先认识这个软件" aria-label="锚点">#</a>1. 先认识这个软件</h2>
+<h3 id="11-它解决什么问题"><a class="anchor" href="#11-它解决什么问题" aria-label="锚点">#</a>1.1 它解决什么问题</h3>
+<p>教室里的作业通常靠口头通知、黑板角落或群消息，容易出现三件事：记不全、看不清、找不到。班级作业板把作业集中放在一个界面上：</p>
+<ul><li><strong>课代表</strong>按科目快速布置，句子由积木拼成，减少漏字和格式不统一。</li><li><strong>班长</strong>可以同时写多条班级通知，展示页会按设置放在顶部或底部。</li><li><strong>老师</strong>可以提前布置未来几天的作业，也可以回看最近几天的记录。</li><li><strong>全班</strong>在展示页上看各科作业、今日必交和完成情况。</li></ul>
+<h3 id="12-角色与推荐用法"><a class="anchor" href="#12-角色与推荐用法" aria-label="锚点">#</a>1.2 角色与推荐用法</h3>
+<div class="table-wrap"><table><thead><tr><th>角色</th><th>主要用到</th><th>建议</th></tr></thead><tbody><tr><td>课代表</td><td>首页 → 科目 → 布置页</td><td>先把本科常用词表整理好，之后布置会很快</td></tr><tr><td>班长</td><td>班级通知、展示页</td><td>通知写完直接「去展示」，离开页面会自动保存</td></tr><tr><td>班主任 / 老师</td><td>展示页、周视图、统计、设置</td><td>设置开机自启与 <code>Ctrl+Alt+H</code>，上课时随时调出</td></tr><tr><td>学生</td><td>展示页</td><td>看今日必交和各科作业；课堂上点条目表示已完成</td></tr><tr><td>电教 / 管理员</td><td>安装、数据目录、备份</td><td>首次部署后把数据目录加入备份计划</td></tr></tbody></table></div>
+<h3 id="13-数据放在哪里"><a class="anchor" href="#13-数据放在哪里" aria-label="锚点">#</a>1.3 数据放在哪里</h3>
+<p>作业、通知和设置保存在本机的一个数据目录中：</p>
+<pre><code class="language-text">%APPDATA%\top.danevan.hwb\</code></pre>
+<p>程序只在两种情况下联网：检查新版本，以及点击「GitHub 项目仓库」等外部链接。日常布置作业、展示和统计都不依赖网络。</p>
+<hr>
+<h2 id="2-技术小知识taurirustwebview2"><a class="anchor" href="#2-技术小知识taurirustwebview2" aria-label="锚点">#</a>2. 技术小知识：Tauri、Rust、WebView2</h2>
+<p>这一节帮助读者理解软件为什么长这样，不需要安装这些工具，也不需要写代码。</p>
+<h3 id="21-tauri-是什么"><a class="anchor" href="#21-tauri-是什么" aria-label="锚点">#</a>2.1 Tauri 是什么</h3>
+<p>Tauri 是一个制作 Windows 桌面应用的外壳。它可以把用网页技术做出来的界面，装进一个独立的 Windows 窗口里，同时让这个窗口拥有系统能力，例如托盘图标、全局快捷键、开机自启、文件保存和全屏显示。</p>
+<p>可以把它理解成：<strong>界面像网页，运行起来却是一个正常的桌面程序</strong>。</p>
+<h3 id="22-rust-是什么"><a class="anchor" href="#22-rust-是什么" aria-label="锚点">#</a>2.2 Rust 是什么</h3>
+<p>Rust 是编写桌面外壳的编程语言。它负责窗口、托盘、快捷键、文件读写、单实例、防息屏这些系统层面的工作。普通使用者不需要安装 Rust，也不需要懂 Rust；只有开发和编译软件的人才需要它。</p>
+<h3 id="23-webview2-是什么"><a class="anchor" href="#23-webview2-是什么" aria-label="锚点">#</a>2.3 WebView2 是什么</h3>
+<p>WebView2 是微软提供的 Windows 网页显示组件，可以理解为系统自带的一块浏览器内核。班级作业板的按钮、卡片、输入框都由它显示。</p>
+<ul><li>Windows 11 通常已经自带 WebView2。</li><li>部分 Windows 10 电脑需要单独安装。</li><li>如果缺少它，程序可能打不开或显示空白，安装一次即可。</li></ul>
+<h3 id="24-为什么本项目采用这套技术"><a class="anchor" href="#24-为什么本项目采用这套技术" aria-label="锚点">#</a>2.4 为什么本项目采用这套技术</h3>
+<div class="table-wrap"><table><thead><tr><th>原因</th><th>对使用者的实际好处</th></tr></thead><tbody><tr><td>教室电脑基本都是 Windows</td><td>不需要额外装浏览器或服务器，双击即可用</td></tr><tr><td>程序体积小、启动快</td><td>老教室机也能较快打开，不占用太多内存</td></tr><tr><td>能使用系统托盘和全局快捷键</td><td>关窗后仍在后台，按 <code>Ctrl+Alt+H</code> 随时叫出</td></tr><tr><td>能做全屏、防息屏、开机自启</td><td>适合长期挂在教室大屏上</td></tr><tr><td>界面用网页技术制作</td><td>大字号、触摸点击、卡片布局更容易适配大屏</td></tr><tr><td>数据保存为普通文件</td><td>备份就是复制一个文件夹，换电脑也方便</td></tr></tbody></table></div>
+<blockquote><p>简单说：<strong>Tauri 提供桌面外壳，Rust 负责系统能力，WebView2 负责显示界面。</strong> 三者配合，得到一个体积不大、能常驻教室电脑的作业板。</p></blockquote>
+<hr>
+<h2 id="3-下载安装与第一次启动"><a class="anchor" href="#3-下载安装与第一次启动" aria-label="锚点">#</a>3. 下载、安装与第一次启动</h2>
+<h3 id="31-在哪里下载"><a class="anchor" href="#31-在哪里下载" aria-label="锚点">#</a>3.1 在哪里下载</h3>
+<p><strong>程序本体</strong>：GitHub 的项目 Release 页面</p>
+<pre><code class="language-text">https://github.com/ElofHew/HomeworkBoard/releases</code></pre>
+<p>打开后选择最新版本（当前为 <code>V2.0</code>），在 Assets 中下载：</p>
+<div class="table-wrap"><table><thead><tr><th>文件</th><th>适合谁</th><th>说明</th></tr></thead><tbody><tr><td><code>homework-board-2.0.0-stable-setup.exe</code></td><td>大多数教室电脑</td><td>安装包，带开始菜单和桌面快捷方式</td></tr><tr><td><code>homework-board.exe</code></td><td>管理员或便携使用</td><td>免安装，放到固定文件夹后双击运行</td></tr></tbody></table></div>
+<p><strong>WebView2 运行时</strong>：微软官方下载页</p>
+<pre><code class="language-text">https://developer.microsoft.com/microsoft-edge/webview2/</code></pre>
+<p>如果电脑能正常打开其他 WebView2 应用，通常不需要再装。</p>
+<blockquote><p>如果教室网络访问 GitHub 较慢，可以由管理员先在其他电脑下载好安装包，再拷贝到教室机。</p></blockquote>
+<h3 id="32-安装步骤安装包"><a class="anchor" href="#32-安装步骤安装包" aria-label="锚点">#</a>3.2 安装步骤（安装包）</h3>
+<ol><li>双击 <code>homework-board-2.0.0-stable-setup.exe</code>。</li><li>如果出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</li><li>按安装向导选择是否创建桌面快捷方式和开始菜单快捷方式。</li><li>默认安装到 <code>%ProgramFiles%\HomeworkBoard</code>，一般保持默认即可。</li><li>安装完成后启动程序。</li><li>如果提示缺少 WebView2，按提示安装 WebView2 运行时，然后重新打开程序。</li></ol>
+<h3 id="33-便携使用单个-exe"><a class="anchor" href="#33-便携使用单个-exe" aria-label="锚点">#</a>3.3 便携使用（单个 exe）</h3>
+<ol><li>把 <code>homework-board.exe</code> 放到一个固定文件夹，例如 <code>D:\ClassTools\HomeworkBoard\</code>。</li><li>双击运行。程序不需要安装，但数据仍保存在 <code>%APPDATA%\top.danevan.hwb\</code>。</li><li>如果要把程序和数据一起带走，需要同时复制 exe 和上述数据目录。</li></ol>
+<h3 id="34-第一次启动建议做的四件事"><a class="anchor" href="#34-第一次启动建议做的四件事" aria-label="锚点">#</a>3.4 第一次启动建议做的四件事</h3>
+<ol><li><strong>选择主题</strong>：首页右上角太阳 / 月亮按钮可以切换深浅色。</li><li><strong>调整缩放</strong>：设置 → 界面 → 整体缩放，让最后一排也能看清。</li><li><strong>打开开机自启</strong>：设置 → 界面 → 随系统启动；可选择启动后显示主页或缩到托盘。</li><li><strong>测试快捷键</strong>：按 <code>Ctrl+Alt+H</code>，确认窗口能从后台叫到前面。</li></ol>
+<h3 id="35-升级与卸载"><a class="anchor" href="#35-升级与卸载" aria-label="锚点">#</a>3.5 升级与卸载</h3>
+<ul><li><strong>升级</strong>：关闭旧程序，运行新安装包覆盖安装即可；作业、通知、设置和壁纸会保留。升级前建议导出一份备份。</li><li><strong>卸载</strong>：Windows「设置 → 应用」中找到班级作业板卸载。卸载程序会询问是否删除用户数据；选择保留即可在重装后继续使用。</li><li><strong>单实例</strong>：同一台电脑重复打开程序时，第二个实例会自动退出，并把已有窗口叫到前面。</li></ul>
+<hr>
+<h2 id="4-界面总览与日期切换"><a class="anchor" href="#4-界面总览与日期切换" aria-label="锚点">#</a>4. 界面总览与日期切换</h2>
+<h3 id="41-七个页面"><a class="anchor" href="#41-七个页面" aria-label="锚点">#</a>4.1 七个页面</h3>
+<div class="table-wrap"><table><thead><tr><th>页面</th><th>怎么进入</th><th>主要用途</th></tr></thead><tbody><tr><td>首页</td><td>启动默认页</td><td>看各科作业、通知、近五天时间线、导出</td></tr><tr><td>布置页</td><td>点首页科目卡片</td><td>积木造句、直接写、条目列表、模板</td></tr><tr><td>展示页</td><td>首页「展示」</td><td>大屏展示、今日必交、勾选、锁定、全屏</td></tr><tr><td>班级通知</td><td>首页铃铛或通知卡</td><td>编辑多条通知与预设</td></tr><tr><td>设置</td><td>首页齿轮</td><td>外观、界面、编辑器、展示页、通知条、数据、关于</td></tr><tr><td>周视图</td><td>底栏「本周」</td><td>周一起七列，快速看每天条数</td></tr><tr><td>统计</td><td>底栏「统计」</td><td>范围筛选、排序、柱状图、科目累计、CSV</td></tr></tbody></table></div>
+<h3 id="42-底栏与查看日期"><a class="anchor" href="#42-底栏与查看日期" aria-label="锚点">#</a>4.2 底栏与查看日期</h3>
+<p>首页、周视图、统计三页共用底栏。</p>
+<ul><li>左侧：<code>本周</code>、<code>统计</code>、<code>导出</code>（首页）或 <code>主页</code>（周视图 / 统计页）。</li><li>右侧：<code>前天</code>、<code>昨天</code>、<code>今天</code>、<code>明天</code>、<code>后天</code>。</li><li>中间的计数：当前查看日期的作业条数与今日必交数。</li></ul>
+<p>切换日期会影响首页卡片、布置页、通知页和展示页。这样可以：</p>
+<ul><li><strong>回看</strong>：查看最近几天的作业，数据保留近 <strong>60 天</strong>。</li><li><strong>提前布置</strong>：切到明天、后天，把作业直接布置到未来。</li><li><strong>回到今天</strong>：点「今天」。</li></ul>
+<p>跨过零点后，程序会自动把查看日期收回今天，避免第二天还停在昨天。</p>
+<h3 id="43-常见图标"><a class="anchor" href="#43-常见图标" aria-label="锚点">#</a>4.3 常见图标</h3>
+<div class="table-wrap"><table><thead><tr><th>图标</th><th>作用</th></tr></thead><tbody><tr><td>太阳 / 月亮</td><td>切换深浅色主题</td></tr><tr><td>铃铛</td><td>进入班级通知</td></tr><tr><td>齿轮</td><td>进入设置</td></tr><tr><td>展示</td><td>打开大屏展示页</td></tr><tr><td>放大镜</td><td>展示页切换字号</td></tr><tr><td>方框箭头</td><td>全屏 / 退出全屏</td></tr><tr><td>房子</td><td>返回首页</td></tr><tr><td>锁 / 开锁</td><td>锁定或解锁展示页</td></tr><tr><td><code>×</code>、<code>↑</code>、<code>↓</code></td><td>删除、上移、下移条目</td></tr></tbody></table></div>
+<hr>
+<h2 id="5-首页看作业写通知导出"><a class="anchor" href="#5-首页看作业写通知导出" aria-label="锚点">#</a>5. 首页：看作业、写通知、导出</h2>
+<h3 id="51-科目卡片"><a class="anchor" href="#51-科目卡片" aria-label="锚点">#</a>5.1 科目卡片</h3>
+<p>首页按九科显示卡片：语文、数学、英语、物理、化学、生物、政治、历史、地理。</p>
+<ul><li>卡片标题是科目名，右上角显示这一天的条数。</li><li>卡片内显示作业摘要；内容多时只显示前几条。</li><li>卡片底部显示日期标签，例如「今天晚上」「明天课前」和预计总用时。</li><li>点卡片进入该科的布置页。</li></ul>
+<h3 id="52-通知卡"><a class="anchor" href="#52-通知卡" aria-label="锚点">#</a>5.2 通知卡</h3>
+<p>有通知时，首页顶部会出现通知卡，显示第一条通知和 <code>+N</code> 数量。点通知卡进入通知页。</p>
+<h3 id="53-导出"><a class="anchor" href="#53-导出" aria-label="锚点">#</a>5.3 导出</h3>
+<p>首页左下角「导出」提供三种方式：</p>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>结果</th></tr></thead><tbody><tr><td>图片</td><td>把当天作业画成 PNG 图片，存到数据目录的 <code>exports\</code> 并打开文件夹</td></tr><tr><td>HTML</td><td>生成一个可分享的网页文件，存到 <code>exports\</code></td></tr><tr><td>文字</td><td>把当天作业复制到剪贴板，可以直接粘贴到群聊</td></tr></tbody></table></div>
+<h3 id="54-首页底栏"><a class="anchor" href="#54-首页底栏" aria-label="锚点">#</a>5.4 首页底栏</h3>
+<ul><li><code>共 N 项</code>：当前查看日期的作业总数。</li><li><code>今日必交 N 项</code>：当前日期带「上交」标记的条数。</li><li><code>本周</code> / <code>统计</code>：进入对应页面。</li><li>五个日期按钮：切换查看日期。</li></ul>
+<hr>
+<h2 id="6-布置作业"><a class="anchor" href="#6-布置作业" aria-label="锚点">#</a>6. 布置作业</h2>
+<p><img loading="lazy" src="images/editor.webp" alt="布置页"></p>
+<p><em>布置页：上方积木区，底部范围与数字键盘，右侧条目列表和属性面板。</em></p>
+<h3 id="61-进入与退出"><a class="anchor" href="#61-进入与退出" aria-label="锚点">#</a>6.1 进入与退出</h3>
+<ol><li>首页点一个科目卡片，进入该科布置页。</li><li>左上角返回箭头回到首页。</li><li>右上角「完成」回到首页；「去展示」保存后进入展示页。</li><li>如果草稿还没加入，离开时会询问「保存并离开 / 不保存 / 取消」。</li></ol>
+<h3 id="62-两种输入方式"><a class="anchor" href="#62-两种输入方式" aria-label="锚点">#</a>6.2 两种输入方式</h3>
+<p>布置页右上角有两个选项卡：</p>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>适合</th><th>说明</th></tr></thead><tbody><tr><td>拼句子</td><td>常用作业</td><td>点积木逐块拼，格式统一，便于复用</td></tr><tr><td>直接写</td><td>临时、特殊作业</td><td>直接输入整句，最多 500 字</td></tr></tbody></table></div>
+<p>直接写模式的输入框是单行的，按 <code>Enter</code> 直接加入，不会产生换行。</p>
+<h3 id="63-积木造句"><a class="anchor" href="#63-积木造句" aria-label="锚点">#</a>6.3 积木造句</h3>
+<ol><li>在「行为」「材料」「补充」「附加」四行里点积木，积木会按点击顺序追加到预览区。</li><li>同一块可以重复点；预览区会按顺序显示整句。</li><li>预览里的积木可以按住拖动换顺序。</li><li>单击积木可选中；右上角 <code>×</code> 或双击可删除。</li><li>自定义积木单击后可以直接改字；清空内容再保存等于删除。</li></ol>
+<p>默认积木示例：</p>
+<div class="table-wrap"><table><thead><tr><th>类别</th><th>内容</th></tr></thead><tbody><tr><td>行为</td><td>完成、订正、默写、抄写、预习、复习、整理、查阅、熟读、背诵</td></tr><tr><td>材料</td><td>课本、试卷、习题、词汇、课文、导学案、练习册、笔记本、作业本、错题本</td></tr><tr><td>补充</td><td>和、或、上、并且、写到、补齐、其一，以及常用标点</td></tr><tr><td>附加</td><td>翻译课文、整理注释、预习新课、写到积累本、放学收起来</td></tr></tbody></table></div>
+<p>积木类别顺序为：行为 → 材料 → 补充 → 附加。范围单独一行，不混在四类里。</p>
+<h3 id="64-工具按钮"><a class="anchor" href="#64-工具按钮" aria-label="锚点">#</a>6.4 工具按钮</h3>
+<p>布置页底部、范围行上方有五个工具按钮：</p>
+<div class="table-wrap"><table><thead><tr><th>按钮</th><th>作用</th></tr></thead><tbody><tr><td>撤销</td><td>撤销最后一块积木</td></tr><tr><td>清空</td><td>清空当前草稿的积木</td></tr><tr><td>临时加一块</td><td>只对当前这一条有效的自定义块</td></tr><tr><td>加预设块</td><td>把一块新积木存进某个类别，以后都能用</td></tr><tr><td>删预设块</td><td>进入删除模式，点哪个自定义积木就删哪个</td></tr></tbody></table></div>
+<p>自带积木不能删除或改名；删除模式只对自建积木生效。</p>
+<h3 id="65-范围与数字键盘"><a class="anchor" href="#65-范围与数字键盘" aria-label="锚点">#</a>6.5 范围与数字键盘</h3>
+<p>范围用于页码、题号、单元、章节等。</p>
+<ol><li>先点「范围」行里的一个前缀，例如 <code>P…</code>、<code>T…</code>、<code>Unit …</code>、<code>§ …</code>。</li><li>前缀高亮后，下方数字键盘才生效。</li><li>敲数字，例如点 <code>P…</code> 后按 <code>4</code> <code>5</code>，得到 <code>P45</code>。</li><li>支持 <code>-</code> 和 <code>、</code>，例如 <code>P45-60</code>、<code>T1、3、5</code>。</li><li>单个范围最多 40 个字符。</li><li>加别的文字块后，范围键盘会取消高亮；继续输入数字前需要重新点范围块。</li><li>需要特殊写法时，用「临时加一块」自行输入。</li></ol>
+<p>自带范围前缀有 10 个：<code>P…</code>、<code>T…</code>、<code>Unit …</code>、<code>§ …</code>、<code>第…页</code>、<code>第…题</code>、<code>第…单元</code>、<code>第…课</code>、<code>第…份</code>、<code>第…张</code>。</p>
+<h3 id="66-句子中的空格"><a class="anchor" href="#66-句子中的空格" aria-label="锚点">#</a>6.6 句子中的空格</h3>
+<p>设置 → 编辑器最下面有「非中文字符自动加空格」和「应用范围」。</p>
+<p>规则是：<strong>一个块的开头是字母或数字时，在它前面补一个空格；第一个块不加；中文开头的块不加。</strong></p>
+<div class="table-wrap"><table><thead><tr><th>设置</th><th>例子</th></tr></thead><tbody><tr><td>关闭</td><td><code>练习册A组P12T15</code></td></tr><tr><td>开启，只范围块（默认）</td><td><code>练习册A组 P12 T15</code></td></tr><tr><td>开启，所有块</td><td><code>练习册 A组 P12 T15</code></td></tr></tbody></table></div>
+<p>块内部自带的空格会保留，例如 <code>Unit 3</code> 仍然是 <code>Unit 3</code>。</p>
+<h3 id="67-条目属性"><a class="anchor" href="#67-条目属性" aria-label="锚点">#</a>6.7 条目属性</h3>
+<div class="table-wrap"><table><thead><tr><th>属性</th><th>说明</th></tr></thead><tbody><tr><td>类型</td><td>书面 / 读背 / 自学 / 整理；展示页显示单字标记</td></tr><tr><td>处置</td><td>上交 / 自纠 / 检查，可多选；都不选就是「无需处置」</td></tr><tr><td>截止</td><td>今天 / 明天 / 后天 / 具体日期</td></tr><tr><td>时点</td><td>课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上</td></tr><tr><td>用时</td><td>留空时自动估算，也可以手动填分钟</td></tr></tbody></table></div>
+<p>用时估算默认按「类型基础分钟 + 字数 × 系数」计算，再按 5 分钟取整，最高 90 分钟。具体数值可在设置 → 编辑器里调整；关闭「用时估算」后，相关时间都不再显示。</p>
+<h3 id="68-加入修改与排序"><a class="anchor" href="#68-加入修改与排序" aria-label="锚点">#</a>6.8 加入、修改与排序</h3>
+<ul><li>点「加入这一条」，当前草稿变成右侧列表中的一条作业。</li><li>点右侧条目，会把积木、类型、处置、截止、时点、用时回填到编辑器，按钮变为「保存修改」。</li><li>条目右侧 <code>×</code> 删除，<code>↑</code> <code>↓</code> 调整顺序；顺序会保存，重启后不变。</li><li>编辑中点 <code>×</code> 可以取消编辑。</li><li>直接写出来的条目再次打开时，会回到「直接写」并带出原文。</li></ul>
+<h3 id="69-模板与沿用上次"><a class="anchor" href="#69-模板与沿用上次" aria-label="锚点">#</a>6.9 模板与沿用上次</h3>
+<ul><li><strong>沿用上次</strong>：把这一科上一次的作业整组复制过来，日期按天顺延。适合每天格式固定的作业。</li><li><strong>模板</strong>：列表右上角「模板」可以把当前整组作业存成模板；下次「套用」会整组铺上，并把截止日期改成当前查看日期。</li><li>模板可以删除；同一科目可以保存多份模板。</li></ul>
+<h3 id="610-数量上限"><a class="anchor" href="#610-数量上限" aria-label="锚点">#</a>6.10 数量上限</h3>
+<div class="table-wrap"><table><thead><tr><th>项目</th><th>上限</th></tr></thead><tbody><tr><td>单个类别的预设块</td><td>100</td></tr><tr><td>范围前缀</td><td>50</td></tr><tr><td>单条作业的积木数</td><td>50</td></tr><tr><td>直接写字数</td><td>500</td></tr><tr><td>自定义类别</td><td>20</td></tr><tr><td>自定义科目</td><td>15</td></tr><tr><td>类型 / 处置</td><td>各 10</td></tr><tr><td>单条通知</td><td>120 字</td></tr></tbody></table></div>
+<p>达到上限时程序会提示，不会写坏数据。</p>
+<h3 id="611-哪些能改哪些不能"><a class="anchor" href="#611-哪些能改哪些不能" aria-label="锚点">#</a>6.11 哪些能改，哪些不能</h3>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>允许</th><th>不允许</th></tr></thead><tbody><tr><td>自带九科</td><td>改颜色、停用 / 启用</td><td>改名、删除</td></tr><tr><td>自带积木类别</td><td>改颜色</td><td>改名、删除</td></tr><tr><td>自带预设块</td><td>使用</td><td>改名、删除、改写</td></tr><tr><td>自带类型 / 处置 / 范围</td><td>使用</td><td>改名、删除</td></tr><tr><td>自己添加的科目 / 类别 / 预设 / 类型 / 处置</td><td>改、删、改名</td><td>—</td></tr><tr><td>通知预设</td><td>改、删、加、拖动排序</td><td>—</td></tr></tbody></table></div>
+<blockquote><p>通知预设是唯一例外，因为学校通知每学期都会变化，所以全部可编辑。</p></blockquote>
+<h3 id="612-快捷键"><a class="anchor" href="#612-快捷键" aria-label="锚点">#</a>6.12 快捷键</h3>
+<div class="table-wrap"><table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>Enter</code></td><td>加入这一条 / 保存修改</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮时删除最后一个字符</td></tr><tr><td><code>Esc</code></td><td>取消编辑、取消选中或收回半高模式</td></tr><tr><td><code>Enter</code>（单行输入框）</td><td>提交，不换行</td></tr></tbody></table></div>
+<hr>
+<h2 id="7-班级通知"><a class="anchor" href="#7-班级通知" aria-label="锚点">#</a>7. 班级通知</h2>
+<p><img loading="lazy" src="images/notice.webp" alt="通知页"></p>
+<p><em>班级通知：多条通知并列编辑，底部是预设。</em></p>
+<h3 id="71-写通知"><a class="anchor" href="#71-写通知" aria-label="锚点">#</a>7.1 写通知</h3>
+<ol><li>首页点铃铛或通知卡进入。</li><li>点「＋ 添加一条」新增。</li><li>每条通知最多 <strong>120 字</strong>。</li><li>每条下面的 <code>×</code> 删除；有内容时会二次确认。</li><li>底部预设点击后会填入当前光标所在的那一条。</li></ol>
+<h3 id="72-自动保存"><a class="anchor" href="#72-自动保存" aria-label="锚点">#</a>7.2 自动保存</h3>
+<p>通知页没有单独的保存按钮：</p>
+<ul><li>点左上角返回：保存后回首页。</li><li>点「去展示」：保存后进展示页。</li><li>直接关闭窗口：程序会尽量在后台保存；仍建议先返回一次再关。</li></ul>
+<h3 id="73-管理预设"><a class="anchor" href="#73-管理预设" aria-label="锚点">#</a>7.3 管理预设</h3>
+<p>点右上角「编辑」进入预设管理：</p>
+<ul><li>点预设右上角红叉删除。</li><li>拖动预设可调整顺序。</li><li>点虚线「＋ 添加一个」新增。</li><li>再点「完成」退出编辑。</li></ul>
+<p>通知预设与设置 → 通知条 → 预设管理是同一份数据，改一处即可。</p>
+<h3 id="74-通知显示在哪里"><a class="anchor" href="#74-通知显示在哪里" aria-label="锚点">#</a>7.4 通知显示在哪里</h3>
+<p>设置 → 通知条：</p>
+<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：可自定义，文字会自动选深色或浅色。</li><li>展示页会按设置显示；通知多时依次排列。</li></ul>
+<hr>
+<h2 id="8-展示页"><a class="anchor" href="#8-展示页" aria-label="锚点">#</a>8. 展示页</h2>
+<p><img loading="lazy" src="images/display.webp" alt="展示页"></p>
+<p><em>展示页：今日必交、按科目分组的作业卡片、底部汇总。</em></p>
+<h3 id="81-展示页结构"><a class="anchor" href="#81-展示页结构" aria-label="锚点">#</a>8.1 展示页结构</h3>
+<ul><li><strong>顶部</strong>：日期、可选时钟、通知条。</li><li><strong>今日必交</strong>：黄色横条，汇总所有带「上交」且截止在今天的条目。</li><li><strong>主体</strong>：每科一张卡片，显示科目名、条数、预计用时。</li><li><strong>卡片内</strong>：按「截止日 + 时点」分组；条目按截止、时点、类型排序。</li><li><strong>处置标签</strong>：上交 / 自纠 / 检查浮在首行右侧，不占正文宽度。</li><li><strong>底部</strong>：总科目数、总项数、总用时、今晚必交数。</li></ul>
+<p>今日必交位置不够时会收成「语文 2 · 数学 1」这样的简写；没有必交作业时显示「今天没有必交作业」。</p>
+<h3 id="82-勾选完成"><a class="anchor" href="#82-勾选完成" aria-label="锚点">#</a>8.2 勾选完成</h3>
+<ul><li>点一条作业，可以划掉，表示课堂上已处理。</li><li>勾选状态会写进当天数据，关闭再打开仍然保留。</li><li>锁定时不能勾选。</li></ul>
+<h3 id="83-右上角按钮"><a class="anchor" href="#83-右上角按钮" aria-label="锚点">#</a>8.3 右上角按钮</h3>
+<div class="table-wrap"><table><thead><tr><th>按钮</th><th>作用</th></tr></thead><tbody><tr><td>太阳 / 月亮</td><td>切换深浅色</td></tr><tr><td>放大镜</td><td>循环切换小 / 中 / 大字号</td></tr><tr><td>方框箭头</td><td>全屏 / 退出全屏</td></tr><tr><td>房子</td><td>返回首页</td></tr><tr><td>锁</td><td>锁定 / 解锁</td></tr></tbody></table></div>
+<p>进入展示页<strong>不会自动全屏</strong>，需要点全屏按钮。</p>
+<h3 id="84-锁定与-pin"><a class="anchor" href="#84-锁定与-pin" aria-label="锚点">#</a>8.4 锁定与 PIN</h3>
+<ul><li>锁默认关闭，且只在本次运行有效，不写进数据。</li><li>锁定后，右上角只保留主题和锁按钮，返回、全屏、房子都隐藏。</li><li>解锁时如果设置过 PIN，会弹出 4 位密码框；没有设置就直接解锁。</li><li>首次使用建议在设置 → 展示页里修改或清除默认 PIN。</li></ul>
+<h3 id="85-排布填充与轮播"><a class="anchor" href="#85-排布填充与轮播" aria-label="锚点">#</a>8.5 排布、填充与轮播</h3>
+<p>设置 → 展示页：</p>
+<ul><li><strong>手动排布</strong>：卡片按科目顺序排列，可直接拖动换位置，松手即保存。</li><li><strong>智能排布</strong>：按各科作业条数从多到少自动排，不能拖动。</li><li><strong>填充</strong>：打开后卡片拉伸铺满屏幕；关闭则按内容高度形成瀑布流。</li><li><strong>轮播</strong>：默认关闭。开启后一屏放不下时自动分页，底部出现小点，可手动翻页。</li><li><strong>间隔</strong>：关 / 10 秒 / 15 秒 / 20 秒 / 30 秒 / 60 秒；选「关」时只保留手动翻页。</li></ul>
+<p>一页显示几张卡片不是固定值，程序会根据屏幕高度和内容自动计算。</p>
+<h3 id="86-展示页背景与字号"><a class="anchor" href="#86-展示页背景与字号" aria-label="锚点">#</a>8.6 展示页背景与字号</h3>
+<ul><li>展示页可以单独使用一张背景图，或跟随全局背景。</li><li>背景显示方式：填充 / 拉伸 / 适应。</li><li>深色模式下背景会自动压暗，保证文字可读。</li><li>字号可以在展示页里循环切换，也可以在设置里精确调整。</li></ul>
+<h3 id="87-防息屏"><a class="anchor" href="#87-防息屏" aria-label="锚点">#</a>8.7 防息屏</h3>
+<p>展示页打开期间，程序会阻止屏幕休眠。离开展示页后恢复正常。</p>
+<hr>
+<h2 id="9-周视图"><a class="anchor" href="#9-周视图" aria-label="锚点">#</a>9. 周视图</h2>
+<p><img loading="lazy" src="images/week.webp" alt="周视图"></p>
+<p><em>周视图：周一起七列，显示每天各科条数与必交数。</em></p>
+<ul><li>七列从周一到周日，标题下方是日期。</li><li>每列列出当天有作业的科目、条数和必交数。</li><li>点某一列会切到那天并返回首页。</li><li>底栏日期按钮只改变查看日期，留在周视图。</li><li>没有作业的日子显示「没有作业」。</li></ul>
+<p>周视图适合班主任快速看这一周是否偏科、某天是否作业过多。</p>
+<hr>
+<h2 id="10-统计与导出"><a class="anchor" href="#10-统计与导出" aria-label="锚点">#</a>10. 统计与导出</h2>
+<p><img loading="lazy" src="images/stats.webp" alt="统计页"></p>
+<p><em>统计页：范围筛选、每日柱状、科目累计与 CSV 导出。</em></p>
+<h3 id="101-统计范围"><a class="anchor" href="#101-统计范围" aria-label="锚点">#</a>10.1 统计范围</h3>
+<ul><li><code>今天</code>：只统计当天。</li><li><code>本周</code>：从本周一到今天。</li><li><code>本月</code>：从本月 1 日到今天。</li><li><code>全部</code>：从最早记录到今天。</li></ul>
+<p>统计以<strong>电脑当前的日期</strong>为准，不随首页查看日期改变。</p>
+<h3 id="102-排序与图表"><a class="anchor" href="#102-排序与图表" aria-label="锚点">#</a>10.2 排序与图表</h3>
+<ul><li>排序：<code>条目数</code> 或 <code>总时长</code>。</li><li>四张概览卡：总项数、总分钟、项 / 天、要上交项数。</li><li>每日柱状图：最多显示最近 30 天。</li><li>各科累计：按科目显示条数和总分钟，按当前排序方式排列。</li></ul>
+<h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.3 导出 CSV</h3>
+<p>点右上角「导出 CSV」：</p>
+<ul><li>导出当前统计范围内的作业。</li><li>字段：日期、科目、作业、类型、处置、截止、时点、用时。</li><li>文件存到 <code>exports\</code>，并自动打开文件夹。</li><li>使用 UTF-8 BOM，Excel 打开不会乱码。</li></ul>
+<h3 id="104-其他导出"><a class="anchor" href="#104-其他导出" aria-label="锚点">#</a>10.4 其他导出</h3>
+<ul><li>首页「导出」：图片 / HTML / 文字。</li><li>设置 → 数据 →「复制今天的作业」：把当天作业拼成可发群的文字。</li><li>设置 → 数据 →「导出备份」：生成 JSON 备份。</li><li>设置 → 数据 →「导出数据包」：生成 ZIP，适合换电脑。</li></ul>
+<hr>
+<h2 id="11-设置详解"><a class="anchor" href="#11-设置详解" aria-label="锚点">#</a>11. 设置详解</h2>
+<p><img loading="lazy" src="images/settings-look.webp" alt="设置页"></p>
+<p><em>设置页：左侧七个分区，右上搜索框可跨分区查找。</em></p>
+<p>设置页所有改动<strong>即时生效</strong>，没有保存按钮。右上角搜索会跨所有分区查找；当前分区没有结果时会自动跳到有结果的分区。</p>
+<h3 id="111-外观"><a class="anchor" href="#111-外观" aria-label="锚点">#</a>11.1 外观</h3>
+<ul><li><strong>主题</strong>：浅色 / 深色。手动切换会关闭自动切换。</li><li><strong>按时间段自动切换</strong>：默认关闭；可设置浅色开始时间和深色开始时间，默认 <code>07:00</code> / <code>19:00</code>。</li><li><strong>背景</strong>：纯色或图片。</li><li><strong>背景图库</strong>：导入图片，最多保留 30 张，超出自动删最旧的。</li><li><strong>显示方式</strong>：填充 / 拉伸 / 适应；深色模式自动压暗。</li><li><strong>毛玻璃</strong>：默认关闭；可调 0–30 的程度，纯色背景也能用。</li><li><strong>强调色</strong>：六个预设或取色器自选。</li><li><strong>界面动效</strong>：可整体关闭，老电脑建议关闭。</li></ul>
+<p>背景图库的操作：</p>
+<ol><li>点「管理背景图…」打开图库。</li><li>点「添加」导入图片；每行最多三张缩略图。</li><li>点一张图选中，再点「应用」。</li><li>点「编辑」后，每张图上会出现红色遮罩和叉号；此时点整张图就是删除。</li><li>删除正在使用的图片会同时清掉设置里的引用。</li></ol>
+<h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
+<ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>半高模式</strong>：关 / 60% / 75% / 90%，把编辑器压到屏幕下半部，适合触摸大屏。点上方空白临时展开，<code>Esc</code> 收回。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
+<h3 id="113-编辑器"><a class="anchor" href="#113-编辑器" aria-label="锚点">#</a>11.3 编辑器</h3>
+<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>类型</strong>：添加、修改名称与单字标记。</li><li><strong>处置</strong>：添加上交 / 自纠 / 检查之外的自定义处置。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
+<h3 id="114-展示页"><a class="anchor" href="#114-展示页" aria-label="锚点">#</a>11.4 展示页</h3>
+<p><img loading="lazy" src="images/settings-board.webp" alt="展示页设置"></p>
+<p><em>设置 → 展示页：字号、背景、轮播、排布、PIN 与科目管理。</em></p>
+<ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>排布方式</strong>：手动 / 智能。</li><li><strong>拖动</strong>：手动排布下是否允许拖动卡片。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li><li><strong>科目</strong>：改名、改色、停用、删除自建科目；自带科目不能改名或删除。</li></ul>
+<h3 id="115-通知条"><a class="anchor" href="#115-通知条" aria-label="锚点">#</a>11.5 通知条</h3>
+<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：自定义，文字自动选择易读颜色。</li><li>预设管理：与通知页是同一份数据。</li></ul>
+<h3 id="116-数据"><a class="anchor" href="#116-数据" aria-label="锚点">#</a>11.6 数据</h3>
+<p><img loading="lazy" src="images/settings-data.webp" alt="数据设置"></p>
+<p><em>设置 → 数据：概况、目录、快照、迁移与清理。</em></p>
+<ul><li><strong>数据概况</strong>：天数、占用空间、快照数量。</li><li><strong>本机数据</strong>：显示数据目录，点「打开文件夹」直接打开。</li><li><strong>历史快照</strong>：每天首次改动前留一份；保留 7 / 14 / 30 天；最多列出 7 份，可点「恢复」。</li><li><strong>数据迁移</strong>：导出 ZIP、从 ZIP 恢复。</li><li><strong>导出备份</strong>：生成 JSON 备份到 <code>backups\</code>。</li><li><strong>复制今天的作业</strong>：把当天作业复制成纯文本，方便发群。</li><li><strong>清空今天的作业</strong>：删除当天的科目作业和通知，历史记录不受影响；清空前会自动备份。</li><li><strong>清除全部数据</strong>：作业、通知、设置、快照和背景图一起清除；清空前会自动备份，并重新加载程序。</li></ul>
+<h3 id="117-关于"><a class="anchor" href="#117-关于" aria-label="锚点">#</a>11.7 关于</h3>
+<ul><li>显示版本、作者头像、项目说明、MIT 开源协议和 GitHub 仓库入口。</li><li><strong>自动检测更新</strong>：默认开启，启动 3 秒后检查一次；发现新版本会在右上角弹出通知卡。</li><li><strong>检测更新</strong>：手动检查；只提示并打开 Release 页面，不会自动下载或安装。</li><li><strong>快捷键开关</strong>：<code>Ctrl+Alt+H</code> 默认开启；关闭后立即失效，重启也不再注册。</li></ul>
+<hr>
+<h2 id="12-数据备份与恢复"><a class="anchor" href="#12-数据备份与恢复" aria-label="锚点">#</a>12. 数据、备份与恢复</h2>
+<h3 id="121-数据目录"><a class="anchor" href="#121-数据目录" aria-label="锚点">#</a>12.1 数据目录</h3>
+<pre><code class="language-text">%APPDATA%\top.danevan.hwb\
+├── app.json                     设置、词表、科目、最近句子
+├── days\                        每天一个文件：通知、作业、勾选
+├── snapshots\                   每天首次改动前的自动快照
+├── backgrounds\                 导入的背景图，最多 30 张
+├── backups\                     备份 JSON、导入前保险 ZIP
+└── exports\                     PNG / HTML / CSV / 数据包</code></pre>
+<h3 id="122-三种备份方式"><a class="anchor" href="#122-三种备份方式" aria-label="锚点">#</a>12.2 三种备份方式</h3>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>操作</th><th>适合</th></tr></thead><tbody><tr><td>复制数据目录</td><td>直接复制整个 <code>top.danevan.hwb</code> 文件夹</td><td>最稳妥，换电脑直接放回同一位置</td></tr><tr><td>导出备份</td><td>设置 → 数据 → 导出备份</td><td>生成单个 JSON，便于存档</td></tr><tr><td>导出数据包</td><td>设置 → 数据 → 导出 ZIP</td><td>连同背景图等一起迁移</td></tr></tbody></table></div>
+<h3 id="123-恢复"><a class="anchor" href="#123-恢复" aria-label="锚点">#</a>12.3 恢复</h3>
+<ul><li><strong>恢复快照</strong>：设置 → 数据 → 历史快照 → 恢复。恢复前会先备份当前状态。</li><li><strong>从数据包恢复</strong>：设置 → 数据 → 从数据包恢复。程序会校验数据版本，版本不符会拒绝导入。</li><li><strong>手动恢复</strong>：关闭程序后，把备份的数据目录放回 <code>%APPDATA%\top.danevan.hwb\</code>。</li></ul>
+<h3 id="124-数据保留与兼容"><a class="anchor" href="#124-数据保留与兼容" aria-label="锚点">#</a>12.4 数据保留与兼容</h3>
+<ul><li>作业记录保留近 <strong>60 天</strong>。</li><li>快照保留 <strong>7 / 14 / 30 天</strong>，默认 30 天。</li><li>设置、词表和科目保存在 <code>app.json</code>。</li><li>程序只读取当前数据格式版本；版本不符时按全新数据处理，不做自动转换。跨大版本升级前请先导出备份。</li></ul>
+<hr>
+<h2 id="13-常见问题"><a class="anchor" href="#13-常见问题" aria-label="锚点">#</a>13. 常见问题</h2>
+<p><strong>第一次打开提示「Windows 已保护你的电脑」</strong> 安装包未签名，这是 SmartScreen 的常规拦截。点「更多信息」→「仍要运行」；学校可让管理员加白名单。</p>
+<p><strong>提示缺少 WebView2</strong> 安装微软 WebView2 运行时；Windows 11 通常已自带。</p>
+<p><strong>关掉窗口后程序还在运行</strong> 设计如此：常驻托盘才能随时唤起。真正退出用托盘右键菜单的「退出」。</p>
+<p><strong>托盘图标不见了</strong> Windows 可能把它收进「隐藏的图标」，拖到任务栏可见区即可。</p>
+<p><strong>同一台电脑开了两次</strong> 第二个实例会自动退出，并把已有窗口叫到前面。这是单实例设计。</p>
+<p><strong>展示页没有自动全屏</strong> 展示页默认不自动全屏，点右上角方框箭头进入全屏。</p>
+<p><strong>展示页解锁要密码</strong> 设置 → 展示页 → 退出密码。默认 PIN 为 <code>0000</code>，建议修改或清除。</p>
+<p><strong>为什么不能打印页面</strong> 为避免课堂误触，<code>Ctrl+P</code> 被拦截。需要留档时用首页「导出」或统计页「导出 CSV」。</p>
+<p><strong>升级后数据不见了</strong> 只有当前数据格式版本会被读取。升级前请先导出备份；从早期测试版升级可能需要重新配置。</p>
+<p><strong>检测到新版本会自动安装吗</strong> 不会。只提示并打开 Release 页面，下载和安装由使用者决定。</p>
+<p><strong>通知写了但没有保存按钮</strong> 通知页离开时自动保存；点返回或「去展示」即可。</p>
+<p><strong>作业拼好了但没加入</strong> 离开时会询问是否保存；选择「保存并离开」即可。</p>
+<p><strong>统计数字和首页查看日期不一致</strong> 统计以电脑当前日期为准，不随首页查看日期变化。</p>
+<p><strong>换电脑怎么迁移</strong> 关闭程序，复制整个数据目录，或使用设置 → 数据 → 导出数据包；在新电脑恢复后再打开程序。</p>
+<hr>
+<h2 id="14-快捷键与使用限制"><a class="anchor" href="#14-快捷键与使用限制" aria-label="锚点">#</a>14. 快捷键与使用限制</h2>
+<h3 id="141-快捷键"><a class="anchor" href="#141-快捷键" aria-label="锚点">#</a>14.1 快捷键</h3>
+<div class="table-wrap"><table><thead><tr><th>按键</th><th>场景</th><th>作用</th></tr></thead><tbody><tr><td><code>Ctrl+Alt+H</code></td><td>全局</td><td>把窗口叫到最前；可在设置中关闭</td></tr><tr><td><code>Enter</code></td><td>编辑器</td><td>加入 / 保存</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮</td><td>删除范围最后一个字符</td></tr><tr><td><code>Esc</code></td><td>编辑器</td><td>取消编辑 / 取消选中 / 收回半高</td></tr><tr><td><code>Enter</code></td><td>单行输入框</td><td>提交，不换行</td></tr><tr><td><code>Ctrl+R</code></td><td>全局</td><td>刷新</td></tr><tr><td><code>Ctrl++</code> / <code>Ctrl+-</code> / <code>Ctrl+0</code></td><td>全局</td><td>放大 / 缩小 / 恢复缩放</td></tr><tr><td><code>Ctrl+P</code></td><td>全局</td><td>被拦截，不打印</td></tr></tbody></table></div>
+<h3 id="142-使用限制"><a class="anchor" href="#142-使用限制" aria-label="锚点">#</a>14.2 使用限制</h3>
+<ul><li>仅支持 Windows。</li><li>同一份数据只适合一台电脑使用；没有账号与云同步。</li><li>换电脑需要手动迁移数据目录或数据包。</li><li>展示页锁定状态不保存，重启后默认不锁。</li><li>托盘菜单、全局快捷键、防息屏、开机自启依赖 Windows 系统设置。</li><li>输入框内可以右键选字、粘贴；其他区域的右键菜单被关闭。</li></ul>
+<hr>
+<h2 id="15-术语与功能索引"><a class="anchor" href="#15-术语与功能索引" aria-label="锚点">#</a>15. 术语与功能索引</h2>
+<h3 id="151-术语"><a class="anchor" href="#151-术语" aria-label="锚点">#</a>15.1 术语</h3>
+<div class="table-wrap"><table><thead><tr><th>术语</th><th>含义</th></tr></thead><tbody><tr><td>条目</td><td>一条具体的作业</td></tr><tr><td>积木</td><td>组成作业句子的一个词或短语</td></tr><tr><td>类别</td><td>行为、材料、补充、附加等积木分组</td></tr><tr><td>范围</td><td>页码、题号、单元、章节等编号片段</td></tr><tr><td>类型</td><td>书面、读背、自学、整理</td></tr><tr><td>处置</td><td>上交、自纠、检查，可多选</td></tr><tr><td>时点</td><td>课前、早晨、上午、中午、下午、傍晚、晚上</td></tr><tr><td>模板</td><td>一组可重复套用的作业</td></tr><tr><td>沿用上次</td><td>复制该科上一次的整组作业</td></tr><tr><td>半高模式</td><td>编辑器缩到屏幕下半部，方便触摸</td></tr><tr><td>轮播</td><td>展示页一屏放不下时自动分页</td></tr><tr><td>快照</td><td>每天首次改动前的自动备份</td></tr></tbody></table></div>
+<h3 id="152-功能索引"><a class="anchor" href="#152-功能索引" aria-label="锚点">#</a>15.2 功能索引</h3>
+<div class="table-wrap"><table><thead><tr><th>想做什么</th><th>去哪里</th></tr></thead><tbody><tr><td>布置作业</td><td>首页 → 科目卡片</td></tr><tr><td>直接写一句作业</td><td>布置页 → 直接写</td></tr><tr><td>改已布置的作业</td><td>布置页 → 点右侧条目</td></tr><tr><td>调整条目顺序</td><td>条目右侧 <code>↑</code> <code>↓</code></td></tr><tr><td>存一组常用作业</td><td>布置页 → 模板</td></tr><tr><td>复制上次作业</td><td>布置页 → 沿用上次</td></tr><tr><td>写班级通知</td><td>首页铃铛 / 通知卡</td></tr><tr><td>给全班看</td><td>首页 → 展示</td></tr><tr><td>锁定展示页</td><td>展示页 → 锁</td></tr><tr><td>改展示页排布</td><td>设置 → 展示页</td></tr><tr><td>看一周安排</td><td>底栏 → 本周</td></tr><tr><td>看统计 / 导出表格</td><td>底栏 → 统计</td></tr><tr><td>导出图片 / HTML / 文字</td><td>首页左下 → 导出</td></tr><tr><td>备份数据</td><td>设置 → 数据</td></tr><tr><td>换电脑</td><td>设置 → 数据 → 导出数据包</td></tr><tr><td>改字体 / 缩放</td><td>设置 → 界面</td></tr><tr><td>改积木和词表</td><td>设置 → 编辑器</td></tr><tr><td>改主题 / 壁纸</td><td>设置 → 外观</td></tr><tr><td>关闭快捷键</td><td>设置 → 关于 → 快捷键</td></tr></tbody></table></div>
+<hr>
+<blockquote><p>本手册依据 Stable 2.0 的实际界面与操作整理。若界面与手册有细微差异，以程序内当前版本为准。</p></blockquote>
+  </main>
+</div>
+<button id="to-top" type="button" title="回到顶部">↑</button>
+<script>
+(function () {
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('theme-btn');
+  let saved = null;
+  try { saved = localStorage.getItem('hwb-help-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
+  themeBtn.textContent = root.dataset.theme === 'dark' ? '浅色' : '深色';
+  themeBtn.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('hwb-help-theme', next); } catch (e) {}
+    themeBtn.textContent = next === 'dark' ? '浅色' : '深色';
+  });
+  document.getElementById('print-btn').addEventListener('click', () => window.print());
+  document.getElementById('menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+  document.querySelectorAll('.toc a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('nav-open')));
+
+  const search = document.getElementById('toc-search');
+  const count = document.getElementById('toc-count');
+  const groups = [...document.querySelectorAll('.toc-group')];
+  const links = [...document.querySelectorAll('.toc a')];
+  const empty = document.createElement('div');
+  empty.className = 'toc-empty'; empty.textContent = '没有匹配的章节'; empty.hidden = true;
+  document.getElementById('toc').appendChild(empty);
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    links.forEach((a) => {
+      const hit = !q || a.textContent.toLowerCase().includes(q);
+      a.style.display = hit ? '' : 'none';
+      if (hit) shown += 1;
+    });
+    groups.forEach((g) => {
+      const any = [...g.querySelectorAll('a')].some((a) => a.style.display !== 'none');
+      g.style.display = any ? '' : 'none';
+    });
+    empty.hidden = shown !== 0;
+    count.textContent = q ? `${shown} 项` : '';
+  });
+
+  const linksById = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+  const headings = [...document.querySelectorAll('h2[id], h3[id]')];
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      linksById.forEach((a) => a.classList.remove('active'));
+      const a = linksById.get(e.target.id);
+      if (a) a.classList.add('active');
+    });
+  }, { rootMargin: '-70px 0px -75% 0px' });
+  headings.forEach((h) => observer.observe(h));
+
+  const top = document.getElementById('to-top');
+  window.addEventListener('scroll', () => { top.style.display = window.scrollY > 600 ? 'block' : 'none'; });
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+})();
+</script>
+<script>
+(function(){
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p === 'dark' || p === 'light') {
+    document.documentElement.dataset.theme = p;
+    const b = document.getElementById('theme-btn');
+    if (b) b.textContent = p === 'dark' ? '浅色' : '深色';
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="http"]');
+    if (!a) return;
+    e.preventDefault();
+    const url = a.href;
+    if (window.__TAURI__ && window.__TAURI__.core) {
+      window.__TAURI__.core.invoke('open_url', { url }).catch(() => {});
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
+  });
+})();
+</script>
+</body>
+</html>
