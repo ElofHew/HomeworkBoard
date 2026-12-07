@@ -40,7 +40,8 @@ function parseVersion(version) {
 export function vercodeOf(version) {
   const p = parseVersion(version);
   const main = `${p.major}${p.minor}${p.patch}`;
-  const serial = p.stage ? String(p.serial).slice(-1) || '0' : '0';
+  // stable 也可能带修订号：2.0.0-stable.1 → 20001
+  const serial = p.serial ? String(p.serial).slice(-1) || '0' : '0';
   return Number(`${main}${p.stage}${serial}`);
 }
 
@@ -50,7 +51,7 @@ export function vernameOf(version) {
   const core = `${p.major}.${p.minor}`;
   if (p.stage === 1) return `Alpha ${core}`;
   if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'} ${core}`;
-  if (p.pre === 'stable') return `Stable ${core}`;
+  if (p.pre === 'stable') return p.serial ? `Stable ${core}.${p.serial}` : `Stable ${core}`;
   return core;
 }
 
@@ -60,7 +61,7 @@ export function tagOf(version) {
   const core = `${p.major}.${p.minor}`;
   if (p.stage === 1) return `Alpha-${core}`;
   if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'}-${core}`;
-  if (p.pre === 'stable') return `V${core}`;
+  if (p.pre === 'stable') return p.serial ? `V${core}.${p.serial}` : `V${core}`;
   return core;
 }
 
