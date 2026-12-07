@@ -52,14 +52,18 @@ export function closeModal() {
   $('#modal-root').innerHTML = '';
 }
 
-export function openModal(innerHTML, onMount) {
+export function openModal(innerHTML, onMount, onDismiss) {
   const root = $('#modal-root');
   root.innerHTML = `<div class="modal-mask"><div class="modal">${innerHTML}</div></div>`;
   const mask = root.firstElementChild;
-  mask.addEventListener('click', (e) => { if (e.target === mask) closeModal(); });
-  const close = closeModal;
-  if (onMount) onMount(root.querySelector('.modal'), close);
-  return close;
+  // 点遮罩属于「取消」，要让 confirmDialog / pinPrompt 的 Promise 收到结果
+  const close = (dismissed = false) => {
+    closeModal();
+    if (dismissed) onDismiss?.();
+  };
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(true); });
+  if (onMount) onMount(root.querySelector('.modal'), () => close(false));
+  return () => close(false);
 }
 
 export function confirmDialog({ title, message = '', okText = '确定', cancelText = '取消', danger = false }) {
@@ -73,7 +77,8 @@ export function confirmDialog({ title, message = '', okText = '确定', cancelTe
       (box, close) => {
         box.querySelector('[data-k="cancel"]').onclick = () => { close(); resolve(false); };
         box.querySelector('[data-k="ok"]').onclick = () => { close(); resolve(true); };
-      }
+      },
+      () => resolve(false)
     );
   });
 }
@@ -99,9 +104,6 @@ function pinPrompt(title, subtitle = '') {
        <div class="pin-pad">${pad}</div>
        <div class="modal-actions"><button class="btn ghost" data-k="cancel">取消</button></div>`,
       (box, close) => {
-        // 点遮罩关掉弹窗时也要给个结果，否则 await 会一直挂着
-        const mask = box.parentElement;
-        mask?.addEventListener('click', (e) => { if (e.target === mask) resolve(null); });
         const render = () => { box.querySelector('#pin-dots').innerHTML = dots(); };
         box.addEventListener('click', (e) => {
           const b = e.target.closest('[data-k]');
@@ -115,7 +117,8 @@ function pinPrompt(title, subtitle = '') {
           render();
           if (buf.length === 4) { close(); resolve(buf); }
         });
-      }
+      },
+      () => resolve(null)
     );
   });
 }
