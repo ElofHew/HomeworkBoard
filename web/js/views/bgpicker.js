@@ -5,7 +5,7 @@
  * 也不能再选中/应用；列表末尾的虚线「添加」再导入一张。
  */
 import { listBackgrounds, loadBackground, pickBackground, deleteBackground } from '../storage.js';
-import { state, save, applyBackground, applyDisplayBackground } from '../state.js';
+import { state, save, applyBackground, applyDisplayBackground, clearBackgroundCache } from '../state.js';
 import { openModal, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
@@ -120,6 +120,7 @@ export function openBgPicker({ title = '背景图', current = '', onApply }) {
 
       const remove = async (name) => {
         await deleteBackground(name);
+        clearBackgroundCache(name);
         thumbs.delete(name);
         if (selected === name) selected = '';
         const used = clearRefs(name);

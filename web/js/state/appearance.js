@@ -15,6 +15,22 @@ export function setSetting(key, value) {
 
 const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
+/** 背景图 data URL 缓存：自动深浅色每分钟刷新主题时不再重复读盘 */
+const bgCache = new Map();
+
+async function backgroundUrl(name) {
+  if (!name) return '';
+  if (bgCache.has(name)) return bgCache.get(name);
+  const url = await loadBackground(name);
+  if (url) bgCache.set(name, url);
+  return url;
+}
+
+export function clearBackgroundCache(name) {
+  if (name) bgCache.delete(name);
+  else bgCache.clear();
+}
+
 /** 把 hex 颜色按比例混向另一色，用来生成浅底 */
 
 /** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
@@ -57,7 +73,7 @@ export async function applyBackground() {
   const fallback = themeName() === 'dark' ? '#14151A' : '#F4F3EF';
   root.style.setProperty('--app-bg', b.color || fallback);
 
-  const url = b.kind === 'image' && b.image ? await loadBackground(b.image) : '';
+  const url = b.kind === 'image' && b.image ? await backgroundUrl(b.image) : '';
   if (!layer) return;
   if (url) {
     root.dataset.bg = 'image';
@@ -80,7 +96,7 @@ export async function applyDisplayBackground() {
   if (d.bgMode === 'color') {
     root.style.setProperty('--dsp-bg-color', d.bg || (themeName() === 'dark' ? '#14151A' : '#F4F3EF'));
   } else if (d.bgMode === 'image' && d.bgImage) {
-    const url = await loadBackground(d.bgImage);
+    const url = await backgroundUrl(d.bgImage);
     root.style.setProperty('--dsp-bg-color', 'transparent');
     if (url) {
       root.dataset.dspImage = '1';

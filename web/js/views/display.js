@@ -112,7 +112,7 @@ function cardHTML(subj, items, today, index = 0) {
     return `<div class="${cls}">${esc(dueText(g.due, g.slot, today))}</div>${g.items.map((it) => itemLine(it, today)).join('')}`;
   }).join('');
 
-  const total = items.reduce((n, it) => n + (it.minutes || estimateMinutes(it.text, it.type)), 0);
+  const total = items.reduce((n, it) => n + (it.minutes ?? estimateMinutes(it.text, it.type)), 0);
   const showMin = estimateOn() && state().settings.display.showMinutes;
 
   return `<article class="card" data-sid="${esc(subj.id)}" style="${cardVars(subj)}--i:${index}">
@@ -177,7 +177,7 @@ export function render(root) {
   const noticeBottom = ncfg.pos === 'bottom' ? noticeHTML : '';
 
   const totalMin = subs.reduce(
-    (acc, x) => acc + x.a.items.reduce((m, it) => m + (it.minutes || estimateMinutes(it.text, it.type)), 0), 0
+    (acc, x) => acc + x.a.items.reduce((m, it) => m + (it.minutes ?? estimateMinutes(it.text, it.type)), 0), 0
   );
 
   const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
@@ -361,10 +361,11 @@ function bindDrag(root) {
 }
 
 /** 当前这一页放不放得下：整体不溢出，且没有哪张卡片自己被裁 */
-function pageFits() {
+function pageFits(current = null) {
   if (!boardEl) return true;
   if (boardEl.scrollHeight > boardEl.clientHeight + 2) return false;
   if (boardEl.scrollWidth > boardEl.clientWidth + 2) return false;
+  if (current) return current.scrollHeight <= current.clientHeight + 2;
   return !Array.from(boardEl.querySelectorAll('.card'))
     .some((c) => c.style.display !== 'none' && c.scrollHeight > c.clientHeight + 2);
 }
@@ -375,23 +376,26 @@ function pageFits() {
  * 放不下就把这张挪到下一页，所以每页装几张完全由内容和屏幕决定。
  */
 function splitPages(cards) {
-  cards.forEach((c) => { c.style.display = ''; });
   boardEl.style.setProperty('--fit', '1');
+  cards.forEach((c) => { c.style.display = 'none'; });
 
   const pages = [];
   let cur = [];
   for (const c of cards) {
+    c.style.display = '';
     cur.push(c);
-    cards.forEach((x) => { x.style.display = cur.includes(x) ? '' : 'none'; });
     // 一张都放不下也照样给它一页，后面 fit() 会把字号缩下去
-    if (!pageFits() && cur.length > 1) {
+    if (!pageFits(c) && cur.length > 1) {
+      c.style.display = 'none';
       cur.pop();
+      // 只隐藏上一页，下一张从当前页重新开始；不再每步全量写一遍 display
+      cur.forEach((x) => { x.style.display = 'none'; });
       pages.push(cur);
       cur = [c];
+      c.style.display = '';
     }
   }
   if (cur.length) pages.push(cur);
-  cards.forEach((c) => { c.style.display = ''; });
   return pages;
 }
 
