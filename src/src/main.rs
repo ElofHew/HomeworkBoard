@@ -310,7 +310,7 @@ fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Res
 
 /// 用某份快照覆盖当前数据；覆盖前自动导出一份备份
 #[tauri::command]
-fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
+fn restore_snapshot(app: AppHandle, name: String, today: Option<String>) -> Result<String, String> {
     if name.contains('/') || name.contains('\\') || name.contains("..") {
         return Err("非法文件名".into());
     }
@@ -326,28 +326,21 @@ fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
         return Err("快照内容不完整".into());
     };
 
-    let backup = export_backup(app.clone()).unwrap_or_default();
+    let backup = export_backup(app.clone(), today).unwrap_or_default();
 
-    // 先清掉现有按天文件，再按快照重建，保证不会残留快照里没有的日子
-    if let Ok(it) = fs::read_dir(dir.join("days")) {
-        for e in it.flatten() {
-            let p = e.path();
-            if p.extension().map(|x| x == "json").unwrap_or(false) {
-                let _ = fs::remove_file(&p);
-            }
-        }
-    }
-
+    // 先把快照完整写到暂存目录，全部成功后再整体换入，避免中途失败把旧数据删掉
+    let staging = dir.join("import-tmp");
+    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir_all(staging.join("days")).map_err(|e| e.to_string())?;
     let payload = serde_json::json!({
         "schema": SCHEMA,
         "settings": settings.clone(),
         "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
     });
     write_atomic(
-        &app_file(&app)?,
+        &staging.join("app.json"),
         &serde_json::to_string_pretty(&payload).unwrap_or_default(),
     )?;
-
     if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
         for (day, data) in days {
             let key = safe_day(day);
@@ -355,11 +348,14 @@ fn restore_snapshot(app: AppHandle, name: String) -> Result<String, String> {
                 continue;
             }
             write_atomic(
-                &days_dir(&app)?.join(format!("{key}.json")),
+                &staging.join("days").join(format!("{key}.json")),
                 &serde_json::to_string_pretty(data).unwrap_or_default(),
             )?;
         }
     }
+    let result = commit_staging_tree(&dir, &staging);
+    let _ = fs::remove_dir_all(&staging);
+    result?;
     Ok(backup)
 }
 
@@ -401,9 +397,9 @@ fn zip_dir(dir: &Path, out: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn export_data_zip(app: AppHandle) -> Result<String, String> {
+fn export_data_zip(app: AppHandle, today: Option<String>) -> Result<String, String> {
     let dir = data_dir(&app)?;
-    let stamp = today_hint();
+    let stamp = safe_date_hint(today);
     let target = rfd::FileDialog::new()
         .set_file_name(format!("homework-board-{stamp}.zip"))
         .add_filter("Zip", &["zip"])
@@ -418,8 +414,70 @@ fn export_data_zip(app: AppHandle) -> Result<String, String> {
     Ok(target.to_string_lossy().into_owned())
 }
 
-/// 把一个数据包解到数据目录：app.json 覆盖，days / backgrounds / snapshots 整份替换。
-/// 抽出来是为了能单独测——之前把 app.json 当目录读，导入必定失败。
+/// 把暂存目录整体换进数据目录：先挪走旧目录，再 rename 新目录；失败按相反顺序回滚。
+fn commit_staging_tree(dir: &Path, staging: &Path) -> Result<(), String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let old_root = dir.join(format!(".import-old-{}-{stamp}", std::process::id()));
+    fs::create_dir_all(&old_root).map_err(|e| e.to_string())?;
+
+    let remove_path = |p: &Path| {
+        if p.is_dir() {
+            let _ = fs::remove_dir_all(p);
+        } else if p.exists() {
+            let _ = fs::remove_file(p);
+        }
+    };
+
+    let mut moved: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
+    let mut move_into = |from: &Path, to: &Path| -> Result<(), String> {
+        let backup = old_root.join(to.file_name().ok_or("目标路径没有文件名")?);
+        let had_old = to.exists();
+        if had_old {
+            fs::rename(to, &backup).map_err(|e| e.to_string())?;
+        }
+        if let Err(e) = fs::rename(from, to) {
+            if had_old {
+                let _ = fs::rename(&backup, to);
+            }
+            return Err(e.to_string());
+        }
+        moved.push((to.to_path_buf(), had_old.then_some(backup)));
+        Ok(())
+    };
+
+    let result = (|| -> Result<(), String> {
+        for sub in ["days", "backgrounds", "snapshots"] {
+            let from = staging.join(sub);
+            if from.exists() {
+                move_into(&from, &dir.join(sub))?;
+            }
+        }
+        let app_src = staging.join("app.json");
+        if !app_src.exists() {
+            return Err("数据包缺少 app.json".into());
+        }
+        move_into(&app_src, &dir.join("app.json"))?;
+        Ok(())
+    })();
+
+    if result.is_err() {
+        for (to, backup) in moved.iter().rev() {
+            remove_path(to);
+            if let Some(backup) = backup {
+                let _ = fs::rename(backup, to);
+            }
+        }
+        let _ = fs::remove_dir_all(&old_root);
+        return result;
+    }
+    let _ = fs::remove_dir_all(&old_root);
+    Ok(())
+}
+
+/// 把一个数据包解到数据目录：暂存、校验、整体换入；失败时旧数据保持原样。
 fn apply_data_zip(dir: &Path, src: &Path) -> Result<(), String> {
     let file = fs::File::open(src).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
@@ -442,26 +500,7 @@ fn apply_data_zip(dir: &Path, src: &Path) -> Result<(), String> {
                 SCHEMA
             ));
         }
-        // app.json 是文件，单独拷；其余按目录整份覆盖
-        fs::copy(staging.join("app.json"), dir.join("app.json")).map_err(|e| e.to_string())?;
-        for sub in ["days", "backgrounds", "snapshots"] {
-            let from = staging.join(sub);
-            let to = dir.join(sub);
-            if !from.exists() {
-                continue;
-            }
-            let _ = fs::remove_dir_all(&to);
-            fs::create_dir_all(&to).map_err(|e| e.to_string())?;
-            for e in fs::read_dir(&from).map_err(|e| e.to_string())?.flatten() {
-                let p = e.path();
-                if p.is_file() {
-                    if let Some(name) = p.file_name() {
-                        let _ = fs::copy(&p, to.join(name));
-                    }
-                }
-            }
-        }
-        Ok(())
+        commit_staging_tree(dir, &staging)
     })();
 
     let _ = fs::remove_dir_all(&staging);
@@ -469,14 +508,14 @@ fn apply_data_zip(dir: &Path, src: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn import_data_zip(app: AppHandle) -> Result<String, String> {
+fn import_data_zip(app: AppHandle, stamp: Option<String>) -> Result<String, String> {
     let Some(src) = rfd::FileDialog::new().add_filter("Zip", &["zip"]).pick_file() else {
         return Ok(String::new());
     };
     let dir = data_dir(&app)?;
 
     // 先把当前数据打成一份保险，再解压覆盖
-    let stamp = format!("{}-{}", today_hint(), now_hms());
+    let stamp = safe_stamp_hint(stamp);
     let backup = dir.join("backups").join(format!("before-import-{stamp}.zip"));
     fs::create_dir_all(dir.join("backups")).ok();
     let _ = zip_dir(&dir, &backup);
@@ -709,13 +748,13 @@ fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
 
 /// 把当前全部数据导出成一个文件，返回路径
 #[tauri::command]
-fn export_backup(app: AppHandle) -> Result<String, String> {
+fn export_backup(app: AppHandle, today: Option<String>) -> Result<String, String> {
     let dir = data_dir(&app)?;
     // exports 留给「导出」功能（PNG / HTML / CSV / ZIP），备份单独放 backups
     let out = dir.join("backups");
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let full = assemble(&dir);
-    let stamp = today_hint();
+    let stamp = safe_date_hint(today);
     let mut path = out.join(format!("backup-{stamp}.json"));
     let mut i = 2;
     while path.exists() {
@@ -728,8 +767,8 @@ fn export_backup(app: AppHandle) -> Result<String, String> {
 
 /// 清空所有作业与设置，清之前先自动导出一份
 #[tauri::command]
-fn clear_all(app: AppHandle) -> Result<String, String> {
-    let backup = export_backup(app.clone()).unwrap_or_default();
+fn clear_all(app: AppHandle, today: Option<String>) -> Result<String, String> {
+    let backup = export_backup(app.clone(), today).unwrap_or_default();
     let dir = data_dir(&app)?;
     let _ = fs::remove_file(dir.join("app.json"));
     // 按天数据、快照、壁纸一起清：这三样都算「全部数据」
@@ -754,7 +793,28 @@ fn delete_day(app: AppHandle, date: String) -> Result<(), String> {
     }
 }
 
-/// 当前日期字符串，只用来给快照命名
+/// 前端传本地日期时优先用它；格式不对再退回 UTC
+fn safe_date_hint(v: Option<String>) -> String {
+    let ok = v.as_ref().map(|s| {
+        s.len() == 10
+            && s.chars().enumerate().all(|(i, c)| {
+                if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() }
+            })
+    }).unwrap_or(false);
+    if ok { v.unwrap() } else { today_hint() }
+}
+
+/// 导入前备份的完整时间戳；只接受数字和连字符，避免带进路径
+fn safe_stamp_hint(v: Option<String>) -> String {
+    let ok = v.as_ref().map(|s| {
+        !s.is_empty()
+            && s.len() <= 24
+            && s.chars().all(|c| c.is_ascii_digit() || c == '-')
+    }).unwrap_or(false);
+    if ok { v.unwrap() } else { format!("{}-{}", today_hint(), now_hms()) }
+}
+
+/// UTC 日期字符串：前端未传本地日期时的文件名兜底
 fn today_hint() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -891,7 +951,7 @@ fn start_hidden(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// 本地时间的时分秒，给备份文件名用
+/// UTC 时分秒：仅当前端没有传本地时间戳时兜底
 fn now_hms() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1120,7 +1180,11 @@ fn reveal(app: &AppHandle, fullscreen: bool) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
-        let _ = w.set_fullscreen(fullscreen);
+        if fullscreen {
+            let _ = w.set_fullscreen(true);
+            // 托盘「全屏展示」要直接进展示页；普通唤回不碰全屏状态
+            let _ = w.eval("location.hash='#/display'");
+        }
     }
 }
 
