@@ -168,6 +168,20 @@
   margin: 0 0.12em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.preview-text.is-dragging .tok { cursor: grabbing; }
+.preview-label .preview-cancel {
+  margin-left: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
 }
 .tok[data-blk="action"]   { color: var(--blk-action);   background: var(--blk-action-soft); }
 .tok[data-blk="material"] { color: var(--blk-material); background: var(--blk-material-soft); }
@@ -284,6 +298,8 @@
   border-color: var(--line-strong);
 }
 .build-tools .mini:active { background: var(--surface-2); }
+.build-tools .mini:disabled { opacity: 0.34; cursor: default; }
+.build-tools .mini:disabled:active { background: var(--surface); }
 
 .chip-stack {
   display: flex;

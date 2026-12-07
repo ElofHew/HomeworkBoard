@@ -11,7 +11,7 @@ export function emptyDraft(due) {
     tokens: [],
     lastPrefix: prefixes()[0]?.id || 'p',
     type: 'written',
-    marks: ['submit'],
+    marks: [],
     due,
     slot: '',
     minutes: '',

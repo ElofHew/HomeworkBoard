@@ -27,6 +27,8 @@ let manualText = '';
 /* 数字键盘只在「刚加了范围块 / 点了某块范围」时生效，加别的块就自动停用 */
 let rangeActive = false;
 let rootEl = null;
+/* 拖动块后紧跟的 click 不应再当成“选中/编辑” */
+let suppressTokClick = false;
 
 const date = () => viewDate();
 
@@ -117,7 +119,7 @@ function dropToken(id) {
 /** 改一块自定义积木：只改这一块，其它块和顺序都不动 */
 function editCustom(tk) {
   openModal(
-    `<h3>改这一块</h3>
+    `<h3>编辑临时块</h3>
      <textarea class="notice-input" id="tok-input">${esc(tk.text)}</textarea>
      <p class="dim" style="font-size:.82rem">清空后保存＝删除这一块</p>
      <div class="modal-actions">
@@ -181,11 +183,11 @@ function previewHTML() {
     const text = String(p.text || '').trim();
     const cls = ['tok'];
     if (p.empty) cls.push('is-empty');
-    if (rangeActive && selTok === p.id) cls.push('is-sel');
+    if (selTok === p.id) cls.push('is-sel');
     const cat = editor().cats.find((c) => c.id === p.kind);
     const ink = catInk(cat?.color || (p.kind === 'range' ? 'range' : p.kind));
     const style = p.kind === 'range' ? '' : `style="color:${ink.ink};background:${ink.soft}"`;
-    out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" draggable="true" ${style}
+    out += `<span class="${cls.join(' ')}" data-blk="${esc(p.kind)}" data-tok="${p.id}" ${style}
       >${esc(text)}<button class="tok-x" data-tokdel="${p.id}" title="删掉这块">×</button></span>`;
   }
   return out;
@@ -303,10 +305,11 @@ function applyTemplate(tpl) {
 /** 快速加一个预设块：选类别 + 起名 */
 function addPresetModal() {
   const cats = editor().cats.map((c) => [c.id, c.name]);
+  const defaultCat = cats.some(([k]) => k === 'additional') ? 'additional' : cats[0]?.[0];
   openModal(
     `<h3>加一个预设块</h3>
      <div class="seg preset-cat">
-       ${cats.map(([k, name], i) => `<button data-cat="${k}" class="${i === 0 ? 'on' : ''}">${name}</button>`).join('')}
+       ${cats.map(([k, name]) => `<button data-cat="${k}" class="${k === defaultCat ? 'on' : ''}">${name}</button>`).join('')}
      </div>
      <input class="einput" id="preset-name" placeholder="块的名字，比如「写到作业纸上」">
      <div class="modal-actions">
@@ -315,7 +318,7 @@ function addPresetModal() {
      </div>`,
     (box, close) => {
       const inp = box.querySelector('#preset-name');
-      let cat = 'actions';
+      let cat = defaultCat;
       setTimeout(() => inp.focus(), 30);
       inp.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
@@ -343,7 +346,6 @@ function addPresetModal() {
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
       box.querySelector('[data-k="cancel"]').onclick = () => close();
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
     }
   );
 }
@@ -406,10 +408,6 @@ function flagsHTML() {
     (s) => `<button class="chip slot ${draft.slot === s ? 'on' : ''}" data-slot="${s}">${s}</button>`
   ).join('');
   const est = estimateMinutes(currentText(), draft.type);
-  const picked = draft.marks
-    .map((id) => marks().find((m) => m.id === id)?.name)
-    .filter(Boolean);
-  const markText = picked.length ? picked.join(' + ') : '无需处置';
   return `
     <div class="flag-line">
       <span class="flag-label">类型</span>
@@ -422,7 +420,7 @@ function flagsHTML() {
       <div class="flag-chips">
         ${marks().map((m) => `<button class="chip mk ${draft.marks.includes(m.id) ? 'on' : ''}"
           data-mark="${esc(m.id)}">${esc(m.name)}</button>`).join('')}
-        <span class="dim mark-preview">＝ ${esc(markText)}</span>
+        <span class="dim mark-preview">可多选</span>
       </div>
     </div>
     <div class="flag-line">
@@ -484,16 +482,6 @@ export function render(root) {
 
   mountHalfLayer();
 
-  const pvEl = root.querySelector('#pv');
-  pvEl?.addEventListener('dblclick', (e) => {
-    const tok = e.target.closest('[data-tok]');
-    if (!tok) return;
-    const tk = draft.tokens.find((x) => x.id === tok.dataset.tok);
-    if (!tk) return;
-    if (tk.kind === 'custom') editCustom(tk);
-    else dropToken(tk.id);
-  });
-
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
   root.querySelector('#build-area').hidden = manual;
@@ -517,48 +505,69 @@ export function render(root) {
   syncAddBtn();
   bindKeys();
   bindPvDrag();
+  syncToolBtns();
 }
 
-/** 预览里的积木可以拖动换顺序 */
+/** 预览里的积木拖动换顺序：用指针事件，移动超过阈值才算拖，避免和点击打架 */
+let pvDragAbort = null;
 function bindPvDrag() {
   const pv = rootEl.querySelector('#pv');
   if (!pv) return;
+  pvDragAbort?.abort();
+  pvDragAbort = new AbortController();
+  const opt = { signal: pvDragAbort.signal };
+
   let dragId = null;
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
 
-  pv.addEventListener('dragstart', (e) => {
+  const onDown = (e) => {
     const tok = e.target.closest('[data-tok]');
-    if (!tok) return;
+    if (!tok || e.button !== 0 || e.target.closest('[data-tokdel]')) return;
     dragId = tok.dataset.tok;
-    tok.classList.add('tok-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', dragId);
-  });
+    startX = e.clientX;
+    startY = e.clientY;
+    moved = false;
+  };
 
-  pv.addEventListener('dragend', () => {
-    dragId = null;
-    pv.querySelectorAll('.tok').forEach((t) => t.classList.remove('tok-dragging', 'tok-over'));
-  });
-
-  pv.addEventListener('dragover', (e) => {
-    const tok = e.target.closest('[data-tok]');
-    if (!tok || !dragId || tok.dataset.tok === dragId) return;
+  const onMove = (e) => {
+    if (!dragId) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
+      moved = true;
+      suppressTokClick = true;
+      pv.classList.add('is-dragging');
+    }
     e.preventDefault();
-    pv.querySelectorAll('.tok').forEach((t) => t.classList.toggle('tok-over', t === tok));
-  });
-
-  pv.addEventListener('drop', (e) => {
-    const tok = e.target.closest('[data-tok]');
-    if (!tok || !dragId) return;
-    e.preventDefault();
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-tok]');
+    const toId = under?.dataset.tok;
+    if (!toId || toId === dragId) return;
     const from = draft.tokens.findIndex((t) => t.id === dragId);
-    const to = draft.tokens.findIndex((t) => t.id === tok.dataset.tok);
-    if (from < 0 || to < 0) return;
-    const [moved] = draft.tokens.splice(from, 1);
-    draft.tokens.splice(to, 0, moved);
-    dragId = null;
+    const to = draft.tokens.findIndex((t) => t.id === toId);
+    if (from < 0 || to < 0 || from === to) return;
+    const [picked] = draft.tokens.splice(from, 1);
+    draft.tokens.splice(to, 0, picked);
+    selTok = dragId;
+    rangeActive = false;
     refreshDraftUI();
-    toast('顺序已调整');
-  });
+  };
+
+  const onUp = () => {
+    if (!dragId) return;
+    if (moved) {
+      suppressTokClick = true;
+      setTimeout(() => { suppressTokClick = false; }, 0);
+    }
+    dragId = null;
+    moved = false;
+    pv.classList.remove('is-dragging');
+  };
+
+  pv.addEventListener('pointerdown', onDown, opt);
+  window.addEventListener('pointermove', onMove, { ...opt, passive: false });
+  window.addEventListener('pointerup', onUp, opt);
+  window.addEventListener('pointercancel', onUp, opt);
 }
 
 /** 点 ↑ / ↓ 换位置：把新顺序写进每条的 order */
@@ -571,6 +580,30 @@ function moveItem(id, delta) {
   items.forEach((x, k) => { x.order = k; });
   putAssignment(date(), subjectId, items);
   refreshList();
+}
+
+/** 选中预览里的一块后，用工具栏左右移动 */
+function moveToken(delta) {
+  if (!selTok) { toast('先在预览里选中一块'); return; }
+  const i = draft.tokens.findIndex((t) => t.id === selTok);
+  const j = i + delta;
+  if (i < 0) return;
+  if (j < 0 || j >= draft.tokens.length) { toast(delta < 0 ? '已经在最左边' : '已经在最右边'); return; }
+  [draft.tokens[i], draft.tokens[j]] = [draft.tokens[j], draft.tokens[i]];
+  refreshDraftUI();
+}
+
+/** 工具栏按钮状态：临时块文案、左右移动是否可用 */
+function syncToolBtns() {
+  if (!rootEl) return;
+  const i = draft.tokens.findIndex((t) => t.id === selTok);
+  const custom = i >= 0 && draft.tokens[i].kind === 'custom';
+  const label = rootEl.querySelector('[data-act="custom"] span');
+  if (label) label.textContent = custom ? '编辑临时块' : '临时加一块';
+  const left = rootEl.querySelector('[data-act="move-left"]');
+  const right = rootEl.querySelector('[data-act="move-right"]');
+  if (left) left.disabled = i <= 0;
+  if (right) right.disabled = i < 0 || i >= draft.tokens.length - 1;
 }
 
 /** 编辑器快捷键：Enter 加入 / 保存，Backspace 退格，Esc 取消编辑或取消选中 */
@@ -657,6 +690,7 @@ function refreshDraftUI() {
     }
   }
   syncAddBtn();
+  syncToolBtns();
 }
 
 function refreshFlags() {
@@ -826,6 +860,8 @@ function addCustom() {
         close();
         if (!v) return;
         if (!pushToken(draft, 'custom', v)) { toast(`一条最多 ${LIMITS.tokensPerItem} 块`); return; }
+        selTok = draft.tokens[draft.tokens.length - 1]?.id || null;
+        rangeActive = false;
         refreshDraftUI();
       };
       box.querySelector('[data-k="ok"]').onclick = commit;
@@ -888,6 +924,12 @@ function deleteItem(id) {
 
 export function onClick(e) {
   const t = e.target;
+
+  // 拖动预览块结束后浏览器还会补一次 click，这里吞掉，不要把拖动当成点选
+  if (suppressTokClick) {
+    suppressTokClick = false;
+    return;
+  }
 
   // 「完成 / 去展示 / 返回」：手里还有没保存的内容就先问一句
   const nav = t.closest('[data-go]');
@@ -986,15 +1028,15 @@ export function onClick(e) {
     const id = tok.dataset.tok;
     const tk = draft.tokens.find((x) => x.id === id);
     if (!tk) return;
-    if (tk.kind === 'custom') { editCustom(tk); return; }
     if (tk.kind === 'range') {
       rangeActive = true;
       selTok = selTok === id ? null : id;
       if (selTok) draft.lastPrefix = tk.prefix;
       else rangeActive = false;
     } else {
+      // 临时块也先普通选中；编辑从工具栏的「编辑临时块」进
       rangeActive = false;
-      selTok = null;
+      selTok = selTok === id ? null : id;
     }
     refreshDraftUI();
     return;
@@ -1039,7 +1081,13 @@ export function onClick(e) {
 
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'add') addCurrent();
-  else if (act === 'custom') addCustom();
+  else if (act === 'custom') {
+    const sel = draft.tokens.find((tk) => tk.id === selTok && tk.kind === 'custom');
+    if (sel) editCustom(sel);
+    else addCustom();
+  }
+  else if (act === 'move-left') moveToken(-1);
+  else if (act === 'move-right') moveToken(1);
   else if (act === 'preset-add') addPresetModal();
   else if (act === 'tpl') templateModal();
   else if (act === 'preset-del') {

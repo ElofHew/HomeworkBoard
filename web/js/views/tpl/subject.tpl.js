@@ -13,7 +13,7 @@ export function subjectTpl(p) {
     <div class="composer">
       <section class="pane pane-compose">
         <div class="preview${p.editing ? ' is-editing' : ''}">
-          <span class="preview-label">${p.editing ? '编辑中' : '预览'}</span>
+          <span class="preview-label">${p.editing ? '编辑中<button class="preview-cancel" data-act="cancel-edit">取消</button>' : '预览'}</span>
           <div class="preview-text" id="pv">${p.preview}</div>
         </div>
 
@@ -22,12 +22,13 @@ export function subjectTpl(p) {
 
           <div class="range-dock" id="range-dock">
             <div class="build-tools">
-              <button class="mini icon" data-act="undo" title="撤销一块">${p.icon('undo', '58%')}</button>
-              <button class="mini icon" data-act="clear" title="清空这一句">${p.icon('trash', '58%')}</button>
+              <button class="mini icon" data-act="undo" title="撤回一块">${p.icon('undo', '58%')}</button>
+              <button class="mini icon" data-act="clear" title="清除这一句">${p.icon('trash', '58%')}</button>
+              <button class="mini icon" data-act="move-left" title="选中块左移" disabled>${p.icon('left', '58%')}</button>
+              <button class="mini icon" data-act="move-right" title="选中块右移" disabled>${p.icon('right', '58%')}</button>
               <button class="mini icon with-label" data-act="custom" title="临时加一块">${p.icon('pen', '1.05em')}<span>临时加一块</span></button>
-              <button class="mini icon" data-act="preset-add" title="加一个预设块">${p.icon('plus', '58%')}</button>
+              <button class="mini icon" data-act="preset-add" title="添加预设块">${p.icon('plus', '58%')}</button>
               <button class="mini icon${p.presetDel ? ' on' : ''}" data-act="preset-del" title="删除预设块">${p.icon('minus', '58%')}</button>
-              ${p.editing ? `<button class="mini icon warning" data-act="cancel-edit" title="取消编辑">${p.icon('close', '58%')}</button>` : ''}
             </div>
             ${p.range}
           </div>
