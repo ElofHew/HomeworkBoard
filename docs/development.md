@@ -158,10 +158,10 @@ HomeworkBoard/
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
 `data_stats` / `pick_background` / `list_backgrounds` / `delete_background` / `load_background` / `export_data_zip` / `import_data_zip` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
-`list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` / `open_url`（只接受 https，用 explorer 交给默认浏览器） / `open_help`（独立帮助窗口） /
+`list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` / `open_url`（只接受 https，用 explorer 交给默认浏览器） / `open_help`（帮助窗口按需加载说明页，关闭后回到空白页） /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 
-托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。
+托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。主窗隐藏到托盘后，Windows 侧通过 WebView2 `TrySuspend` 挂起渲染；托盘/热键/第二实例唤起的路径先 `Resume` 再显示。
 
 开机自启：`set_autostart` 写 `HKCU\...\Run`，值为 `<exe> --autostart`；启动时读命令行里的 `--autostart`，再读 `settings.ui.startHidden` 决定 `w.hide()` 还是 `w.show()`（窗口在 conf 里 `visible:false`，由 setup 统一决定）。
 
