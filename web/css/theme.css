@@ -69,7 +69,12 @@
   align-items: center;
   cursor: grab;
   padding-right: 1.1em;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
+.tpl.editing.is-dragging { opacity: 0.55; cursor: grabbing; }
+.tpl.editing.is-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .tpl .tpl-x {
   position: absolute;
   top: -0.55rem;

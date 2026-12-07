@@ -48,7 +48,7 @@ export function render(root) {
 function tplListHTML() {
   const items = noticeTemplates()
     .map((t, i) => tplEdit
-      ? `<span class="tpl editing" draggable="true" data-idx="${i}" data-tpl="${esc(t)}">${esc(t)}<i class="tpl-x" data-tpl-del="${i}">×</i></span>`
+      ? `<span class="tpl editing" data-idx="${i}" data-tpl="${esc(t)}">${esc(t)}<i class="tpl-x" data-tpl-del="${i}">×</i></span>`
       : `<button class="tpl" data-tpl="${esc(t)}">${esc(t)}</button>`)
     .join('');
 
@@ -67,46 +67,88 @@ function refreshTplList() {
   bindTplDrag();
 }
 
+let tplDragAbort = null;
+let suppressTplClick = false;
+
+/** 指针拖动预设块：超过阈值才算拖，普通点击仍然填通知 */
 function bindTplDrag() {
   const list = rootEl.querySelector('#tpl-list');
   if (!list || !tplEdit) return;
-  // 每次刷新列表都会调进来，只挂一次；否则拖一次会被处理好几遍、把顺序拖乱
-  if (list.dataset.bound === '1') return;
-  list.dataset.bound = '1';
+  tplDragAbort?.abort();
+  tplDragAbort = new AbortController();
+  const opt = { signal: tplDragAbort.signal };
 
-  list.addEventListener('dragend', () => { dragIdx = null; });
-  list.addEventListener('dragstart', (e) => {
+  let from = null;
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
+  let over = null;
+
+  const clearOver = () => {
+    list.querySelectorAll('.tpl.is-over').forEach((el) => el.classList.remove('is-over'));
+    over = null;
+  };
+
+  const onDown = (e) => {
     const el = e.target.closest('[data-idx]');
-    if (!el) return;
-    dragIdx = Number(el.dataset.idx);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', el.dataset.tpl);
-  });
-  list.addEventListener('dragover', (e) => {
-    if (dragIdx === null) return;
-    const el = e.target.closest('[data-idx]');
-    if (!el) return;
+    if (!el || e.button !== 0 || e.target.closest('[data-tpl-del]')) return;
+    from = Number(el.dataset.idx);
+    startX = e.clientX;
+    startY = e.clientY;
+    moved = false;
+    over = null;
+  };
+
+  const onMove = (e) => {
+    if (from === null) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
+      moved = true;
+      suppressTplClick = true;
+      list.classList.add('is-dragging');
+      list.querySelector(`[data-idx="${from}"]`)?.classList.add('is-dragging');
+    }
     e.preventDefault();
-  });
-  list.addEventListener('drop', (e) => {
-    const el = e.target.closest('[data-idx]');
-    if (!el || dragIdx === null) return;
-    e.preventDefault();
-    const from = dragIdx;
-    const to = Number(el.dataset.idx);
-    dragIdx = null;
-    if (Number.isNaN(to) || from === to) { refreshTplList(); return; }
-    const arr = [...noticeTemplates()];
-    const [moved] = arr.splice(from, 1);
-    arr.splice(to, 0, moved);
-    saveNoticeTemplates(arr);
-    refreshTplList();
-  });
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-idx]');
+    if (!el || Number(el.dataset.idx) === from) { clearOver(); return; }
+    if (over !== el) {
+      clearOver();
+      over = el;
+      el.classList.add('is-over');
+    }
+  };
+
+  const onUp = () => {
+    if (from === null) return;
+    const source = from;
+    const target = over ? Number(over.dataset.idx) : null;
+    const dragged = moved;
+    from = null;
+    moved = false;
+    list.classList.remove('is-dragging');
+    list.querySelectorAll('.tpl.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
+    clearOver();
+    if (dragged) {
+      suppressTplClick = true;
+      setTimeout(() => { suppressTplClick = false; }, 0);
+      if (target !== null && !Number.isNaN(target) && target !== source) {
+        const arr = [...noticeTemplates()];
+        const [movedItem] = arr.splice(source, 1);
+        arr.splice(target, 0, movedItem);
+        saveNoticeTemplates(arr);
+      }
+      refreshTplList();
+    }
+  };
+
+  list.addEventListener('pointerdown', onDown, opt);
+  window.addEventListener('pointermove', onMove, { ...opt, passive: false });
+  window.addEventListener('pointerup', onUp, opt);
+  window.addEventListener('pointercancel', onUp, opt);
 }
 
 let lastFocused = 0;
 let tplEdit = false;
-let dragIdx = null;
 
 export function onClick(e) {
   // 返回主页也顺手保存：这个按钮走的是全局 data-go，这里先接管
@@ -117,6 +159,12 @@ export function onClick(e) {
     location.hash = '#/';
     return;
   }
+  // 拖动预设后浏览器会补一次 click，不要让这次 click 又填进通知
+  if (suppressTplClick) {
+    suppressTplClick = false;
+    if (e.target.closest('[data-tpl]')) return;
+  }
+
   // 叉号在预设里面，必须先判，否则会被下面的填充逻辑吃掉
   const delTpl = e.target.closest('[data-tpl-del]');
   if (delTpl) {
