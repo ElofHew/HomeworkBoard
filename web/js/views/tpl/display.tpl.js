@@ -6,7 +6,7 @@ export function displayTpl(p) {
         <div class="dsp-date">${p.dateLabel}<small>${p.weekday}</small></div>
         <div style="flex:1"></div>
         ${p.clock}
-        ${p.controls}
+        <div class="dsp-controls" id="dsp-controls">${p.controls}</div>
       </header>
       ${p.noticeTop}
       ${p.tonight}

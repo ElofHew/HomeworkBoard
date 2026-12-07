@@ -40,6 +40,25 @@ function accentOf(subj) {
   return rampOf(subj?.ramp)[theme][2];
 }
 
+/** 主题切换后只更新卡片里被写死的科目颜色，不重绘整页 */
+function paintCards(root) {
+  const subs = new Map(enabledSubjects().map((s) => [s.id, s]));
+  root.querySelectorAll('.card[data-sid]').forEach((card) => {
+    const subj = subs.get(card.dataset.sid);
+    if (!subj) return;
+    const old = card.getAttribute('style') || '';
+    const i = /--i:[^;]+/.exec(old)?.[0] || '--i:0';
+    card.setAttribute('style', `${cardVars(subj)}${i}`);
+  });
+}
+
+function paintNoticeScale(root) {
+  const s = Number(state().settings.notice.scale) || 1;
+  root.querySelectorAll('.notice-bar').forEach((el) => {
+    el.style.fontSize = `calc(var(--dsp) * var(--dsp-scale, 1) * ${s})`;
+  });
+}
+
 function markName(id) {
   return markList().find((m) => m.id === id)?.name || '';
 }
@@ -137,7 +156,8 @@ export function render(root) {
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
 
   tonightData = tonight;
-  const tonightHTML = tonight.length
+  const showToday = disp.showToday !== false;
+  const tonightHTML = showToday && tonight.length
     ? `<div class="tonight">
          <span class="tonight-tag">今日必交 ${tonight.length} 项</span>
          <div class="tonight-list" id="tonight-list"></div>
@@ -489,8 +509,10 @@ export async function onClick(e) {
     const next = state().settings.theme === 'dark' ? 'light' : 'dark';
     setSetting('theme', next);
     const root = document.getElementById('app');
-    destroy();
-    render(root);
+    const btn = root.querySelector('#dsp-controls [data-act="theme"]');
+    if (btn) btn.innerHTML = icon(next === 'dark' ? 'sun' : 'moon');
+    paintCards(root);
+    layoutTonight();
     return;
   }
   if (act === 'zoom') {
@@ -502,8 +524,11 @@ export async function onClick(e) {
     const next = (i + 1) % steps.length;
     state().settings.display.scale = steps[next];
     save();
-    destroy();
-    render(document.getElementById('app'));
+    const root = document.getElementById('app');
+    root.querySelector('.view-display')?.style.setProperty('--dsp-scale', steps[next]);
+    paintNoticeScale(root);
+    fit();
+    setupPaging();
     toast(`字号：${labels[next]}`);
     return;
   }
@@ -525,8 +550,16 @@ export async function onClick(e) {
       locked = true;
     }
     const root = document.getElementById('app');
-    destroy();
-    render(root);
+    root.querySelector('.view-display')?.classList.toggle('is-locked', locked);
+    const ctrl = root.querySelector('#dsp-controls');
+    if (ctrl) {
+      ctrl.innerHTML = displayControls({
+        locked,
+        icon,
+        theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+      });
+    }
+    bindDrag(root);
   }
 }
 
