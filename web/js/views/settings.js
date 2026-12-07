@@ -1,7 +1,7 @@
 import {
   state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
   applyBackground, applyDisplayBackground, fontAvailable, noticeTemplates, saveNoticeTemplates,
-  isBuiltinPreset, isBuiltinItem, isBuiltinCat,
+  isBuiltinPreset, isBuiltinItem, isBuiltinCat, clone,
 } from '../state.js';
 import {
   RAMPS, RAMP_NAMES, RAMP_LABELS,
@@ -15,7 +15,7 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip, setHotkey, openUrl,
+  exportDataZip, importDataZip, setHotkey, openUrl, markDay,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
 import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
@@ -61,8 +61,6 @@ function mountAvatar() {
 let rootEl = null;
 let section = 'look';
 let pinVisible = false;
-
-const clone = (v) => JSON.parse(JSON.stringify(v));
 
 /* ---------- 小组件 ---------- */
 
@@ -1832,6 +1830,7 @@ export function onClick(e) {
     }).then((ok) => {
       if (!ok) return;
       delete state().days[today()];
+      markDay(today());
       save();
       toast('已清空今天');
     });

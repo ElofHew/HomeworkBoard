@@ -11,10 +11,28 @@ const core = window.__TAURI__.core;
 let cache = null;
 let pending = null;
 let timer = null;
-
+let flushing = false;
 /** 上一次落盘的内容，用来做 diff */
 let lastSettings = null;
 let lastDays = new Map();
+/** 改动过的日期；落盘时只 stringify / 写入这些天 */
+let dirtyDays = new Set();
+let retryDelay = 1000;
+
+/** 标记某一天的作业 / 通知有改动 */
+export function markDay(date) {
+  if (date) dirtyDays.add(String(date));
+}
+
+function localDateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function localTimeStamp() {
+  const d = new Date();
+  return `${localDateStamp()}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+}
 
 function settingsPayload(obj) {
   return JSON.stringify({ schema: obj.schema || 2, settings: obj.settings || {}, recent: obj.recent || [] });
@@ -56,10 +74,12 @@ export function clear() {
 
 /** 立刻落盘（切页面、隐藏窗口、退出前调用） */
 export async function flush() {
+  if (flushing) return;
   clearTimeout(timer);
   const obj = pending;
   if (!obj) return;
   pending = null;
+  flushing = true;
   try {
     const today = new Date();
     const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -71,7 +91,9 @@ export async function flush() {
     }
 
     const days = obj.days || {};
-    for (const [date, data] of Object.entries(days)) {
+    for (const date of dirtyDays) {
+      const data = days[date];
+      if (!data) continue;
       const str = JSON.stringify(data);
       if (lastDays.get(date) === str) continue;
       await core.invoke('save_day', { date, payload: str, today: stamp });
@@ -83,8 +105,23 @@ export async function flush() {
       await core.invoke('delete_day', { date });
       lastDays.delete(date);
     }
+    dirtyDays.clear();
+    retryDelay = 1000;
   } catch (e) {
     console.warn('落盘失败', e);
+    // 失败时保留这批改动，过一会儿重试；期间的新改动优先保留
+    if (!pending) pending = obj;
+    clearTimeout(timer);
+    const wait = retryDelay;
+    retryDelay = Math.min(retryDelay * 2, 30000);
+    timer = setTimeout(flush, wait);
+  } finally {
+    flushing = false;
+    // 落盘期间又来了新改动：补一次调度，别把它留在 pending 里过夜
+    if (pending) {
+      clearTimeout(timer);
+      timer = setTimeout(flush, FLUSH_DELAY);
+    }
   }
 }
 
@@ -92,6 +129,9 @@ export async function flush() {
 export function dropPending() {
   clearTimeout(timer);
   pending = null;
+  flushing = false;
+  dirtyDays.clear();
+  retryDelay = 1000;
   cache = null;
   lastSettings = null;
   lastDays = new Map();
@@ -144,7 +184,7 @@ export async function snapshots() {
 }
 
 export async function restoreSnapshotFile(name) {
-  try { return await core.invoke('restore_snapshot', { name }); } catch (e) { return ''; }
+  try { return await core.invoke('restore_snapshot', { name, today: localDateStamp() }); } catch (e) { return ''; }
 }
 
 export async function savePng(name, bytes) {
@@ -160,11 +200,11 @@ export async function openExports() {
 }
 
 export async function exportDataZip() {
-  try { return await core.invoke('export_data_zip'); } catch { return ''; }
+  try { return await core.invoke('export_data_zip', { today: localDateStamp() }); } catch { return ''; }
 }
 
 export async function importDataZip() {
-  try { return await core.invoke('import_data_zip'); } catch (e) { return ''; }
+  try { return await core.invoke('import_data_zip', { stamp: localTimeStamp() }); } catch (e) { return ''; }
 }
 
 export async function pickBackground() {
@@ -188,11 +228,11 @@ export async function dataStats() {
 }
 
 export async function exportBackup() {
-  try { return await core.invoke('export_backup'); } catch { return ''; }
+  try { return await core.invoke('export_backup', { today: localDateStamp() }); } catch { return ''; }
 }
 
 export async function clearAll() {
-  try { return await core.invoke('clear_all'); } catch { return ''; }
+  try { return await core.invoke('clear_all', { today: localDateStamp() }); } catch { return ''; }
 }
 
 export async function setHotkey(on) {

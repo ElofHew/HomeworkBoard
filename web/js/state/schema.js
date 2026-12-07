@@ -9,7 +9,6 @@ import {
 import { uid } from '../util.js';
 
 export const SCHEMA = 2;
-const KEEP_DAYS = 60;
 
 export const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -50,11 +49,14 @@ export function defaults() {
       rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
-      ui: { scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '', startHidden: false, hotkey: true, welcomeSeen: false },
+      ui: {
+        scale: 1, text: 1, accent: '#185FA5', half: 0, optimize: true, font: '',
+        startHidden: false, hotkey: true, welcomeSeen: false,
+        motion: true,
+        glass: { on: false, blur: 14, alpha: 0.62 },
+      },
       display: { scale: 1, showMinutes: true, showToday: true, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
-      motion: true,
-      glass: { on: false, blur: 14, alpha: 0.62 },
       background: { kind: 'color', color: '', image: '', fit: 'cover' },
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
@@ -82,10 +84,13 @@ export function normalizeEditor(src) {
         color: c.color || DEFAULT_CAT_COLORS[c.id] || 'custom',
         builtin: DEFAULT_CATS.some((x) => x.id === c.id),
       }))
-    : DEFAULT_CATS.map((c) => ({ ...c, items: clone(editorItems(c.id)) }));
+    : DEFAULT_CATS.map((c) => ({ ...c, color: DEFAULT_CAT_COLORS[c.id] || 'custom', items: clone(editorItems(c.id)) }));
 
   for (const key of ['prefixes', 'types', 'marks']) {
-    if (Array.isArray(src[key])) out[key] = src[key];
+    if (!Array.isArray(src[key])) continue;
+    out[key] = src[key]
+      .filter((x) => x && typeof x === 'object' && x.id)
+      .map((x) => ({ ...x, id: String(x.id), name: String(x.name || x.id || '') }));
   }
   out.colors = { ...d.colors, ...(src.colors || {}) };
   const m = src.minutes || {};

@@ -71,6 +71,9 @@ export function load() {
   }
 
   S.settings.ui = { ...d.settings.ui, ...(S.settings.ui || {}) };
+  // 老版本的顶层 glass/motion 是死配置，统一收进 ui 后清掉
+  delete S.settings.glass;
+  delete S.settings.motion;
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;

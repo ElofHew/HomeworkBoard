@@ -3,6 +3,7 @@
  * 只认当前结构，不做任何旧格式兼容。
  */
 import { state, save } from './store.js';
+import { markDay } from '../storage.js';
 import { emptyDay, DEFAULT_CAT_COLORS } from './schema.js';
 import {
   DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
@@ -100,6 +101,7 @@ export function toggleCheck(date, id) {
   if (!Array.isArray(day.checks)) day.checks = [];
   const i = day.checks.indexOf(id);
   if (i >= 0) day.checks.splice(i, 1); else day.checks.push(id);
+  markDay(date);
   save();
   return day.checks.includes(id);
 }
@@ -125,6 +127,7 @@ export function putAssignment(date, subjectId, items) {
   } else {
     day.subjects[subjectId] = { updatedAt: new Date().toISOString(), items };
   }
+  markDay(date);
   save();
 }
 
@@ -143,6 +146,7 @@ export function setNotices(date, list) {
     }))
     .filter((n) => n.text);
   day.notices = clean;
+  markDay(date);
   save();
 }
 
