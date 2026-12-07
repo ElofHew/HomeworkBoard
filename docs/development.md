@@ -88,6 +88,7 @@ HomeworkBoard/
 ├── docs/                     使用与开发文档
 ├── web/                      前端（编译期嵌入 exe）
 │   ├── index.html
+│   ├── help/                  应用内使用说明（独立窗口，图片外联）
 │   ├── css/                   样式按用途拆开，加载顺序即层叠顺序
 │   │   ├── base.css           变量、基础样式、通用顶栏
 │   │   ├── editor.css         作业编辑器
@@ -99,6 +100,7 @@ HomeworkBoard/
 │   │   └── responsive.css     窄窗适配（必须最后加载）
 │   └── js/
 │       ├── app.js            路由、全局点击/输入委托、进场动画
+│       ├── help.js           打开帮助窗口、首次启动迎新
 │       ├── storage.js        唯一存储入口：invoke 读写 JSON
 │       ├── state.js          状态层入口（只做汇总导出）
 │       ├── state/            实现拆成四块
@@ -155,7 +157,7 @@ HomeworkBoard/
 
 命令：`load_state`（组装成完整状态）/ `save_settings` / `save_day` / `delete_day` /
 `data_stats` / `pick_background` / `list_backgrounds` / `delete_background` / `load_background` / `export_data_zip` / `import_data_zip` / `restore_snapshot` / `export_backup` / `clear_all` / `save_png` /
-`list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` / `open_url`（只接受 https，用 explorer 交给默认浏览器） /
+`list_snapshots` / `read_snapshot` / `data_path` / `open_data_dir` / `open_url`（只接受 https，用 explorer 交给默认浏览器） / `open_help`（独立帮助窗口） /
 `set_fullscreen` / `set_awake` / `set_autostart` / `autostart_enabled` / `app_info`。
 
 托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。

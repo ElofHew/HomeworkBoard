@@ -47,6 +47,7 @@ Windows 上也可以用 `build.ps1 -Installer`，参数一样。脚本里没有�
 | 文档 | 内容 |
 |---|---|
 | [使用说明](docs/usage.md) | 日常操作、布置作业、班级通知、展示页 |
+| [内置图文说明](web/help/index.html) | 应用内「使用说明书」页面，含截图与完整操作 |
 | [设置与数据](docs/usage-settings.md) | 设置各项、数据与备份、常见问题 |
 | [开发文档](docs/development.md) | 技术栈、构建调试、目录结构、发版 |
 | [数据模型](docs/data-model.md) | 数据结构、字段、迁移规则、数量上限 |
