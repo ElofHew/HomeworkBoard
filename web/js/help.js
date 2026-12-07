@@ -13,7 +13,7 @@ export async function openHelp() {
   try {
     // 帮助窗口和主界面同源，用同一个主题键同步深浅色
     try { localStorage.setItem('hwb-help-theme', theme); } catch {}
-    await core.invoke('open_help', { theme });
+    await core.invoke('open_help');
   } catch {
     toast('帮助窗口打开失败');
   }

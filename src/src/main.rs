@@ -5,11 +5,18 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
+#[cfg(windows)]
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2_3, ICoreWebView2TrySuspendCompletedHandler,
+};
+#[cfg(windows)]
+use windows_core::Interface;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -68,6 +75,54 @@ const BG_KEEP: usize = 30;
 struct SelfCheck {
     tray: Mutex<bool>,
     hotkey: Mutex<bool>,
+}
+
+/* ---------------- WebView2 挂起 / 恢复 ---------------- */
+
+#[cfg(windows)]
+fn suspend_webview(w: &tauri::WebviewWindow) {
+    let _ = w.with_webview(|pw| {
+        let controller = pw.controller();
+        unsafe {
+            if let Ok(core) = controller.CoreWebView2() {
+                if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+                    let _ = core3.TrySuspend(None::<&ICoreWebView2TrySuspendCompletedHandler>);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn suspend_webview(_w: &tauri::WebviewWindow) {}
+
+#[cfg(windows)]
+fn resume_webview(w: &tauri::WebviewWindow) {
+    let _ = w.with_webview(|pw| {
+        let controller = pw.controller();
+        unsafe {
+            if let Ok(core) = controller.CoreWebView2() {
+                if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+                    let _ = core3.Resume();
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn resume_webview(_w: &tauri::WebviewWindow) {}
+
+/// 隐藏后延迟挂起，留出时间让前端 pagehide/visibilitychange 把数据落盘
+fn schedule_suspend(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(450));
+        if let Some(w) = app.get_webview_window("main") {
+            if !w.is_visible().unwrap_or(true) {
+                suspend_webview(&w);
+            }
+        }
+    });
 }
 
 /* ---------------- 路径与落盘 ---------------- */
@@ -788,21 +843,22 @@ fn open_url(url: String) -> Result<(), String> {
 }
 
 /// 打开内置使用说明：独立窗口，保留帮助页自己的版式与目录。
-/// 帮助窗口在 tauri.conf.json 里预建并隐藏，这里只负责同步主题并显示。
+/// 只在用户点开时创建，关闭后由系统销毁，不在后台常驻 WebView。
 #[tauri::command]
-fn open_help(app: AppHandle, theme: Option<String>) -> Result<(), String> {
+async fn open_help(app: AppHandle) -> Result<(), String> {
     let w = app
         .get_webview_window("help")
         .ok_or_else(|| "帮助窗口未创建".to_string())?;
-    let (t, label) = if theme.as_deref() == Some("dark") {
-        ("dark", "浅色")
-    } else {
-        ("light", "深色")
-    };
-    let js = format!(
-        "try{{document.documentElement.dataset.theme='{t}';localStorage.setItem('hwb-help-theme','{t}');var b=document.getElementById('theme-btn');if(b)b.textContent='{label}';}}catch(e){{}}"
-    );
-    let _ = w.eval(&js);
+    // 已经打开且内容在：只提到前台；关闭后帮助窗会回到 blank，再重新导航
+    let opened = w.is_visible().unwrap_or(false)
+        && w.url()
+            .map(|u| u.as_str().contains("help/index.html"))
+            .unwrap_or(false);
+    if !opened {
+        let url = tauri::Url::parse("http://tauri.localhost/help/index.html")
+            .map_err(|e| e.to_string())?;
+        w.navigate(url).map_err(|e| e.to_string())?;
+    }
     let _ = w.show();
     let _ = w.unminimize();
     let _ = w.set_focus();
@@ -907,6 +963,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
+                resume_webview(&w);
                 let _ = w.show();
                 let _ = w.unminimize();
                 let _ = w.set_focus();
@@ -1024,16 +1081,33 @@ fn main() {
             let by_autostart = std::env::args().any(|a| a == "--autostart");
             let hide = by_autostart && start_hidden(&data_dir(&handle).unwrap_or_default());
             if let Some(w) = app.get_webview_window("main") {
-                if hide { let _ = w.hide(); } else { let _ = w.show(); }
+                if hide {
+                    let _ = w.hide();
+                    schedule_suspend(handle.clone());
+                } else {
+                    let _ = w.show();
+                }
             }
 
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // 关窗不退出，缩回托盘
+                // 帮助窗口关闭后卸载页面，只留一个空白 WebView，避免后台挂整页
+                if window.label() == "help" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    if let Ok(url) = tauri::Url::parse("http://tauri.localhost/help/blank.html") {
+                        if let Some(w) = window.app_handle().get_webview_window("help") {
+                            let _ = w.navigate(url);
+                        }
+                    }
+                    return;
+                }
+                // 主窗关窗不退出，缩回托盘；随后挂起 WebView2
                 api.prevent_close();
                 let _ = window.hide();
+                schedule_suspend(window.app_handle().clone());
             }
         })
         .run(tauri::generate_context!())
@@ -1042,6 +1116,7 @@ fn main() {
 
 fn reveal(app: &AppHandle, fullscreen: bool) {
     if let Some(w) = app.get_webview_window("main") {
+        resume_webview(&w);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();

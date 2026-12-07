@@ -22,6 +22,10 @@ rfd = "0.15"
 base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [profile.release]
 opt-level = "s"
 # thin LTO 比 fat LTO 快很多，体积只多一点；配合多 codegen 单元和增量编译，

@@ -218,9 +218,20 @@ export function destroy() {
   timer = null;
   clearInterval(pageTimer);
   pageTimer = null;
+  pagerDots?.remove();
   pagerDots = null;
   pagerPages = [];
   pagerPage = 0;
+  // 展示页可能挂着一张大背景图和整页卡片；离开时主动放掉引用
+  const view = document.querySelector('.view-display');
+  if (view) view.style.backgroundImage = '';
+  delete document.documentElement.dataset.dspImage;
+  document.documentElement.style.removeProperty('--dsp-bg-color');
+  boardEl = null;
+  tonightData = [];
+  currentDate = '';
+  renderDate = '';
+  clockDay = '';
   window.removeEventListener('resize', fit);
   dragAbort?.abort();
   dragAbort = null;
