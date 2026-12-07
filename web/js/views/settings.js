@@ -19,6 +19,7 @@ import {
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
 import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
+import { openHelp } from '../help.js';
 
 /** 作者的 GitHub 头像；每次打开设置页都重新取一次 */
 const AVATAR_URL = 'https://avatars.githubusercontent.com/u/178002520?v=4';
@@ -592,6 +593,14 @@ function aboutSection() {
         <span class="elabel">自动检测</span>
         <button class="switch ${state().settings.update?.auto === false ? '' : 'on'}" id="auto-update"></button>
         <span class="dim">启动后自动查一次</span>
+      </div>`)}
+    ${group('帮助', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">使用说明书</div>
+          <div class="setting-desc">布置作业、班级通知、展示页、数据备份的完整操作</div>
+        </div>
+        <button class="btn" data-act="help">打开</button>
       </div>`)}
     ${group('作者', '', `
       <div class="setting">
@@ -1435,6 +1444,12 @@ export function onClick(e) {
   if (chkUpd) {
     chkUpd.disabled = true;
     checkUpdate({ manual: true }).finally(() => { chkUpd.disabled = false; });
+    return;
+  }
+
+  const help = e.target.closest('[data-act="help"]');
+  if (help) {
+    openHelp();
     return;
   }
 

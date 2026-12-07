@@ -787,6 +787,28 @@ fn open_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 打开内置使用说明：独立窗口，保留帮助页自己的版式与目录。
+/// 帮助窗口在 tauri.conf.json 里预建并隐藏，这里只负责同步主题并显示。
+#[tauri::command]
+fn open_help(app: AppHandle, theme: Option<String>) -> Result<(), String> {
+    let w = app
+        .get_webview_window("help")
+        .ok_or_else(|| "帮助窗口未创建".to_string())?;
+    let (t, label) = if theme.as_deref() == Some("dark") {
+        ("dark", "浅色")
+    } else {
+        ("light", "深色")
+    };
+    let js = format!(
+        "try{{document.documentElement.dataset.theme='{t}';localStorage.setItem('hwb-help-theme','{t}');var b=document.getElementById('theme-btn');if(b)b.textContent='{label}';}}catch(e){{}}"
+    );
+    let _ = w.eval(&js);
+    let _ = w.show();
+    let _ = w.unminimize();
+    let _ = w.set_focus();
+    Ok(())
+}
+
 #[tauri::command]
 fn data_path(app: AppHandle) -> Result<String, String> {
     Ok(data_dir(&app)?.to_string_lossy().into_owned())
@@ -918,6 +940,7 @@ fn main() {
             open_data_dir,
             data_path,
             open_url,
+            open_help,
             set_awake,
             set_fullscreen,
             set_autostart,

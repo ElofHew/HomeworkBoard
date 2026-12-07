@@ -19,6 +19,18 @@
         "center": true,
         "resizable": true,
         "visible": false
+      },
+      {
+        "label": "help",
+        "title": "班级作业板 · 使用说明",
+        "url": "help/index.html",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 620,
+        "center": true,
+        "resizable": true,
+        "visible": false
       }
     ],
     "security": {

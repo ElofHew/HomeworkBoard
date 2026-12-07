@@ -161,6 +161,23 @@
 }
 .pin-pad .key { min-height: 3rem; font-size: 1.2rem; }
 
+.welcome-kicker {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.modal .welcome h3 { font-size: 1.25rem; color: var(--text); }
+.modal .welcome > p { color: var(--text-2); }
+.welcome-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.welcome-list li { margin: 0.25rem 0; }
+
 .file-notice { padding: 4rem 2rem; text-align: center; color: var(--text); }
 .file-notice h1 { font-size: 1.4rem; font-weight: 500; }
 .file-notice p { color: var(--text-2); font-size: 0.95rem; line-height: 1.8; }
