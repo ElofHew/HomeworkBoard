@@ -360,7 +360,7 @@ function editorSection() {
       <div class="erow pfx">
         <span class="elabel">应用范围</span>
         <div class="seg">
-          <button data-space-scope="range" class="${editor().spaceScope === 'all' ? '' : 'on'}">只范围块</button>
+          <button data-space-scope="range" class="${editor().spaceScope === 'all' ? '' : 'on'}">仅范围块</button>
           <button data-space-scope="all" class="${editor().spaceScope === 'all' ? 'on' : ''}">所有块</button>
         </div>
       </div>`)}
@@ -409,6 +409,11 @@ function boardSection() {
         <span class="dim">卡片与底部都显示</span>
       </div>`)}
     ${group('显示', '', `
+      <div class="erow pfx">
+        <span class="elabel">今日必交</span>
+        <button class="switch ${d.showToday === false ? '' : 'on'}" data-disp-toggle="showToday"></button>
+        <span class="dim">展示页顶部横幅</span>
+      </div>
       <div class="erow pfx">
         <span class="elabel">轮播</span>
         <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
