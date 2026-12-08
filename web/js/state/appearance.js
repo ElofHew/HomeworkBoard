@@ -33,39 +33,21 @@ export function clearBackgroundCache(name) {
 
 /** 把 hex 颜色按比例混向另一色，用来生成浅底 */
 
-/** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
-/** 自动深浅色：按时间段决定当前用哪套配色 */
-export function resolveTheme() {
-  const cfg = state().settings.autoTheme || {};
-  if (!cfg.on) return state().settings.theme === 'dark' ? 'dark' : 'light';
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  const toMin = (v, fallback) => {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
-    return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
-  };
-  const light = toMin(cfg.lightFrom, 7 * 60);
-  const dark = toMin(cfg.darkFrom, 19 * 60);
-  const isLight = light <= dark ? (mins >= light && mins < dark) : (mins >= light || mins < dark);
-  return isLight ? 'light' : 'dark';
+const toMin = (v, fallback) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+};
+
+function themePoints(cfg) {
+  return [toMin(cfg.lightFrom, 7 * 60), toMin(cfg.darkFrom, 19 * 60)]
+    .sort((a, b) => a - b);
 }
 
-let autoThemeTimer = null;
-
-/** 到下一个切换点再重算主题，不再每分钟空跑 */
-function scheduleAutoTheme() {
-  clearTimeout(autoThemeTimer);
-  autoThemeTimer = null;
-  const cfg = state().settings.autoTheme || {};
-  if (!cfg.on) return;
-  const toMin = (v, fallback) => {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
-    return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
-  };
-  const now = new Date();
+/** 自动切换的下一个时间点；用于定时和手动覆盖的截止时间 */
+function nextAutoBoundary(cfg, from = Date.now()) {
+  const now = new Date(from);
   const mins = now.getHours() * 60 + now.getMinutes();
-  const points = [toMin(cfg.lightFrom, 7 * 60), toMin(cfg.darkFrom, 19 * 60)]
-    .sort((a, b) => a - b);
+  const points = themePoints(cfg);
   let next = points.find((m) => m > mins);
   let dayOffset = 0;
   if (next === undefined) {
@@ -76,19 +58,61 @@ function scheduleAutoTheme() {
   target.setHours(0, 0, 0, 0);
   target.setMinutes(next);
   target.setDate(target.getDate() + dayOffset);
-  // 多等 200ms，避免刚好卡在分钟边界上读到旧时间
-  const delay = Math.max(500, target.getTime() - now.getTime() + 200);
-  autoThemeTimer = setTimeout(applyTheme, delay);
+  return target.getTime();
 }
 
-/** 手动选主题：统一写偏好，并顺手关掉自动切换 */
+/** 主题 + 积木颜色 + 界面缩放，全部写成 CSS 变量 */
+/** 自动深浅色：按时间段决定当前用哪套配色；手动覆盖优先 */
+export function resolveTheme() {
+  const s = state().settings;
+  const cfg = s.autoTheme || {};
+  const ov = s.themeOverride;
+  if (cfg.on && ov?.theme && Number(ov.until) > Date.now()) return ov.theme;
+  if (!cfg.on) return s.theme === 'dark' ? 'dark' : 'light';
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const light = toMin(cfg.lightFrom, 7 * 60);
+  const dark = toMin(cfg.darkFrom, 19 * 60);
+  const isLight = light <= dark ? (mins >= light && mins < dark) : (mins >= light || mins < dark);
+  return isLight ? 'light' : 'dark';
+}
+
+let autoThemeTimer = null;
+/** 手动切换至少压过自动切换这么久，避免刚好卡在切换点被立刻盖掉 */
+const MANUAL_HOLD_MS = 60 * 1000;
+
+/** 到下一个切换点再重算主题，不再每分钟空跑 */
+function scheduleAutoTheme() {
+  clearTimeout(autoThemeTimer);
+  autoThemeTimer = null;
+  const s = state().settings;
+  const cfg = s.autoTheme || {};
+  if (!cfg.on) return;
+  const now = Date.now();
+  const boundary = nextAutoBoundary(cfg, now);
+  const until = Number(s.themeOverride?.until) || 0;
+  const target = until > now ? Math.min(boundary, until) : boundary;
+  // 多等 200ms，避免刚好卡在分钟边界上读到旧时间
+  autoThemeTimer = setTimeout(applyTheme, Math.max(500, target - now + 200));
+}
+
+/** 手动选主题：保留自动开关，只设置一段优先覆盖 */
 export function setTheme(mode) {
   const s = state().settings;
-  s.theme = mode === 'dark' ? 'dark' : 'light';
-  if (s.autoTheme?.on) s.autoTheme.on = false;
+  const theme = mode === 'dark' ? 'dark' : 'light';
+  s.theme = theme;
+  if (s.autoTheme?.on) {
+    const now = Date.now();
+    s.themeOverride = {
+      theme,
+      until: Math.max(nextAutoBoundary(s.autoTheme, now), now + MANUAL_HOLD_MS),
+    };
+  } else {
+    s.themeOverride = null;
+  }
   save();
   applyTheme();
-  return s.theme;
+  return theme;
 }
 
 /** 手动切主题：按当前实际显示取反，再交给 setTheme */
@@ -149,6 +173,11 @@ export async function applyDisplayBackground() {
 }
 
 export function applyTheme() {
+  const s = state().settings;
+  if (s.themeOverride && (!s.autoTheme?.on || Number(s.themeOverride.until) <= Date.now())) {
+    s.themeOverride = null;
+    save();
+  }
   const t = resolveTheme();
   const prev = document.documentElement.dataset.theme;
   document.documentElement.dataset.theme = t;

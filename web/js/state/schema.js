@@ -61,6 +61,7 @@ export function defaults() {
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
+      themeOverride: null,
       notice: { pos: 'top', scale: 1, bg: '' },
       update: { auto: true, lastCheck: 0 },
       snapshotKeep: 30,
