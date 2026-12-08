@@ -24,7 +24,7 @@ body:
     id: app-version
     attributes:
       label: 程序版本
-      placeholder: 例如：2.1.0-stable
+      placeholder: 例如：2.1.1-stable
     validations:
       required: false
   - type: dropdown

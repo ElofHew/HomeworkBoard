@@ -34,7 +34,7 @@ export function maybeShowWelcome() {
     if (s.settings.ui.welcomeSeen !== false) return;
     openModal(
       `<div class="welcome">
-         <div class="welcome-kicker">班级作业板 · Stable 2.1</div>
+         <div class="welcome-kicker">班级作业板 · Stable 2.1.1</div>
          <h3>第一次使用，先认识一下</h3>
          <p>这个窗口可以放在教室大屏上。课代表布置作业，班长写通知，全班切到展示页就能看到。</p>
          <ul class="welcome-list">

@@ -88,7 +88,7 @@ li { margin: .35em 0; }
 <header class="topbar">
   <button class="menu-btn" id="menu-btn" type="button">目录</button>
   <span class="brand">班级作业板 · 使用说明书</span>
-  <span class="badge">Stable 2.1</span>
+  <span class="badge">Stable 2.1.1</span>
   <span class="spacer"></span>
   <button id="theme-btn" type="button">深色</button>
   <button id="print-btn" type="button">打印</button>
@@ -204,7 +204,7 @@ li { margin: .35em 0; }
   </aside>
   <main id="content">
 <h1 id="班级作业板homeworkboard使用说明书">班级作业板（HomeworkBoard）使用说明书</h1>
-<blockquote><p>适用版本：<strong>Stable 2.1</strong>（<code>2.1.0-stable</code>）</p><p>适用对象：班主任、任课老师、课代表、班长、值日生，以及需要查看作业的同学</p><p>适用系统：<strong>Windows 10 1809 及以上</strong>，需要 Microsoft WebView2 运行时（Windows 11 通常已自带）</p><p>本手册只讲软件怎么用，不要求读者懂编程，也不涉及代码修改与开发。</p></blockquote>
+<blockquote><p>适用版本：<strong>Stable 2.1.1</strong>（<code>2.1.1-stable</code>）</p><p>适用对象：班主任、任课老师、课代表、班长、值日生，以及需要查看作业的同学</p><p>适用系统：<strong>Windows 10 1809 及以上</strong>，需要 Microsoft WebView2 运行时（Windows 11 通常已自带）</p><p>本手册只讲软件怎么用，不要求读者懂编程，也不涉及代码修改与开发。</p></blockquote>
 <p>班级作业板是放在教室大屏上的作业张贴板。课代表点几下把作业拼出来，班长顺手写一条通知，全班在展示页上查看。程序常驻系统托盘，关掉窗口不会退出。</p>
 <p><img loading="lazy" src="images/home.webp" alt="首页"></p>
 <p><em>首页：科目卡片、通知入口、本周 / 统计 / 导出，以及底部五天时间线。</em></p>
@@ -239,14 +239,14 @@ li { margin: .35em 0; }
 <h3 id="31-在哪里下载"><a class="anchor" href="#31-在哪里下载" aria-label="锚点">#</a>3.1 在哪里下载</h3>
 <p><strong>程序本体</strong>：GitHub 的项目 Release 页面</p>
 <pre><code class="language-text">https://github.com/ElofHew/HomeworkBoard/releases</code></pre>
-<p>打开后选择最新版本（当前为 <code>V2.1</code>），在 Assets 中下载：</p>
-<div class="table-wrap"><table><thead><tr><th>文件</th><th>适合谁</th><th>说明</th></tr></thead><tbody><tr><td><code>homework-board-2.1.0-stable-setup.exe</code></td><td>大多数教室电脑</td><td>安装包，带开始菜单和桌面快捷方式</td></tr><tr><td><code>homework-board.exe</code></td><td>管理员或便携使用</td><td>免安装，放到固定文件夹后双击运行</td></tr></tbody></table></div>
+<p>打开后选择最新版本（当前为 <code>V2.1.1</code>），在 Assets 中下载：</p>
+<div class="table-wrap"><table><thead><tr><th>文件</th><th>适合谁</th><th>说明</th></tr></thead><tbody><tr><td><code>homework-board-2.1.1-stable-setup.exe</code></td><td>大多数教室电脑</td><td>安装包，带开始菜单和桌面快捷方式</td></tr><tr><td><code>homework-board.exe</code></td><td>管理员或便携使用</td><td>免安装，放到固定文件夹后双击运行</td></tr></tbody></table></div>
 <p><strong>WebView2 运行时</strong>：微软官方下载页</p>
 <pre><code class="language-text">https://developer.microsoft.com/microsoft-edge/webview2/</code></pre>
 <p>如果电脑能正常打开其他 WebView2 应用，通常不需要再装。</p>
 <blockquote><p>如果教室网络访问 GitHub 较慢，可以由管理员先在其他电脑下载好安装包，再拷贝到教室机。</p></blockquote>
 <h3 id="32-安装步骤安装包"><a class="anchor" href="#32-安装步骤安装包" aria-label="锚点">#</a>3.2 安装步骤（安装包）</h3>
-<ol><li>双击 <code>homework-board-2.1.0-stable-setup.exe</code>。</li><li>如果出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</li><li>按安装向导选择是否创建桌面快捷方式和开始菜单快捷方式。</li><li>默认安装到 <code>%ProgramFiles%\HomeworkBoard</code>，一般保持默认即可。</li><li>安装完成后启动程序。</li><li>如果提示缺少 WebView2，按提示安装 WebView2 运行时，然后重新打开程序。</li></ol>
+<ol><li>双击 <code>homework-board-2.1.1-stable-setup.exe</code>。</li><li>如果出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</li><li>按安装向导选择是否创建桌面快捷方式和开始菜单快捷方式。</li><li>默认安装到 <code>%ProgramFiles%\HomeworkBoard</code>，一般保持默认即可。</li><li>安装完成后启动程序。</li><li>如果提示缺少 WebView2，按提示安装 WebView2 运行时，然后重新打开程序。</li></ol>
 <h3 id="33-便携使用单个-exe"><a class="anchor" href="#33-便携使用单个-exe" aria-label="锚点">#</a>3.3 便携使用（单个 exe）</h3>
 <ol><li>把 <code>homework-board.exe</code> 放到一个固定文件夹，例如 <code>D:\ClassTools\HomeworkBoard\</code>。</li><li>双击运行。程序不需要安装，但数据仍保存在 <code>%APPDATA%\top.danevan.hwb\</code>。</li><li>如果要把程序和数据一起带走，需要同时复制 exe 和上述数据目录。</li></ol>
 <h3 id="34-第一次启动建议做的四件事"><a class="anchor" href="#34-第一次启动建议做的四件事" aria-label="锚点">#</a>3.4 第一次启动建议做的四件事</h3>
@@ -384,7 +384,7 @@ li { margin: .35em 0; }
 <p><em>设置页：左侧七个分区，右上搜索框可跨分区查找。</em></p>
 <p>设置页所有改动<strong>即时生效</strong>，没有保存按钮。右上角搜索会跨所有分区查找；当前分区没有结果时会自动跳到有结果的分区。</p>
 <h3 id="111-外观"><a class="anchor" href="#111-外观" aria-label="锚点">#</a>11.1 外观</h3>
-<ul><li><strong>主题</strong>：浅色 / 深色。手动切换会关闭自动切换。</li><li><strong>按时间段自动切换</strong>：默认关闭；可设置浅色开始时间和深色开始时间，默认 <code>07:00</code> / <code>19:00</code>。</li><li><strong>背景</strong>：纯色或图片。</li><li><strong>背景图库</strong>：导入图片，最多保留 30 张，超出自动删最旧的。</li><li><strong>显示方式</strong>：填充 / 拉伸 / 适应；深色模式自动压暗。</li><li><strong>毛玻璃</strong>：默认关闭；可调 0–30 的程度，纯色背景也能用。</li><li><strong>强调色</strong>：六个预设或取色器自选。</li><li><strong>界面动效</strong>：可整体关闭，老电脑建议关闭。</li></ul>
+<ul><li><strong>主题</strong>：浅色 / 深色。手动切换会临时优先，自动开关和时间段都保留。</li><li><strong>按时间段自动切换</strong>：默认关闭；可设置浅色开始时间和深色开始时间，默认 <code>07:00</code> / <code>19:00</code>。</li><li><strong>背景</strong>：纯色或图片。</li><li><strong>背景图库</strong>：导入图片，最多保留 30 张，超出自动删最旧的。</li><li><strong>显示方式</strong>：填充 / 拉伸 / 适应；深色模式自动压暗。</li><li><strong>毛玻璃</strong>：默认关闭；可调 0–30 的程度，纯色背景也能用。</li><li><strong>强调色</strong>：六个预设或取色器自选。</li><li><strong>界面动效</strong>：可整体关闭，老电脑建议关闭。</li></ul>
 <p>背景图库的操作：</p>
 <ol><li>点「管理背景图…」打开图库。</li><li>点「添加」导入图片；每行最多三张缩略图。</li><li>点一张图选中，再点「应用」。</li><li>点「编辑」后，每张图上会出现红色遮罩和叉号；此时点整张图就是删除。</li><li>删除正在使用的图片会同时清掉设置里的引用。</li></ol>
 <h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
@@ -448,7 +448,7 @@ li { margin: .35em 0; }
 <h3 id="152-功能索引"><a class="anchor" href="#152-功能索引" aria-label="锚点">#</a>15.2 功能索引</h3>
 <div class="table-wrap"><table><thead><tr><th>想做什么</th><th>去哪里</th></tr></thead><tbody><tr><td>布置作业</td><td>首页 → 科目卡片</td></tr><tr><td>直接写一句作业</td><td>布置页 → 直接写</td></tr><tr><td>改已布置的作业</td><td>布置页 → 点右侧条目</td></tr><tr><td>调整条目顺序</td><td>拖动条目，或点右侧上移 / 下移</td></tr><tr><td>存一组常用作业</td><td>布置页 → 模板</td></tr><tr><td>复制上次作业</td><td>布置页 → 沿用上次</td></tr><tr><td>写班级通知</td><td>首页铃铛 / 通知卡</td></tr><tr><td>给全班看</td><td>首页 → 展示</td></tr><tr><td>锁定展示页</td><td>展示页 → 锁</td></tr><tr><td>改展示页排布</td><td>设置 → 展示页</td></tr><tr><td>看一周安排</td><td>底栏 → 本周</td></tr><tr><td>看统计 / 导出表格</td><td>底栏 → 统计</td></tr><tr><td>导出图片 / HTML / 文字</td><td>首页左下 → 导出</td></tr><tr><td>备份数据</td><td>设置 → 数据</td></tr><tr><td>换电脑</td><td>设置 → 数据 → 导出数据包</td></tr><tr><td>改字体 / 缩放</td><td>设置 → 界面</td></tr><tr><td>改积木和词表</td><td>设置 → 编辑器</td></tr><tr><td>改主题 / 壁纸</td><td>设置 → 外观</td></tr><tr><td>关闭快捷键</td><td>设置 → 关于 → 快捷键</td></tr></tbody></table></div>
 <hr>
-<blockquote><p>本手册依据 Stable 2.1 的实际界面与操作整理。若界面与手册有细微差异，以程序内当前版本为准。</p></blockquote>
+<blockquote><p>本手册依据 Stable 2.1.1 的实际界面与操作整理。若界面与手册有细微差异，以程序内当前版本为准。</p></blockquote>
   </main>
 </div>
 <button id="to-top" type="button" title="回到顶部">↑</button>

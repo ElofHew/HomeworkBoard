@@ -39,7 +39,7 @@ body:
     attributes:
       label: 程序版本
       description: 可在「设置 → 关于」查看；无法启动时填写「无法启动」。
-      placeholder: 例如：2.1.0-stable
+      placeholder: 例如：2.1.1-stable
     validations:
       required: true
   - type: dropdown
