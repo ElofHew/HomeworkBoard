@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题与交流
+    url: https://github.com/ElofHew/HomeworkBoard/discussions
+    about: 使用咨询、经验交流和开放想法请优先发布到 Discussions。
+  - name: 使用文档
+    url: https://github.com/ElofHew/HomeworkBoard/blob/master/docs/usage.md
+    about: 查看日常操作、布置作业、展示页与常见问题。
+  - name: 下载与更新
+    url: https://github.com/ElofHew/HomeworkBoard/releases
+    about: 下载最新安装包，查看历史版本和更新说明。
