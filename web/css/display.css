@@ -100,6 +100,14 @@
 }
 .board.cols-2 { column-count: 2; }
 .board.cols-1 { column-count: 1; }
+/* 极矮屏缩到最小字号仍放不下：退回单列并允许纵向滚动，避免静默裁切 */
+.board.is-overflow {
+  display: block;
+  column-count: auto;
+  column-width: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
 .board.drag-on .card { cursor: grab; touch-action: none; }
 /* 拖动中：原卡片留在原地但变淡，浮动副本跟手 */
 .card.is-dragging { opacity: 0.28; }

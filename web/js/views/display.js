@@ -1,5 +1,5 @@
 import {
-  getDay, tonightItems, daySummary, state, setSetting, itemMarks, save, viewDate,
+  getDay, tonightItems, daySummary, state, setTheme, itemMarks, save, viewDate,
   getChecks, toggleCheck, applyDisplayBackground,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
@@ -23,6 +23,7 @@ let pagerDots = null;
 let locked = false;
 let isFs = false;
 let dragAbort = null;
+let themeHandler = null;
 let tonightData = [];
 /* 课堂勾选写在当天的 checks 里，重启后仍然在 */
 let renderDate = '';
@@ -50,6 +51,16 @@ function paintCards(root) {
     const i = /--i:[^;]+/.exec(old)?.[0] || '--i:0';
     card.setAttribute('style', `${cardVars(subj)}${i}`);
   });
+}
+
+/** 主题变化时只重刷依赖主题的卡片和今日必交，不重绘整页 */
+function onThemeChange() {
+  const root = document.getElementById('app');
+  if (!root) return;
+  paintCards(root);
+  layoutTonight();
+  const btn = root.querySelector('#dsp-controls [data-act="theme"]');
+  if (btn) btn.innerHTML = icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
 }
 
 function paintNoticeScale(root) {
@@ -204,13 +215,17 @@ export function render(root) {
   tick();
   clearInterval(timer);
   timer = setInterval(tick, 1000);
+  layoutTonight();
   fit();
   bindDrag(root);
   applyDisplayBackground(root);
   setupPaging();
   setAwake(true);
-  window.removeEventListener('resize', fit);
-  window.addEventListener('resize', fit);
+  window.removeEventListener('resize', fitOnResize);
+  window.addEventListener('resize', fitOnResize);
+  if (themeHandler) window.removeEventListener('hwb:theme', themeHandler);
+  themeHandler = onThemeChange;
+  window.addEventListener('hwb:theme', themeHandler);
 }
 
 export function destroy() {
@@ -232,16 +247,21 @@ export function destroy() {
   currentDate = '';
   renderDate = '';
   clockDay = '';
-  window.removeEventListener('resize', fit);
+  window.removeEventListener('resize', fitOnResize);
+  if (themeHandler) window.removeEventListener('hwb:theme', themeHandler);
+  themeHandler = null;
   dragAbort?.abort();
   dragAbort = null;
+  document.querySelectorAll('.card.drag-ghost').forEach((el) => el.remove());
+  document.querySelectorAll('.card.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
   setAwake(false);
 }
 
 function tick() {
   const d = new Date();
   const el = document.getElementById('clock');
-  if (el) el.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const txt = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (el && el.textContent !== txt) el.textContent = txt;
   // 时钟可以关，但跨天刷新不能停
   const now = todayStr();
   if (now !== clockDay) {
@@ -273,6 +293,8 @@ function bindDrag(root) {
   let offY = 0;
   let rect = null;
   let moved = false;
+  let frame = 0;
+  let pointer = null;
 
   const onDown = (e) => {
     const el = e.target.closest('.card');
@@ -290,26 +312,23 @@ function bindDrag(root) {
     // 原卡片留在原地占位（只变淡），用一份浮动副本跟手，布局就不会跳动
     ghost = card.cloneNode(true);
     ghost.classList.add('drag-ghost');
-    ghost.style.left = `${rect.left}px`;
-    ghost.style.top = `${rect.top}px`;
+    ghost.style.left = '0px';
+    ghost.style.top = '0px';
     ghost.style.width = `${rect.width}px`;
     ghost.style.height = `${rect.height}px`;
+    ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.02)`;
     document.body.appendChild(ghost);
     card.classList.add('is-dragging');
   };
 
-  const onMove = (e) => {
-    if (!card) return;
-    if (!moved) {
-      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 8) return;
-      moved = true;
-      lift();
-    }
-    ghost.style.left = `${e.clientX - offX}px`;
-    ghost.style.top = `${e.clientY - offY}px`;
+  // pointermove 只记坐标；每帧最多做一次命中判断和一次 ghost 移动
+  const applyPointer = () => {
+    frame = 0;
+    if (!card || !ghost || !pointer) return;
+    ghost.style.transform = `translate3d(${pointer.x}px, ${pointer.y}px, 0) scale(1.02)`;
 
     // 指针压到分页小点上：翻到那一页，这样就能把卡片拖到别的页去
-    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const hit = document.elementFromPoint(pointer.clientX, pointer.clientY);
     const dot = hit?.closest('.board-pager [data-p]');
     if (dot) {
       const p = Number(dot.dataset.p);
@@ -321,7 +340,8 @@ function bindDrag(root) {
     const under = hit?.closest('.card');
     if (!under || under === card || under.classList.contains('drag-ghost')) return;
     const r = under.getBoundingClientRect();
-    const before = e.clientX < r.left || (e.clientX <= r.right && e.clientY < r.top + r.height / 2);
+    const before = pointer.clientX < r.left
+      || (pointer.clientX <= r.right && pointer.clientY < r.top + r.height / 2);
     const board = card.parentNode;
     if (before) {
       if (card.nextSibling !== under) board.insertBefore(card, under);
@@ -330,8 +350,21 @@ function bindDrag(root) {
     }
   };
 
+  const onMove = (e) => {
+    if (!card) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 8) return;
+      moved = true;
+      lift();
+    }
+    pointer = { x: e.clientX - offX, y: e.clientY - offY, clientX: e.clientX, clientY: e.clientY };
+    if (!frame) frame = requestAnimationFrame(applyPointer);
+  };
+
   const onUp = () => {
     if (!card) return;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; applyPointer(); }
+    pointer = null;
     const dragged = card;
     if (!moved) { card = null; return; }
     ghost?.remove();
@@ -488,27 +521,43 @@ function layoutTonight() {
   }
 }
 
-/** 内容超出屏幕时逐级缩小字号，最低到 0.7；不再自动放大，避免条目少时字大得突兀 */
+function fitOnResize() {
+  layoutTonight();
+  fit();
+}
+
+/** 内容超出屏幕时用二分法缩小字号；缩到 0.7 仍溢出就允许纵向滚动，不再静默裁切 */
 function fit() {
   if (!boardEl) return;
-  layoutTonight();
+  boardEl.classList.remove('is-overflow');
   const over = () => {
     if (boardEl.scrollHeight > boardEl.clientHeight + 2) return true;
     if (boardEl.scrollWidth > boardEl.clientWidth + 2) return true;
     return Array.from(boardEl.querySelectorAll('.card'))
-      .some((c) => c.scrollHeight > c.clientHeight + 2);
+      .some((c) => c.style.display !== 'none' && c.scrollHeight > c.clientHeight + 2);
   };
 
-  const base = 1;
-  boardEl.style.setProperty('--fit', String(base));
-  let s = base;
+  boardEl.style.setProperty('--fit', '1');
+  if (!over()) return;
 
-  let guard = 0;
-  while (over() && s > 0.7 && guard < 12) {
-    s -= 0.04;
-    guard += 1;
-    boardEl.style.setProperty('--fit', String(s));
+  const MIN = 0.7;
+  boardEl.style.setProperty('--fit', String(MIN));
+  if (over()) {
+    // 已经到最小字号还放不下：保底让内容能滚动看全
+    boardEl.classList.add('is-overflow');
+    return;
   }
+
+  // 4 轮精度约 0.019，足够；避免原来 8 轮线性回退整板反复排版
+  let lo = MIN;
+  let hi = 1;
+  for (let i = 0; i < 4; i += 1) {
+    const mid = (lo + hi) / 2;
+    boardEl.style.setProperty('--fit', String(mid));
+    if (over()) hi = mid;
+    else lo = mid;
+  }
+  boardEl.style.setProperty('--fit', String(lo));
 }
 
 export async function onClick(e) {
@@ -521,13 +570,8 @@ export async function onClick(e) {
 
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'theme') {
-    const next = state().settings.theme === 'dark' ? 'light' : 'dark';
-    setSetting('theme', next);
-    const root = document.getElementById('app');
-    const btn = root.querySelector('#dsp-controls [data-act="theme"]');
-    if (btn) btn.innerHTML = icon(next === 'dark' ? 'sun' : 'moon');
-    paintCards(root);
-    layoutTonight();
+    // 按实际显示的主题取反；setTheme 会关闭自动切换，并由 hwb:theme 事件刷卡片
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
     return;
   }
   if (act === 'zoom') {
@@ -542,6 +586,7 @@ export async function onClick(e) {
     const root = document.getElementById('app');
     root.querySelector('.view-display')?.style.setProperty('--dsp-scale', steps[next]);
     paintNoticeScale(root);
+    layoutTonight();
     fit();
     setupPaging();
     toast(`字号：${labels[next]}`);
