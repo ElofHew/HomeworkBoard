@@ -2,11 +2,11 @@
   "name": "班级作业板",
   "repo": "https://github.com/ElofHew/HomeworkBoard",
   "release": {
-    "version": "2.0.0-stable",
-    "vername": "Stable 2.0",
-    "vercode": 20000,
-    "date": "2026-12-06",
-    "tag": "V2.0"
+    "version": "2.1.0-stable",
+    "vername": "Stable 2.1",
+    "vercode": 21000,
+    "date": "2026-12-08",
+    "tag": "V2.1"
   },
   "pre-release": {
     "version": null,
@@ -16,10 +16,10 @@
     "tag": null
   },
   "last-release": {
-    "version": "1.7.0-beta.1",
-    "vername": "Beta 1.7",
-    "vercode": 17021,
-    "date": "2026-12-05",
-    "tag": "Beta-1.7"
+    "version": "2.0.0-stable",
+    "vername": "Stable 2.0",
+    "vercode": 20000,
+    "date": "2026-12-06",
+    "tag": "V2.0"
   }
 }

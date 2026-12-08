@@ -66,8 +66,8 @@ Windows 上也可以用 `build.ps1 -Installer`，参数一样。脚本里没有�
 
 ## 版本
 
-**2.0**（`2.0.0-stable`）。稳定版。
-存档点见 git 标签 `Alpha-1.0` ~ `Alpha-1.6`、`Beta-1.7` 与 `V2.0`。
+**2.1**（`2.1.0-stable`）。稳定版。
+存档点见 git 标签 `Alpha-1.0` ~ `Alpha-1.6`、`Beta-1.7`、`V2.0` 与 `V2.1`。
 
 ## 屏幕适配
 
