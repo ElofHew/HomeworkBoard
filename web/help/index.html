@@ -208,6 +208,7 @@ li { margin: .35em 0; }
 <p>班级作业板是放在教室大屏上的作业张贴板。课代表点几下把作业拼出来，班长顺手写一条通知，全班在展示页上查看。程序常驻系统托盘，关掉窗口不会退出。</p>
 <p><img loading="lazy" src="images/home.webp" alt="首页"></p>
 <p><em>首页：科目卡片、通知入口、本周 / 统计 / 导出，以及底部五天时间线。</em></p>
+<p class="dim">截图取自 2.0 版本；除非界面有大改动，否则后续版本沿用这些截图，不再每次更新重新获取。</p>
 <hr>
 <h2 id="1-先认识这个软件"><a class="anchor" href="#1-先认识这个软件" aria-label="锚点">#</a>1. 先认识这个软件</h2>
 <h3 id="11-它解决什么问题"><a class="anchor" href="#11-它解决什么问题" aria-label="锚点">#</a>1.1 它解决什么问题</h3>
@@ -371,7 +372,7 @@ li { margin: .35em 0; }
 <ul><li><code>今天</code>：只统计当天。</li><li><code>本周</code>：从本周一到今天。</li><li><code>本月</code>：从本月 1 日到今天。</li><li><code>全部</code>：从最早记录到今天。</li></ul>
 <p>统计以<strong>电脑当前的日期</strong>为准，不随首页查看日期改变。</p>
 <h3 id="102-排序与图表"><a class="anchor" href="#102-排序与图表" aria-label="锚点">#</a>10.2 排序与图表</h3>
-<ul><li>排序：<code>条目数</code> 或 <code>总时长</code>。</li><li>四张概览卡：总项数、总分钟、项 / 天、要上交项数。</li><li>每日柱状图：最多显示最近 30 天。</li><li>各科累计：按科目显示条数和总分钟，按当前排序方式排列。</li></ul>
+<ul><li>排序：<code>条目数</code> 或 <code>总时长</code>，默认按总时长。</li><li>四张概览卡：总项数、总分钟、项 / 天、要上交项数。</li><li>每日柱状图：最多显示最近 30 天。</li><li>各科累计：按科目显示条数和总分钟，按当前排序方式排列。</li></ul>
 <h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.3 导出 CSV</h3>
 <p>点右上角「导出 CSV」：</p>
 <ul><li>导出当前统计范围内的作业。</li><li>字段：日期、科目、作业、类型、处置、截止、时点、用时。</li><li>文件存到 <code>exports\</code>，并自动打开文件夹。</li><li>使用 UTF-8 BOM，Excel 打开不会乱码。</li></ul>
@@ -387,7 +388,7 @@ li { margin: .35em 0; }
 <p>背景图库的操作：</p>
 <ol><li>点「管理背景图…」打开图库。</li><li>点「添加」导入图片；每行最多三张缩略图。</li><li>点一张图选中，再点「应用」。</li><li>点「编辑」后，每张图上会出现红色遮罩和叉号；此时点整张图就是删除。</li><li>删除正在使用的图片会同时清掉设置里的引用。</li></ol>
 <h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
-<ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>半高模式</strong>：关 / 60% / 75% / 90%，把编辑器压到屏幕下半部，适合触摸大屏。点上方空白临时展开，<code>Esc</code> 收回。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
+<ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>半高模式</strong>：关 / 60% / 75% / 90%，把编辑器压到屏幕下半部，适合触摸大屏。点上方空白临时展开，<code>Esc</code> 收回。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
 <h3 id="113-编辑器"><a class="anchor" href="#113-编辑器" aria-label="锚点">#</a>11.3 编辑器</h3>
 <ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>类型</strong>：添加、修改名称与单字标记。</li><li><strong>处置</strong>：添加上交 / 自纠 / 检查之外的自定义处置。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
 <h3 id="114-展示页"><a class="anchor" href="#114-展示页" aria-label="锚点">#</a>11.4 展示页</h3>
