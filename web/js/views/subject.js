@@ -524,6 +524,8 @@ function bindPvDrag() {
   let startX = 0;
   let startY = 0;
   let moved = false;
+  let frame = 0;
+  let pointer = null;
 
   const onDown = (e) => {
     const tok = e.target.closest('[data-tok]');
@@ -534,16 +536,10 @@ function bindPvDrag() {
     moved = false;
   };
 
-  const onMove = (e) => {
-    if (!dragId) return;
-    if (!moved) {
-      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
-      moved = true;
-      suppressTokClick = true;
-      pv.classList.add('is-dragging');
-    }
-    e.preventDefault();
-    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-tok]');
+  const applyPointer = () => {
+    frame = 0;
+    if (!dragId || !pointer) return;
+    const under = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-tok]');
     const toId = under?.dataset.tok;
     if (!toId || toId === dragId) return;
     const from = draft.tokens.findIndex((t) => t.id === dragId);
@@ -556,8 +552,23 @@ function bindPvDrag() {
     refreshDraftUI();
   };
 
+  const onMove = (e) => {
+    if (!dragId) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
+      moved = true;
+      suppressTokClick = true;
+      pv.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    pointer = { x: e.clientX, y: e.clientY };
+    if (!frame) frame = requestAnimationFrame(applyPointer);
+  };
+
   const onUp = () => {
     if (!dragId) return;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; applyPointer(); }
+    pointer = null;
     if (moved) {
       suppressTokClick = true;
       setTimeout(() => { suppressTokClick = false; }, 0);
@@ -609,6 +620,8 @@ function bindItemDrag() {
   let startX = 0;
   let startY = 0;
   let moved = false;
+  let frame = 0;
+  let pointer = null;
 
   const onDown = (e) => {
     const el = e.target.closest('.item-row');
@@ -621,19 +634,13 @@ function bindItemDrag() {
     moved = false;
   };
 
-  const onMove = (e) => {
-    if (!row) return;
-    if (!moved) {
-      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
-      moved = true;
-      suppressItemClick = true;
-      row.classList.add('is-dragging');
-    }
-    e.preventDefault();
-    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.item-row');
+  const applyPointer = () => {
+    frame = 0;
+    if (!row || !pointer) return;
+    const under = document.elementFromPoint(pointer.x, pointer.y)?.closest('.item-row');
     if (!under || under === row) return;
     const r = under.getBoundingClientRect();
-    const before = e.clientY < r.top + r.height / 2;
+    const before = pointer.y < r.top + r.height / 2;
     const parent = row.parentNode;
     if (!parent) return;
     if (before) {
@@ -643,8 +650,23 @@ function bindItemDrag() {
     }
   };
 
+  const onMove = (e) => {
+    if (!row) return;
+    if (!moved) {
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 7) return;
+      moved = true;
+      suppressItemClick = true;
+      row.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    pointer = { x: e.clientX, y: e.clientY };
+    if (!frame) frame = requestAnimationFrame(applyPointer);
+  };
+
   const onUp = () => {
     if (!row) return;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; applyPointer(); }
+    pointer = null;
     const dragged = row;
     const didMove = moved;
     row = null;

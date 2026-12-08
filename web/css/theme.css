@@ -143,8 +143,14 @@
   background-position: center;
   background-repeat: no-repeat;
 }
-/* 深色模式把背景图整体压暗，浅色保持原样 */
-html[data-theme="dark"][data-bg="image"] #bg-layer { filter: brightness(0.52) saturate(0.92); }
+/* 深色模式用遮罩压暗背景图，避免整屏 filter 触发离屏缓冲 */
+html[data-theme="dark"][data-bg="image"] #bg-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
 html[data-bg="image"] body { background-color: transparent; }
 /* 展示页自带图片时也压暗，避免黑板字被亮图顶掉 */
 html[data-theme="dark"][data-dsp-image="1"] .view-display { background-blend-mode: multiply; background-color: rgba(0, 0, 0, 0.55); }
@@ -169,7 +175,6 @@ html[data-glass="1"] .snap-row {
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
   /* 先占住合成层，否则首帧只画半透明底、下一帧才补模糊 */
   transform: translateZ(0);
-  will-change: backdrop-filter;
   /* 底色不要渐变：从实色淡到半透明会看着像“卡一下” */
   transition: color 0.18s ease, border-color 0.18s ease;
 }
@@ -180,7 +185,6 @@ html[data-glass="1"] .list-wrap {
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
   transform: translateZ(0);
-  will-change: backdrop-filter;
   transition: color 0.18s ease, border-color 0.18s ease;
 }
 html[data-glass="1"] .build-tools {
@@ -190,7 +194,6 @@ html[data-glass="1"] .build-tools {
   backdrop-filter: blur(var(--glass-blur, 14px));
   background-color: color-mix(in srgb, var(--surface) calc(var(--glass-alpha, 0.62) * 100%), transparent);
   transform: translateZ(0);
-  will-change: backdrop-filter;
 }
 html[data-glass="1"] .week-col.is-today {
   background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);

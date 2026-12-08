@@ -83,6 +83,8 @@ function bindTplDrag() {
   let startY = 0;
   let moved = false;
   let over = null;
+  let frame = 0;
+  let pointer = null;
 
   const clearOver = () => {
     list.querySelectorAll('.tpl.is-over').forEach((el) => el.classList.remove('is-over'));
@@ -99,6 +101,18 @@ function bindTplDrag() {
     over = null;
   };
 
+  const applyPointer = () => {
+    frame = 0;
+    if (from === null || !pointer) return;
+    const el = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-idx]');
+    if (!el || Number(el.dataset.idx) === from) { clearOver(); return; }
+    if (over !== el) {
+      clearOver();
+      over = el;
+      el.classList.add('is-over');
+    }
+  };
+
   const onMove = (e) => {
     if (from === null) return;
     if (!moved) {
@@ -109,17 +123,14 @@ function bindTplDrag() {
       list.querySelector(`[data-idx="${from}"]`)?.classList.add('is-dragging');
     }
     e.preventDefault();
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-idx]');
-    if (!el || Number(el.dataset.idx) === from) { clearOver(); return; }
-    if (over !== el) {
-      clearOver();
-      over = el;
-      el.classList.add('is-over');
-    }
+    pointer = { x: e.clientX, y: e.clientY };
+    if (!frame) frame = requestAnimationFrame(applyPointer);
   };
 
   const onUp = () => {
     if (from === null) return;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; applyPointer(); }
+    pointer = null;
     const source = from;
     const target = over ? Number(over.dataset.idx) : null;
     const dragged = moved;
