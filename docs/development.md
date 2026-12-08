@@ -163,7 +163,7 @@ HomeworkBoard/
 
 托盘、全局热键 `Ctrl+Alt+H`、单实例、开机自启（注册表）、关窗只隐藏、展示时阻止息屏。主窗隐藏到托盘后，Windows 侧通过 WebView2 `TrySuspend` 挂起渲染；托盘/热键/第二实例唤起的路径先 `Resume` 再显示。
 
-开机自启：`set_autostart` 写 `HKCU\...\Run`，值为 `<exe> --autostart`；启动时读命令行里的 `--autostart`，再读 `settings.ui.startHidden` 决定 `w.hide()` 还是 `w.show()`（窗口在 conf 里 `visible:false`，由 setup 统一决定）。
+开机自启：`set_autostart` 写 `HKCU\...\Run`，值为 `<exe> --autostart`；启动时读命令行里的 `--autostart`，再读 `settings.ui.startHidden` 决定 `w.hide()` 还是 `w.show()`（窗口在 conf 里 `visible:false`，由 setup 统一决定）。没有 `app.json` 时按默认关闭处理，先 `disable()` 清掉旧安装或异常退出留下的自启项。
 
 ## 前端全局行为
 

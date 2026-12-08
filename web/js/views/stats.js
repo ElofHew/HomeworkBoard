@@ -9,7 +9,7 @@ import { toast } from '../ui.js';
 
 /** 统计页的临时状态：切页面会重置，回到默认 */
 let range = 'week';
-let sortBy = 'count';
+let sortBy = 'mins';
 let lastRoot = null;
 
 const RANGES = [

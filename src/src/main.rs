@@ -269,10 +269,12 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
         .map(|it| it.flatten().any(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)))
         .unwrap_or(false);
 
-    if !app_json.exists() && !has_days {
-        // 全新安装：开机自启默认关闭，不继承旧安装留下的注册表项
+    if !app_json.exists() {
+        // 没有设置文件时按默认关闭处理：不继承旧安装或异常退出留下的自启项
         let _ = app.autolaunch().disable();
-        return Ok(None);
+        if !has_days {
+            return Ok(None);
+        }
     }
     // 版本对不上就当全新开始，不做任何转换
     if let Some(v) = read_json(&app_json) {
