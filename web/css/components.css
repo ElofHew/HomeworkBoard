@@ -92,6 +92,13 @@
   from { opacity: 0; transform: translateY(10px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+.modal-mask.is-closing { animation: maskOut 0.16s ease-in both; pointer-events: none; }
+.modal-mask.is-closing .modal { animation: modalOut 0.18s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes maskOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modalOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
 .modal h3 { margin: 0; font-size: 1.1rem; font-weight: 500; }
 .modal p { margin: 0; font-size: 0.9rem; color: var(--text-2); line-height: 1.6; }
 .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }

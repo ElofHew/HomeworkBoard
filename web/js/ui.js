@@ -49,7 +49,23 @@ export function dismissNotice() {
 }
 
 export function closeModal() {
-  $('#modal-root').innerHTML = '';
+  const root = $('#modal-root');
+  const mask = root.firstElementChild;
+  if (!mask) return;
+  // 关动效关闭时直接移除；正常走一遍淡出，避免只剩进场没有出场
+  if (document.documentElement.dataset.motion === 'off') {
+    root.innerHTML = '';
+    return;
+  }
+  if (mask.dataset.closing === '1') return;
+  mask.dataset.closing = '1';
+  mask.classList.add('is-closing');
+  const clear = () => {
+    if (root.firstElementChild === mask) root.innerHTML = '';
+  };
+  mask.addEventListener('animationend', clear, { once: true });
+  // 兜底：窗口被挂起或动画被跳过时也能收尾
+  setTimeout(clear, 260);
 }
 
 export function openModal(innerHTML, onMount, onDismiss) {
