@@ -107,7 +107,6 @@ function askToGo(local, remote) {
   openModal(
     `<h3>有新版本可用</h3>
      <p>${esc(local.vername)} → ${esc(remote.vername)}</p>
-     <p class="dim">当前版本代码 ${local.vercode}，最新 ${remote.vercode}。</p>
      <div class="modal-actions">
        <button class="btn ghost" data-k="later">以后再说</button>
        <button class="btn primary" data-k="go">去下载</button>
