@@ -1110,6 +1110,7 @@ export function onClick(e) {
   if (themeBtn) {
     setSetting('theme', themeBtn.dataset.setTheme);
     rootEl.querySelectorAll('[data-set-theme]').forEach((b) => b.classList.toggle('on', b === themeBtn));
+    rootEl.querySelector('#auto-theme')?.classList.remove('on');
     return;
   }
 

@@ -6,11 +6,11 @@ import { state, save } from './store.js';
 import { loadBackground } from '../storage.js';
 import { mix } from '../color.js';
 
-/** 改一项设置并落盘；改主题的话顺手把界面重画一遍 */
+/** 改一项设置并落盘；改主题统一走 setTheme */
 export function setSetting(key, value) {
+  if (key === 'theme') return setTheme(value);
   state().settings[key] = value;
   save();
-  if (key === 'theme') applyTheme();
 }
 
 const themeName = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -50,15 +50,51 @@ export function resolveTheme() {
   return isLight ? 'light' : 'dark';
 }
 
-/** 手动切主题：如果开着自动切换，就顺手关掉，免得一分钟后又跳回去 */
-export function toggleTheme() {
+let autoThemeTimer = null;
+
+/** 到下一个切换点再重算主题，不再每分钟空跑 */
+function scheduleAutoTheme() {
+  clearTimeout(autoThemeTimer);
+  autoThemeTimer = null;
+  const cfg = state().settings.autoTheme || {};
+  if (!cfg.on) return;
+  const toMin = (v, fallback) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(v || '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+  };
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const points = [toMin(cfg.lightFrom, 7 * 60), toMin(cfg.darkFrom, 19 * 60)]
+    .sort((a, b) => a - b);
+  let next = points.find((m) => m > mins);
+  let dayOffset = 0;
+  if (next === undefined) {
+    next = points[0];
+    dayOffset = 1;
+  }
+  const target = new Date(now);
+  target.setHours(0, 0, 0, 0);
+  target.setMinutes(next);
+  target.setDate(target.getDate() + dayOffset);
+  // 多等 200ms，避免刚好卡在分钟边界上读到旧时间
+  const delay = Math.max(500, target.getTime() - now.getTime() + 200);
+  autoThemeTimer = setTimeout(applyTheme, delay);
+}
+
+/** 手动选主题：统一写偏好，并顺手关掉自动切换 */
+export function setTheme(mode) {
   const s = state().settings;
-  const next = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
-  s.theme = next;
+  s.theme = mode === 'dark' ? 'dark' : 'light';
   if (s.autoTheme?.on) s.autoTheme.on = false;
-  applyTheme();
   save();
-  return next;
+  applyTheme();
+  return s.theme;
+}
+
+/** 手动切主题：按当前实际显示取反，再交给 setTheme */
+export function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  return setTheme(next);
 }
 
 /**
@@ -114,10 +150,15 @@ export async function applyDisplayBackground() {
 
 export function applyTheme() {
   const t = resolveTheme();
+  const prev = document.documentElement.dataset.theme;
   document.documentElement.dataset.theme = t;
   applyColors();
   applyUi();
   applyBackground();
+  scheduleAutoTheme();
+  if (prev !== t) {
+    window.dispatchEvent(new CustomEvent('hwb:theme', { detail: { theme: t, prev } }));
+  }
 }
 
 const fontCache = new Map();
