@@ -225,10 +225,6 @@ export function applyUi() {
   // 优化缩放：按视口宽度长字号；关掉就退回固定基准，交给 WebView
   if (u.optimize === false) root.dataset.fitScale = '0';
   else delete root.dataset.fitScale;
-  const half = [60, 75, 90].includes(Number(u.half)) ? Number(u.half) : 0;
-  root.style.setProperty('--half-k', String(half ? half / 100 : 1));
-  if (half) root.dataset.half = String(half);
-  else delete root.dataset.half;
   const accent = /^#[0-9a-fA-F]{6}$/.test(u.accent || '') ? u.accent : '#185FA5';
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-soft', mix(accent, themeName() === 'dark' ? '#14151A' : '#FFFFFF', 0.86));

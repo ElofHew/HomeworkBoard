@@ -24,6 +24,7 @@ export const ICONS = {
   moon: '<path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.4 8.4 0 1 0 10.5 10.5z"/>',
   calendar: '<rect x="4.2" y="5.5" width="15.6" height="14.5" rx="2"/><path d="M4.2 10h15.6M8.5 3.5v3.5M15.5 3.5v3.5"/>',
   chart: '<path d="M4.5 19.5h15"/><path d="M7.5 19.5v-6M12 19.5V7.5M16.5 19.5v-9"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
   export: '<path d="M12 15V4.5"/><path d="M8.5 8 12 4.5 15.5 8"/><path d="M5 14v4.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V14"/>',
   image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.4"/><path d="m4.8 17.5 4.4-4.2 3.3 3.1 3.2-2.9 3.5 3.2"/>',
   code: '<path d="M9.5 7.5 4.5 12l5 4.5"/><path d="M14.5 7.5 19.5 12l-5 4.5"/>',

@@ -160,7 +160,7 @@ li { margin: .35em 0; }
 <a class="toc-h3" href="#82-勾选完成">8.2 勾选完成</a>
 <a class="toc-h3" href="#83-右上角按钮">8.3 右上角按钮</a>
 <a class="toc-h3" href="#84-锁定与-pin">8.4 锁定与 PIN</a>
-<a class="toc-h3" href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>
+<a class="toc-h3" href="#85-排布填充与轮播">8.5 布局、排布、填充与轮播</a>
 <a class="toc-h3" href="#86-展示页背景与字号">8.6 展示页背景与字号</a>
 <a class="toc-h3" href="#87-防息屏">8.7 防息屏</a>
 </div>
@@ -319,7 +319,7 @@ li { margin: .35em 0; }
 <div class="table-wrap"><table><thead><tr><th>类型</th><th>允许</th><th>不允许</th></tr></thead><tbody><tr><td>自带九科</td><td>改颜色、停用 / 启用</td><td>改名、删除</td></tr><tr><td>自带积木类别</td><td>改颜色</td><td>改名、删除</td></tr><tr><td>自带预设块</td><td>使用</td><td>改名、删除、改写</td></tr><tr><td>类型 / 处置</td><td>从预设中选择</td><td>增删改</td></tr><tr><td>自带范围</td><td>使用</td><td>改名、删除</td></tr><tr><td>自己添加的科目 / 类别 / 预设 / 范围</td><td>改、删、改名</td><td>—</td></tr><tr><td>通知预设</td><td>改、删、加、拖动排序</td><td>—</td></tr></tbody></table></div>
 <blockquote><p>通知预设是唯一例外，因为学校通知每学期都会变化，所以全部可编辑。</p></blockquote>
 <h3 id="612-快捷键"><a class="anchor" href="#612-快捷键" aria-label="锚点">#</a>6.12 快捷键</h3>
-<div class="table-wrap"><table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>Enter</code></td><td>加入这一条 / 保存修改</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮时删除最后一个字符</td></tr><tr><td><code>Esc</code></td><td>取消编辑、取消选中或收回半高模式</td></tr><tr><td><code>Enter</code>（单行输入框）</td><td>提交，不换行</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>Enter</code></td><td>加入这一条 / 保存修改</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮时删除最后一个字符</td></tr><tr><td><code>Esc</code></td><td>取消编辑或取消选中</td></tr><tr><td><code>Enter</code>（单行输入框）</td><td>提交，不换行</td></tr></tbody></table></div>
 <hr>
 <h2 id="7-班级通知"><a class="anchor" href="#7-班级通知" aria-label="锚点">#</a>7. 班级通知</h2>
 <p><img loading="lazy" src="images/notice.webp" alt="通知页"></p>
@@ -346,13 +346,13 @@ li { margin: .35em 0; }
 <h3 id="82-勾选完成"><a class="anchor" href="#82-勾选完成" aria-label="锚点">#</a>8.2 勾选完成</h3>
 <ul><li>点一条作业，可以划掉，表示课堂上已处理。</li><li>勾选状态会写进当天数据，关闭再打开仍然保留。</li><li>锁定时不能勾选。</li></ul>
 <h3 id="83-右上角按钮"><a class="anchor" href="#83-右上角按钮" aria-label="锚点">#</a>8.3 右上角按钮</h3>
-<div class="table-wrap"><table><thead><tr><th>按钮</th><th>作用</th></tr></thead><tbody><tr><td>太阳 / 月亮</td><td>切换深浅色</td></tr><tr><td>放大镜</td><td>循环切换小 / 中 / 大字号</td></tr><tr><td>方框箭头</td><td>全屏 / 退出全屏</td></tr><tr><td>房子</td><td>返回首页</td></tr><tr><td>锁</td><td>锁定 / 解锁</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>按钮</th><th>作用</th></tr></thead><tbody><tr><td>太阳 / 月亮</td><td>切换深浅色</td></tr><tr><td>九宫格</td><td>布局快捷菜单：自动 / 双列 / 靠左 / 靠右 / 三列</td></tr><tr><td>放大镜</td><td>循环切换小 / 中 / 大字号</td></tr><tr><td>方框箭头</td><td>全屏 / 退出全屏</td></tr><tr><td>房子</td><td>返回首页</td></tr><tr><td>锁</td><td>锁定 / 解锁</td></tr></tbody></table></div>
 <p>进入展示页<strong>不会自动全屏</strong>，需要点全屏按钮。</p>
 <h3 id="84-锁定与-pin"><a class="anchor" href="#84-锁定与-pin" aria-label="锚点">#</a>8.4 锁定与 PIN</h3>
 <ul><li>锁默认关闭，且只在本次运行有效，不写进数据。</li><li>锁定后，右上角只保留主题和锁按钮，返回、全屏、房子都隐藏。</li><li>解锁时如果设置过 PIN，会弹出 4 位密码框；没有设置就直接解锁。</li><li>首次使用建议在设置 → 展示页里修改或清除默认 PIN。</li></ul>
-<h3 id="85-排布填充与轮播"><a class="anchor" href="#85-排布填充与轮播" aria-label="锚点">#</a>8.5 排布、填充与轮播</h3>
+<h3 id="85-排布填充与轮播"><a class="anchor" href="#85-排布填充与轮播" aria-label="锚点">#</a>8.5 布局、排布、填充与轮播</h3>
 <p>设置 → 展示页：</p>
-<ul><li><strong>手动排布</strong>：卡片按科目顺序排列，可直接拖动换位置，松手即保存。</li><li><strong>智能排布</strong>：按各科作业条数从多到少自动排，不能拖动。</li><li><strong>填充</strong>：打开后卡片拉伸铺满屏幕；关闭则按内容高度形成瀑布流。</li><li><strong>今日必交</strong>：控制顶部黄色横幅是否显示，默认开启。</li><li><strong>轮播</strong>：默认关闭。开启后一屏放不下时自动分页，底部出现小点，可手动翻页。</li><li><strong>间隔</strong>：关 / 10 秒 / 15 秒 / 20 秒 / 30 秒 / 60 秒；选「关」时只保留手动翻页。</li></ul>
+<ul><li><strong>布局模式</strong>：自动 / 双列 / 靠左 / 靠右 / 三列；自动沿用旧的按科目数判断，靠左是左宽右窄，靠右是左窄右宽。</li><li><strong>手动排布</strong>：卡片按科目顺序排列，可直接拖动换位置，松手即保存。</li><li><strong>智能排布</strong>：按各科作业条数从多到少自动排，不能拖动。</li><li><strong>填充</strong>：打开后卡片拉伸铺满屏幕；关闭则按内容高度形成瀑布流。</li><li><strong>今日必交</strong>：控制顶部黄色横幅是否显示，默认开启。</li><li><strong>轮播</strong>：默认关闭。开启后一屏放不下时自动分页，底部出现小点，可手动翻页。</li><li><strong>间隔</strong>：关 / 10 秒 / 15 秒 / 20 秒 / 30 秒 / 60 秒；选「关」时只保留手动翻页。</li></ul>
 <p>一页显示几张卡片不是固定值，程序会根据屏幕高度和内容自动计算。</p>
 <h3 id="86-展示页背景与字号"><a class="anchor" href="#86-展示页背景与字号" aria-label="锚点">#</a>8.6 展示页背景与字号</h3>
 <ul><li>展示页可以单独使用一张背景图，或跟随全局背景。</li><li>背景显示方式：填充 / 拉伸 / 适应。</li><li>深色模式下背景会自动压暗，保证文字可读。</li><li>字号可以在展示页里循环切换，也可以在设置里精确调整。</li></ul>
@@ -388,13 +388,13 @@ li { margin: .35em 0; }
 <p>背景图库的操作：</p>
 <ol><li>点「管理背景图…」打开图库。</li><li>点「添加」导入图片；每行最多三张缩略图。</li><li>点一张图选中，再点「应用」。</li><li>点「编辑」后，每张图上会出现红色遮罩和叉号；此时点整张图就是删除。</li><li>删除正在使用的图片会同时清掉设置里的引用。</li></ol>
 <h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
-<ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>半高模式</strong>：关 / 60% / 75% / 90%，把编辑器压到屏幕下半部，适合触摸大屏。点上方空白临时展开，<code>Esc</code> 收回。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
+<ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
 <h3 id="113-编辑器"><a class="anchor" href="#113-编辑器" aria-label="锚点">#</a>11.3 编辑器</h3>
-<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>类型</strong>：固定预设，不能增删改；展示页显示单字标记。</li><li><strong>处置</strong>：固定预设，不能增删改；可多选。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>条目列表</strong>：超过 10 / 20 / 30 条时折叠，或选择不折叠。</li><li><strong>每周模板</strong>：当天第一次打开科目时，是否提示套用每周模板。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
+<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>条目列表</strong>：超过 10 / 20 / 30 条时折叠，或选择不折叠。</li><li><strong>每周模板</strong>：当天第一次打开科目时，是否提示套用每周模板。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
 <h3 id="114-展示页"><a class="anchor" href="#114-展示页" aria-label="锚点">#</a>11.4 展示页</h3>
 <p><img loading="lazy" src="images/settings-board.webp" alt="展示页设置"></p>
 <p><em>设置 → 展示页：字号、背景、轮播、排布、PIN 与科目管理。</em></p>
-<ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>今日必交</strong>：顶部黄色横幅是否显示，默认开启。</li><li><strong>跨天作业</strong>：是否显示前几天布置、还没到期的条目，默认开启。</li><li><strong>缩小标题</strong>：卡片顶部科目名和条数变小，突出作业正文，默认关闭。</li><li><strong>跨天过期</strong>：分别设置未确定 / 课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上八个截止时刻，到点后不再显示跨天作业。</li><li><strong>只看未交</strong>：是否隐藏已经勾掉的条目，默认关闭。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>排布方式</strong>：手动 / 智能。</li><li><strong>拖动</strong>：手动排布下是否允许拖动卡片。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li><li><strong>科目</strong>：改名、改色、停用、删除自建科目；自带科目不能改名或删除。</li></ul>
+<ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>今日必交</strong>：顶部黄色横幅是否显示，默认开启。</li><li><strong>跨天作业</strong>：是否显示前几天布置、还没到期的条目，默认开启。</li><li><strong>缩小标题</strong>：卡片顶部科目名和条数变小，突出作业正文，默认关闭。</li><li><strong>跨天过期</strong>：分别设置未确定 / 课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上八个截止时刻，到点后不再显示跨天作业。</li><li><strong>只看未交</strong>：是否隐藏已经勾掉的条目，默认关闭。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 布局、排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>布局模式</strong>：自动 / 双列 / 靠左 / 靠右 / 三列。</li><li><strong>排布方式</strong>：手动 / 智能。</li><li><strong>拖动</strong>：手动排布下是否允许拖动卡片。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li><li><strong>科目</strong>：改名、改色、停用、删除自建科目；自带科目不能改名或删除。</li></ul>
 <h3 id="115-通知条"><a class="anchor" href="#115-通知条" aria-label="锚点">#</a>11.5 通知条</h3>
 <ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：自定义，文字自动选择易读颜色。</li><li>预设管理：与通知页是同一份数据。</li><li>折叠：多条通知只显示一条，点「还有 N 条」切换。</li><li>轮播：多条通知在单个位置按 5 / 8 / 12 / 20 秒自动切换，可带动效。</li></ul>
 <h3 id="116-数据"><a class="anchor" href="#116-数据" aria-label="锚点">#</a>11.6 数据</h3>
@@ -439,13 +439,13 @@ li { margin: .35em 0; }
 <hr>
 <h2 id="14-快捷键与使用限制"><a class="anchor" href="#14-快捷键与使用限制" aria-label="锚点">#</a>14. 快捷键与使用限制</h2>
 <h3 id="141-快捷键"><a class="anchor" href="#141-快捷键" aria-label="锚点">#</a>14.1 快捷键</h3>
-<div class="table-wrap"><table><thead><tr><th>按键</th><th>场景</th><th>作用</th></tr></thead><tbody><tr><td><code>Ctrl+Alt+H</code></td><td>全局</td><td>把窗口叫到最前；可在设置中关闭</td></tr><tr><td><code>Enter</code></td><td>编辑器</td><td>加入 / 保存</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮</td><td>删除范围最后一个字符</td></tr><tr><td><code>Esc</code></td><td>编辑器</td><td>取消编辑 / 取消选中 / 收回半高</td></tr><tr><td><code>Enter</code></td><td>单行输入框</td><td>提交，不换行</td></tr><tr><td><code>Ctrl+R</code></td><td>全局</td><td>刷新</td></tr><tr><td><code>Ctrl++</code> / <code>Ctrl+-</code> / <code>Ctrl+0</code></td><td>全局</td><td>放大 / 缩小 / 恢复缩放</td></tr><tr><td><code>Ctrl+P</code></td><td>全局</td><td>被拦截，不打印</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>按键</th><th>场景</th><th>作用</th></tr></thead><tbody><tr><td><code>Ctrl+Alt+H</code></td><td>全局</td><td>把窗口叫到最前；可在设置中关闭</td></tr><tr><td><code>Enter</code></td><td>编辑器</td><td>加入 / 保存</td></tr><tr><td><code>Backspace</code></td><td>范围键盘高亮</td><td>删除范围最后一个字符</td></tr><tr><td><code>Esc</code></td><td>编辑器</td><td>取消编辑 / 取消选中</td></tr><tr><td><code>Enter</code></td><td>单行输入框</td><td>提交，不换行</td></tr><tr><td><code>Ctrl+R</code></td><td>全局</td><td>刷新</td></tr><tr><td><code>Ctrl++</code> / <code>Ctrl+-</code> / <code>Ctrl+0</code></td><td>全局</td><td>放大 / 缩小 / 恢复缩放</td></tr><tr><td><code>Ctrl+P</code></td><td>全局</td><td>被拦截，不打印</td></tr></tbody></table></div>
 <h3 id="142-使用限制"><a class="anchor" href="#142-使用限制" aria-label="锚点">#</a>14.2 使用限制</h3>
 <ul><li>仅支持 Windows。</li><li>同一份数据只适合一台电脑使用；没有账号与云同步。</li><li>换电脑需要手动迁移数据目录或数据包。</li><li>展示页锁定状态不保存，重启后默认不锁。</li><li>托盘菜单、全局快捷键、防息屏、开机自启依赖 Windows 系统设置。</li><li>输入框内可以右键选字、粘贴；其他区域的右键菜单被关闭。</li></ul>
 <hr>
 <h2 id="15-术语与功能索引"><a class="anchor" href="#15-术语与功能索引" aria-label="锚点">#</a>15. 术语与功能索引</h2>
 <h3 id="151-术语"><a class="anchor" href="#151-术语" aria-label="锚点">#</a>15.1 术语</h3>
-<div class="table-wrap"><table><thead><tr><th>术语</th><th>含义</th></tr></thead><tbody><tr><td>条目</td><td>一条具体的作业</td></tr><tr><td>积木</td><td>组成作业句子的一个词或短语</td></tr><tr><td>类别</td><td>行为、材料、补充、附加等积木分组</td></tr><tr><td>范围</td><td>页码、题号、单元、章节等编号片段</td></tr><tr><td>类型</td><td>书面、读背、自学、整理、其他</td></tr><tr><td>处置</td><td>上交、自纠、检查、互批，可多选</td></tr><tr><td>时点</td><td>课前、早晨、上午、中午、下午、傍晚、晚上</td></tr><tr><td>模板</td><td>一组可重复套用的作业</td></tr><tr><td>沿用上次</td><td>复制该科上一次的整组作业</td></tr><tr><td>半高模式</td><td>编辑器缩到屏幕下半部，方便触摸</td></tr><tr><td>轮播</td><td>展示页一屏放不下时自动分页</td></tr><tr><td>快照</td><td>每天首次改动前的自动备份</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>术语</th><th>含义</th></tr></thead><tbody><tr><td>条目</td><td>一条具体的作业</td></tr><tr><td>积木</td><td>组成作业句子的一个词或短语</td></tr><tr><td>类别</td><td>行为、材料、补充、附加等积木分组</td></tr><tr><td>范围</td><td>页码、题号、单元、章节等编号片段</td></tr><tr><td>类型</td><td>书面、读背、自学、整理、其他</td></tr><tr><td>处置</td><td>上交、自纠、检查、互批，可多选</td></tr><tr><td>时点</td><td>课前、早晨、上午、中午、下午、傍晚、晚上</td></tr><tr><td>模板</td><td>一组可重复套用的作业</td></tr><tr><td>沿用上次</td><td>复制该科上一次的整组作业</td></tr><tr><td>轮播</td><td>展示页一屏放不下时自动分页</td></tr><tr><td>快照</td><td>每天首次改动前的自动备份</td></tr></tbody></table></div>
 <h3 id="152-功能索引"><a class="anchor" href="#152-功能索引" aria-label="锚点">#</a>15.2 功能索引</h3>
 <div class="table-wrap"><table><thead><tr><th>想做什么</th><th>去哪里</th></tr></thead><tbody><tr><td>布置作业</td><td>首页 → 科目卡片</td></tr><tr><td>直接写一句作业</td><td>布置页 → 直接写</td></tr><tr><td>改已布置的作业</td><td>布置页 → 点右侧条目</td></tr><tr><td>调整条目顺序</td><td>拖动条目，或点右侧上移 / 下移</td></tr><tr><td>存一组常用作业</td><td>布置页 → 模板</td></tr><tr><td>复制上次作业</td><td>布置页 → 沿用上次</td></tr><tr><td>写班级通知</td><td>首页铃铛 / 通知卡</td></tr><tr><td>给全班看</td><td>首页 → 展示</td></tr><tr><td>锁定展示页</td><td>展示页 → 锁</td></tr><tr><td>改展示页排布</td><td>设置 → 展示页</td></tr><tr><td>看一周安排</td><td>底栏 → 本周</td></tr><tr><td>看统计 / 导出表格</td><td>底栏 → 统计</td></tr><tr><td>导出图片 / HTML / 文字</td><td>首页左下 → 导出</td></tr><tr><td>备份数据</td><td>设置 → 数据</td></tr><tr><td>换电脑</td><td>设置 → 数据 → 导出数据包</td></tr><tr><td>改字体 / 缩放</td><td>设置 → 界面</td></tr><tr><td>改积木和词表</td><td>设置 → 编辑器</td></tr><tr><td>改主题 / 壁纸</td><td>设置 → 外观</td></tr><tr><td>关闭快捷键</td><td>设置 → 关于 → 快捷键</td></tr></tbody></table></div>
 <hr>

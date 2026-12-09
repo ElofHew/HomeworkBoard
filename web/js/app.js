@@ -74,9 +74,6 @@ function render() {
   const route = parseRoute();
 
   if (current && current.destroy) current.destroy();
-  // 半高模式的临时展开层只在编辑器页有效，切页就收掉
-  document.querySelectorAll('.half-layer').forEach((el) => el.remove());
-  delete document.documentElement.dataset.halfPeek;
   root.onclick = null;
   window.scrollTo(0, 0);
 
@@ -122,7 +119,6 @@ function render() {
   root.oninput = onEdit;
   root.onchange = onEdit;
 
-  // 半高模式只作用于编辑器页
   root.classList.toggle('is-subject', route.name === 'subject');
   killAutofill(root);
 
@@ -141,12 +137,6 @@ document.addEventListener('click', (e) => {
   const target = go.dataset.go;
   if (location.hash === target) render();
   else location.hash = target;
-});
-
-// Esc 也能收回半高模式的临时展开
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !document.documentElement.dataset.halfPeek) return;
-  delete document.documentElement.dataset.halfPeek;
 });
 
 // 自动深浅色：由 applyTheme() 内部按下一个切换点定时，不再每分钟空跑

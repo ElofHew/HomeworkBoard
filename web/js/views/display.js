@@ -176,6 +176,15 @@ function orderFor(list) {
   return list.slice().sort((a, b) => rank(a.subj.id) - rank(b.subj.id));
 }
 
+function layoutMenuHTML(active) {
+  const items = [
+    ['auto', '自动'], ['duo', '双列'], ['left', '靠左'], ['right', '靠右'], ['trio', '三列'],
+  ];
+  return `<div class="layout-menu" id="layout-menu" hidden>
+    ${items.map(([v, n]) => `<button data-layout-mode="${v}" class="${active === v ? 'on' : ''}">${n}</button>`).join('')}
+  </div>`;
+}
+
 export function render(root) {
   const today = viewDate();
   renderDate = today;
@@ -209,7 +218,14 @@ export function render(root) {
   const boardSum = { ...sum, subjects: subs.length, items: visibleCount + carriedCount, tonight: tonight.length };
 
   const n = subs.length;
-  const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
+  const mode = disp.layoutMode || 'auto';
+  let cols = '';
+  let layoutClass = '';
+  if (mode === 'duo') cols = 'cols-2';
+  else if (mode === 'trio') cols = 'cols-3';
+  else if (mode === 'left') layoutClass = 'layout-left';
+  else if (mode === 'right') layoutClass = 'layout-right';
+  else cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : 'cols-3';
 
   tonightData = tonight;
   const showToday = disp.showToday !== false;
@@ -253,7 +269,7 @@ export function render(root) {
 
   const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
   const boardHTML = n
-    ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
+    ? `<main class="board ${cols}${layoutClass ? ` ${layoutClass}` : ''}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
     : '<div class="empty-board">今天还没有布置作业</div>';
 
   root.innerHTML = displayTpl({
@@ -263,6 +279,7 @@ export function render(root) {
     dateLabel: dateLabel(today),
     weekday: weekday(today),
     controls: displayControls({ locked, icon, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' }),
+    layoutMenu: layoutMenuHTML(mode),
     clock: disp.showClock === false ? '' : '<div class="dsp-clock" id="clock">--:--</div>',
     noticeTop,
     tonight: tonightHTML,
@@ -661,7 +678,19 @@ export async function onClick(e) {
     return;
   }
 
+  const modeBtn = e.target.closest('[data-layout-mode]');
+  if (modeBtn) {
+    state().settings.display.layoutMode = modeBtn.dataset.layoutMode;
+    save();
+    render(document.getElementById('app'));
+    return;
+  }
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'layout') {
+    const menu = document.getElementById('layout-menu');
+    if (menu) menu.hidden = !menu.hidden;
+    return;
+  }
   if (act === 'notice-next') {
     noticeIndex += 1;
     render(document.getElementById('app'));

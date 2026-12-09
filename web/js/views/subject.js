@@ -544,7 +544,6 @@ export function render(root) {
     icon,
   });
 
-  mountHalfLayer();
 
   const ma = root.querySelector('#manual-area');
   ma.hidden = !manual;
@@ -796,7 +795,6 @@ function bindKeys() {
       return;
     }
     if (e.key === 'Escape') {
-      if (document.documentElement.dataset.halfPeek) return;
       if (editingId) { e.preventDefault(); stopEdit(); }
       else if (selTok) { selTok = null; refreshDraftUI(); }
     }
@@ -875,25 +873,6 @@ function refreshList(newIds = []) {
     row.classList.add('is-new');
     row.addEventListener('animationend', () => row.classList.remove('is-new'), { once: true });
   }
-}
-
-/* ---------- 半高模式 ---------- */
-
-/** 半高时，上方那块空白是可以点的：点一下临时展开成全屏，右下角给个收回按钮 */
-function mountHalfLayer() {
-  document.querySelectorAll('.half-layer').forEach((el) => el.remove());
-  if (!document.documentElement.dataset.half) return;
-  const wrap = document.createElement('div');
-  wrap.className = 'half-layer';
-  wrap.innerHTML = `<div class="half-peek" data-peek="on" title="点一下临时展开"></div>
-    <button class="half-back" data-peek="off">收回下半屏</button>`;
-  wrap.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-peek]');
-    if (!t) return;
-    if (t.dataset.peek === 'on') document.documentElement.dataset.halfPeek = '1';
-    else delete document.documentElement.dataset.halfPeek;
-  });
-  document.body.appendChild(wrap);
 }
 
 /* ---------- 动效 ---------- */

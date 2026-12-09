@@ -98,30 +98,12 @@ function prefixEditor() {
         ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
       ${isBuiltinItem('prefixes', p.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>`}
     </div>`);
-  return `<div class="elist" id="ed-prefixes">${rows}
+  return `<div class="elist" id="ed-prefixes">${rows.join('')}
     <div class="erow add">
       <button class="btn small" data-add-list="prefixes">添加范围</button>
       <span class="dim">如「第」+ 45-60 +「张」</span>
     </div>
   </div>`;
-}
-
-function typeEditor() {
-  const rows = editor().types.map((t) => `<div class="erow pfx">
-      <span class="elabel" style="min-width:4em">${esc(t.name)}</span>
-      <span class="dim">单字标记：${esc(t.short)}</span>
-      <span class="builtin-tag" style="margin-left:auto">预设</span>
-    </div>`).join('');
-  return `<div class="elist" id="ed-types">${rows}</div>`;
-}
-
-function markEditor() {
-  const rows = editor().marks.map((m) => `<div class="erow pfx">
-      <span class="elabel">${esc(m.name)}</span>
-      <span class="dim">可多选</span>
-      <span class="builtin-tag" style="margin-left:auto">预设</span>
-    </div>`).join('');
-  return `<div class="elist" id="ed-marks">${rows}</div>`;
 }
 
 function minuteEditor() {
@@ -298,13 +280,6 @@ function uiSection() {
         </div>
         <span class="dim">只影响开机自启那一次</span>
       </div>`)}
-    ${group('半高模式', '', `
-      <div class="erow pfx">
-        <div class="seg" data-seg="half">
-          ${[['0', '关'], ['60', '60%'], ['75', '75%'], ['90', '90%']].map(([v, label]) =>
-    `<button data-half="${v}" class="${String(Number(u.half) || 0) === v ? 'on' : ''}">${label}</button>`).join('')}
-        </div>
-      </div>`)}
     ${group('自定义字体', '', `
       <div class="erow pfx">
         <input class="einput" id="font-name" value="${esc(u.font || '')}" placeholder="字体名">
@@ -337,8 +312,6 @@ function editorSection() {
         <button class="btn small" data-cat-add>添加类别</button>
       </div>`)}
     ${group('范围', '', prefixEditor())}
-    ${group('类型', '', typeEditor())}
-    ${group('处置', '', markEditor())}
     ${group('用时估算', '', minuteEditor())}
     ${group('条目列表', '', `
       <div class="erow pfx">
@@ -459,6 +432,14 @@ function boardSection() {
        <input type="time" class="einput w-name" data-cross-time="${key}" value="${esc((d.crossDayCutoff || {})[key] || '07:00')}">
        <span class="dim">之后不再显示跨天作业</span>
      </div>`).join('')}`)}
+    ${group('布局模式', '手动指定列宽', `
+      <div class="erow pfx">
+        <div class="seg" data-seg="layoutmode">
+          ${[['auto', '自动'], ['duo', '双列'], ['left', '靠左'], ['right', '靠右'], ['trio', '三列']].map(([v, n]) =>
+    `<button data-layout-mode="${v}" class="${(d.layoutMode || 'auto') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>
+      <div class="dim" style="font-size:.8rem">自动按科目数判断；双列/三列等宽；靠左左宽右窄，靠右左窄右宽。</div>`)}
     ${group('排布方式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
@@ -908,8 +889,6 @@ function rerender(secs) {
 
 function refreshListEditor(key) {
   if (key === 'prefixes') refresh('#ed-prefixes', prefixEditor());
-  else if (key === 'types') refresh('#ed-types', typeEditor());
-  else if (key === 'marks') refresh('#ed-marks', markEditor());
   else {
     refresh(`#ed-${key}`, chipListEditor(key, listOf(key)));
     const cat = catOf(key);
@@ -1243,6 +1222,14 @@ export function onClick(e) {
     if (slider) slider.value = String(v);
     const tag = rootEl.querySelector('#scale-val');
     if (tag) tag.textContent = `${Math.round(v * 100)}%`;
+    save();
+    return;
+  }
+
+  const layoutModeBtn = e.target.closest('[data-layout-mode]');
+  if (layoutModeBtn) {
+    state().settings.display.layoutMode = layoutModeBtn.dataset.layoutMode;
+    rootEl.querySelectorAll('[data-layout-mode]').forEach((b) => b.classList.toggle('on', b === layoutModeBtn));
     save();
     return;
   }
@@ -1646,16 +1633,6 @@ export function onClick(e) {
     editor().listFold = Number(foldBtn.dataset.listFold) || 0;
     rootEl.querySelectorAll('[data-list-fold]').forEach((b) => b.classList.toggle('on', b === foldBtn));
     save();
-    return;
-  }
-
-  const halfBtn = e.target.closest('[data-half]');
-  if (halfBtn) {
-    const v = Number(halfBtn.dataset.half) || 0;
-    state().settings.ui.half = v;
-    applyUi();
-    save();
-    rootEl.querySelectorAll('[data-half]').forEach((b) => b.classList.toggle('on', b === halfBtn));
     return;
   }
 
