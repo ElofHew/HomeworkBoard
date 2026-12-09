@@ -1,7 +1,7 @@
 /* 展示页骨架 */
 export function displayTpl(p) {
   return `
-    <div class="view-display${p.locked ? ' is-locked' : ''}" style="${p.style}">
+    <div class="view-display${p.locked ? ' is-locked' : ''}${p.compact ? ' compact' : ''}" style="${p.style}">
       <header class="dsp-head">
         <div class="dsp-date">${p.dateLabel}<small>${p.weekday}</small></div>
         <div style="flex:1"></div>

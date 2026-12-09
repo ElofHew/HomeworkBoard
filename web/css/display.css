@@ -272,3 +272,15 @@
 }
 .card.drop-before::before { top: -3px; }
 .card.drop-after::after { bottom: -3px; }
+
+/* 缩小卡片标题，把视觉重心留给作业正文 */
+.view-display.compact .card-head { gap: 0.28em; margin-bottom: 0.05em; }
+.view-display.compact .card-name { font-size: 0.86em; opacity: 0.86; }
+.view-display.compact .card-count { font-size: 0.64em; opacity: 0.55; }
+
+/* 通知轮播：单条大小内淡入切换 */
+.notice-bar.is-switching .tonight-list { animation: noticeSwitch 0.24s ease both; }
+@keyframes noticeSwitch {
+  from { opacity: 0.2; transform: translateY(0.18em); }
+  to { opacity: 1; transform: none; }
+}

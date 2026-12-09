@@ -1,5 +1,5 @@
 import {
-  getDay, tonightItems, daySummary, assignmentsDueOn, state, setTheme, itemMarks, save, viewDate,
+  getDay, tonightItems, daySummary, assignmentsPendingOn, state, setTheme, itemMarks, save, viewDate,
   getChecks, toggleCheck, applyDisplayBackground,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
@@ -26,6 +26,7 @@ let dragAbort = null;
 let themeHandler = null;
 let tonightData = [];
 let noticeIndex = 0;
+let noticeTimer = null;
 /* 课堂勾选写在当天的 checks 里，重启后仍然在 */
 let renderDate = '';
 
@@ -123,10 +124,19 @@ function cardHTML(subj, items, today, index = 0, carried = []) {
     const cls = `due-sep${g.due === today ? ' today' : ''}${late ? ' late' : ''}`;
     return `<div class="${cls}">${esc(dueText(g.due, g.slot, today))}</div>${g.items.map((it) => itemLine(it, today)).join('')}`;
   }).join('');
-  const carriedBody = carried.length
+  const carriedSorted = carried.slice().sort((a, b) => {
+    if (a.due !== b.due) return a.due < b.due ? -1 : 1;
+    return slotWeight(a.slot) - slotWeight(b.slot) || typeWeight(a.type) - typeWeight(b.type);
+  });
+  const carriedGroups = [];
+  for (const it of carriedSorted) {
+    const last = carriedGroups[carriedGroups.length - 1];
+    if (last && last.due === it.due && last.slot === (it.slot || '')) last.items.push(it);
+    else carriedGroups.push({ due: it.due, slot: it.slot || '', items: [it] });
+  }
+  const carriedBody = carriedGroups.length
     ? `<div class="carried-block">
-         <div class="due-sep carried">之前布置 · 今天交</div>
-         ${carried.map((it) => itemLine(it, today)).join('')}
+         ${carriedGroups.map((g) => `<div class="due-sep carried">${esc(dueText(g.due, g.slot, today))}</div>${g.items.map((it) => itemLine(it, today)).join('')}`).join('')}
        </div>`
     : '';
 
@@ -171,8 +181,7 @@ export function render(root) {
   // 前几天布置、今天截止的作业：单独挂在同一张科目卡片下方
   const carriedBy = new Map();
   if (disp.showCrossDay !== false) {
-    for (const rec of assignmentsDueOn(today, 7)) {
-      if (rec.date >= today) continue;
+    for (const rec of assignmentsPendingOn(today, 7)) {
       const list = carriedBy.get(rec.subjectId) || [];
       list.push(...rec.items.filter(keep));
       if (list.length) carriedBy.set(rec.subjectId, list);
@@ -181,7 +190,7 @@ export function render(root) {
   const base = enabledSubjects()
     .map((subj) => {
       const a = day.subjects[subj.id];
-      return { subj, a: { ...(a || {}), items: a ? a.items.filter(keep) : [] } };
+      return { subj, a: { ...(a || {}), items: a ? a.items.filter((it) => it.due >= today).filter(keep) : [] } };
     })
     .filter((x) => x.a.items.length || carriedBy.has(x.subj.id));
   const subs = orderFor(base);
@@ -205,10 +214,16 @@ export function render(root) {
   const ncfg = state().settings.notice;
   const noteStyle = `${ncfg.bg ? `background:${esc(ncfg.bg)};color:${readableInk(ncfg.bg)};` : ''}font-size:calc(var(--dsp) * var(--dsp-scale, 1) * ${Number(ncfg.scale) || 1});`;
   if (noticeIndex >= notes.length) noticeIndex = 0;
-  const folded = ncfg.fold && notes.length > 1;
+  const carousel = ncfg.carousel && notes.length > 1;
+  const folded = !carousel && ncfg.fold && notes.length > 1;
   const shownNote = notes[noticeIndex] || notes[0];
   const noticeHTML = (ncfg.pos !== 'none' && notes.length)
-    ? (folded
+    ? (carousel
+      ? `<div class="tonight notice-bar" data-notice-carousel="1" style="${noteStyle}">
+           <span class="tonight-tag">通知 ${noticeIndex + 1}/${notes.length}</span>
+           <div class="tonight-list notice"><span class="tonight-item">${esc(shownNote.text)}</span></div>
+         </div>`
+      : folded
       ? `<div class="tonight notice-bar" style="${noteStyle}">
            <span class="tonight-tag">通知 ${noticeIndex + 1}/${notes.length}</span>
            <div class="tonight-list notice"><span class="tonight-item">${esc(shownNote.text)}</span></div>
@@ -233,6 +248,7 @@ export function render(root) {
 
   root.innerHTML = displayTpl({
     locked,
+    compact: !!disp.compactCards,
     style,
     dateLabel: dateLabel(today),
     weekday: weekday(today),
@@ -252,6 +268,7 @@ export function render(root) {
   timer = setInterval(tick, 1000);
   layoutTonight();
   fit();
+  startNoticeCarousel(notes, ncfg, carousel);
   bindDrag(root);
   applyDisplayBackground(root);
   setupPaging();
@@ -268,6 +285,8 @@ export function destroy() {
   timer = null;
   clearInterval(pageTimer);
   pageTimer = null;
+  clearInterval(noticeTimer);
+  noticeTimer = null;
   pagerDots?.remove();
   pagerDots = null;
   pagerPages = [];
@@ -307,6 +326,25 @@ function tick() {
     destroy();
     render(root);
   }
+}
+
+function startNoticeCarousel(notes, cfg, on) {
+  clearInterval(noticeTimer);
+  noticeTimer = null;
+  if (!on) return;
+  const sec = Math.max(3, Number(cfg.carouselSeconds) || 8);
+  noticeTimer = setInterval(() => {
+    noticeIndex = (noticeIndex + 1) % notes.length;
+    document.querySelectorAll('[data-notice-carousel]').forEach((bar) => {
+      const tag = bar.querySelector('.tonight-tag');
+      const item = bar.querySelector('.tonight-item');
+      if (tag) tag.textContent = `通知 ${noticeIndex + 1}/${notes.length}`;
+      if (item) item.textContent = notes[noticeIndex].text;
+      bar.classList.remove('is-switching');
+      void bar.offsetWidth;
+      bar.classList.add('is-switching');
+    });
+  }, sec * 1000);
 }
 
 /* ---------- 拖动排序（仅手动排布） ---------- */

@@ -175,6 +175,22 @@ export function assignmentsDueOn(date, lookback = 7) {
   return out;
 }
 
+/** 前几天布置、但截止日还没过的作业；用于展示页的“跨天”区 */
+export function assignmentsPendingOn(date, lookback = 7) {
+  const from = addDays(date, -Math.max(0, lookback));
+  const out = [];
+  for (const [sourceDate, day] of Object.entries(state().days || {})) {
+    if (sourceDate < from || sourceDate >= date) continue;
+    for (const [subjectId, rec] of Object.entries(day.subjects || {})) {
+      const subj = subjectById(subjectId);
+      if (!subj) continue;
+      const items = (rec.items || []).filter((it) => it.due >= date);
+      if (items.length) out.push({ date: sourceDate, subjectId, subject: subj, items });
+    }
+  }
+  return out;
+}
+
 export function daySummary(date) {
   const list = assignmentsOf(date);
   const items = list.reduce((n, a) => n + a.items.length, 0);
