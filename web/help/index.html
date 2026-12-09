@@ -309,9 +309,9 @@ li { margin: .35em 0; }
 <div class="table-wrap"><table><thead><tr><th>属性</th><th>说明</th></tr></thead><tbody><tr><td>类型</td><td>书面 / 读背 / 自学 / 整理 / 其他；展示页显示单字标记</td></tr><tr><td>处置</td><td>上交 / 自纠 / 检查 / 互批；默认不选，右侧固定提示「可多选」</td></tr><tr><td>截止</td><td>今天 / 明天 / 后天 / 具体日期</td></tr><tr><td>时点</td><td>课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上</td></tr><tr><td>用时</td><td>留空时自动估算，也可以手动填分钟</td></tr></tbody></table></div>
 <p>用时估算默认按「类型基础分钟 + 字数 × 系数」计算，再按 5 分钟取整，最高 90 分钟。具体数值可在设置 → 编辑器里调整；关闭「用时估算」后，相关时间都不再显示。</p>
 <h3 id="68-加入修改与排序"><a class="anchor" href="#68-加入修改与排序" aria-label="锚点">#</a>6.8 加入、修改与排序</h3>
-<ul><li>点「加入这一条」，当前草稿变成右侧列表中的一条作业。</li><li>点右侧条目，会把积木、类型、处置、截止、时点、用时回填到编辑器，按钮变为「保存修改」。</li><li>条目可以直接拖动排序；也可以点右侧的删除 / 上移 / 下移图标。顺序会保存，重启后不变。</li><li>编辑中点 <code>×</code> 可以取消编辑。</li><li>直接写出来的条目再次打开时，会回到「直接写」并带出原文。</li><li>右上角「批量」可以勾选多条，统一改到今天 / 明天或删除；删除后 5 秒内能撤销。</li><li>条目超过设置的数量时会先折叠，点「展开全部」查看。</li></ul>
+<ul><li>点「加入这一条」，当前草稿变成右侧列表中的一条作业。</li><li>点右侧条目，会把积木、类型、处置、截止、时点、用时回填到编辑器，按钮变为「保存修改」。</li><li>条目可以直接拖动排序；也可以点右侧的删除 / 上移 / 下移图标。顺序会保存，重启后不变。</li><li>编辑中点 <code>×</code> 可以取消编辑。</li><li>直接写出来的条目再次打开时，会回到「直接写」并带出原文。</li><li>右上角「批量」可以勾选多条，统一改到今天 / 明天或删除；删除后 5 秒内能撤销。</li></ul>
 <h3 id="69-模板与沿用上次"><a class="anchor" href="#69-模板与沿用上次" aria-label="锚点">#</a>6.9 模板与沿用上次</h3>
-<ul><li><strong>沿用上次</strong>：把这一科上一次的作业整组复制过来，日期按天顺延。适合每天格式固定的作业。</li><li><strong>模板</strong>：列表右上角「模板」可以把当前整组作业存成模板；下次「套用」会整组铺上，并把截止日期改成当前查看日期。</li><li>模板可以删除；同一科目可以保存多份模板。</li><li>存模板时可以勾「每周X自动提示」，到那天第一次打开这一科会询问是否套用。</li></ul>
+<ul><li><strong>沿用上次</strong>：把这一科上一次的作业整组复制过来，日期按天顺延。适合每天格式固定的作业。</li><li><strong>模板</strong>：列表右上角「模板」可以把当前整组作业存成模板；下次「套用」会整组铺上，并把截止日期改成当前查看日期。</li><li>模板可以删除；同一科目可以保存多份模板。</li></ul>
 <h3 id="610-数量上限"><a class="anchor" href="#610-数量上限" aria-label="锚点">#</a>6.10 数量上限</h3>
 <div class="table-wrap"><table><thead><tr><th>项目</th><th>上限</th></tr></thead><tbody><tr><td>单个类别的预设块</td><td>100</td></tr><tr><td>范围前缀</td><td>50</td></tr><tr><td>单条作业的积木数</td><td>50</td></tr><tr><td>直接写字数</td><td>500</td></tr><tr><td>自定义类别</td><td>20</td></tr><tr><td>自定义科目</td><td>15</td></tr><tr><td>类型 / 处置</td><td>固定预设，不能增删</td></tr><tr><td>单条通知</td><td>120 字</td></tr></tbody></table></div>
 <p>达到上限时程序会提示，不会写坏数据。</p>
@@ -377,7 +377,7 @@ li { margin: .35em 0; }
 <p>点右上角「导出图片」可以生成统计图；点「导出 CSV」：</p>
 <ul><li>导出当前统计范围内的作业。</li><li>字段：日期、科目、作业、类型、处置、截止、时点、用时。</li><li>文件存到 <code>exports\</code>，并自动打开文件夹。</li><li>使用 UTF-8 BOM，Excel 打开不会乱码。</li></ul>
 <h3 id="104-其他导出"><a class="anchor" href="#104-其他导出" aria-label="锚点">#</a>10.4 其他导出</h3>
-<ul><li>首页「导出」：图片 / HTML / 文字。</li><li>设置 → 数据 →「复制今天的作业」：把当天作业拼成可发群的文字。</li><li>设置 → 数据 →「导出备份」：生成 JSON 备份。</li><li>设置 → 数据 →「导出数据包」：生成 ZIP，适合换电脑。</li></ul>
+<ul><li>首页「导出」：图片 / HTML / 文字。</li><li>设置 → 数据 →「恢复备份」：从最近 5 份 JSON 备份中选择恢复。</li><li>设置 → 数据 →「导出备份」：生成 JSON 备份。</li><li>设置 → 数据 →「导出数据包」：生成 ZIP，适合换电脑。</li></ul>
 <hr>
 <h2 id="11-设置详解"><a class="anchor" href="#11-设置详解" aria-label="锚点">#</a>11. 设置详解</h2>
 <p><img loading="lazy" src="images/settings-look.webp" alt="设置页"></p>
@@ -390,7 +390,7 @@ li { margin: .35em 0; }
 <h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
 <ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
 <h3 id="113-编辑器"><a class="anchor" href="#113-编辑器" aria-label="锚点">#</a>11.3 编辑器</h3>
-<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>条目列表</strong>：超过 10 / 20 / 30 条时折叠，或选择不折叠。</li><li><strong>每周模板</strong>：当天第一次打开科目时，是否提示套用每周模板。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
+<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
 <h3 id="114-展示页"><a class="anchor" href="#114-展示页" aria-label="锚点">#</a>11.4 展示页</h3>
 <p><img loading="lazy" src="images/settings-board.webp" alt="展示页设置"></p>
 <p><em>设置 → 展示页：字号、背景、轮播、排布、PIN 与科目管理。</em></p>
@@ -400,7 +400,7 @@ li { margin: .35em 0; }
 <h3 id="116-数据"><a class="anchor" href="#116-数据" aria-label="锚点">#</a>11.6 数据</h3>
 <p><img loading="lazy" src="images/settings-data.webp" alt="数据设置"></p>
 <p><em>设置 → 数据：概况、目录、快照、迁移与清理。</em></p>
-<ul><li><strong>数据概况</strong>：天数、占用空间、快照数量。</li><li><strong>本机数据</strong>：显示数据目录，点「打开文件夹」直接打开。</li><li><strong>历史快照</strong>：每天首次改动前留一份；保留 7 / 14 / 30 天；最多列出 7 份，可点「恢复」。</li><li><strong>数据迁移</strong>：导出 ZIP、从 ZIP 恢复。</li><li><strong>导出备份</strong>：生成 JSON 备份到 <code>backups\</code>。</li><li><strong>复制今天的作业</strong>：把当天作业复制成纯文本，方便发群。</li><li><strong>清空今天的作业</strong>：删除当天的科目作业和通知，历史记录不受影响；清空前会自动备份。</li><li><strong>清除全部数据</strong>：作业、通知、设置、快照和背景图一起清除；清空前会自动备份，并重新加载程序。</li></ul>
+<ul><li><strong>数据概况</strong>：天数、占用空间、快照数量。</li><li><strong>本机数据</strong>：显示数据目录，点「打开文件夹」直接打开。</li><li><strong>历史快照</strong>：每天首次改动前留一份；保留 7 / 14 / 30 天；最多列出 7 份，可点「恢复」。</li><li><strong>数据迁移</strong>：导出 ZIP、从 ZIP 恢复。</li><li><strong>导出备份</strong>：生成 JSON 备份到 <code>backups\</code>。</li><li><strong>恢复备份</strong>：列出最近 5 份 JSON 备份，可一键恢复；当前数据会先自动备份。</li><li><strong>清空今天的作业</strong>：删除当天的科目作业和通知，历史记录不受影响；清空前会自动备份。</li><li><strong>清除全部数据</strong>：作业、通知、设置、快照和背景图一起清除；清空前会自动备份，并重新加载程序。</li></ul>
 <h3 id="117-关于"><a class="anchor" href="#117-关于" aria-label="锚点">#</a>11.7 关于</h3>
 <ul><li>显示版本、作者头像、项目说明、MIT 开源协议和 GitHub 仓库入口。</li><li><strong>自动检测更新</strong>：默认开启，启动 3 秒后检查一次；发现新版本会在右上角弹出通知卡。</li><li><strong>检测更新</strong>：手动检查；只提示并打开 Release 页面，不会自动下载或安装。</li><li><strong>快捷键开关</strong>：<code>Ctrl+Alt+H</code> 默认开启；关闭后立即失效，重启也不再注册。</li></ul>
 <hr>
@@ -416,9 +416,9 @@ li { margin: .35em 0; }
 <h3 id="122-三种备份方式"><a class="anchor" href="#122-三种备份方式" aria-label="锚点">#</a>12.2 三种备份方式</h3>
 <div class="table-wrap"><table><thead><tr><th>方式</th><th>操作</th><th>适合</th></tr></thead><tbody><tr><td>复制数据目录</td><td>直接复制整个 <code>top.danevan.hwb</code> 文件夹</td><td>最稳妥，换电脑直接放回同一位置</td></tr><tr><td>导出备份</td><td>设置 → 数据 → 导出备份</td><td>生成单个 JSON，便于存档</td></tr><tr><td>导出数据包</td><td>设置 → 数据 → 导出 ZIP</td><td>连同背景图等一起迁移</td></tr></tbody></table></div>
 <h3 id="123-恢复"><a class="anchor" href="#123-恢复" aria-label="锚点">#</a>12.3 恢复</h3>
-<ul><li><strong>恢复快照</strong>：设置 → 数据 → 历史快照 → 恢复。恢复前会先备份当前状态。</li><li><strong>从数据包恢复</strong>：设置 → 数据 → 从数据包恢复。程序会校验数据版本，版本不符会拒绝导入。</li><li><strong>手动恢复</strong>：关闭程序后，把备份的数据目录放回 <code>%APPDATA%\top.danevan.hwb\</code>。</li></ul>
+<ul><li><strong>恢复快照</strong>：设置 → 数据 → 历史快照 → 恢复。恢复前会先备份当前状态。</li><li><strong>恢复备份</strong>：设置 → 数据 → 恢复备份，列出最近 5 份 JSON；恢复前自动备份当前状态。</li><li><strong>从数据包恢复</strong>：设置 → 数据 → 从数据包恢复。程序会校验数据版本，版本不符会拒绝导入。</li><li><strong>手动恢复</strong>：关闭程序后，把备份的数据目录放回 <code>%APPDATA%\top.danevan.hwb\</code>。</li></ul>
 <h3 id="124-数据保留与兼容"><a class="anchor" href="#124-数据保留与兼容" aria-label="锚点">#</a>12.4 数据保留与兼容</h3>
-<ul><li>作业记录保留近 <strong>60 天</strong>。</li><li>快照保留 <strong>7 / 14 / 30 天</strong>，默认 30 天。</li><li>设置、词表和科目保存在 <code>app.json</code>。</li><li>程序只读取当前数据格式版本；版本不符时按全新数据处理，不做自动转换。跨大版本升级前请先导出备份。</li></ul>
+<ul><li>作业记录保留近 <strong>60 天</strong>。</li><li>快照保留 <strong>7 / 14 / 30 天</strong>，默认 30 天；<code>backups\</code> 里的 JSON 备份不自动清理。</li><li>设置、词表和科目保存在 <code>app.json</code>。</li><li>程序只读取当前数据格式版本；版本不符时按全新数据处理，不做自动转换。跨大版本升级前请先导出备份。</li></ul>
 <hr>
 <h2 id="13-常见问题"><a class="anchor" href="#13-常见问题" aria-label="锚点">#</a>13. 常见问题</h2>
 <p><strong>第一次打开提示「Windows 已保护你的电脑」</strong> 安装包未签名，这是 SmartScreen 的常规拦截。点「更多信息」→「仍要运行」；学校可让管理员加白名单。</p>
