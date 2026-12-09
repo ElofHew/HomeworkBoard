@@ -35,9 +35,9 @@ export function drawDay(date) {
       ctx.font = font(26);
       const lines = wrap(ctx, text, maxText);
       rows.push({ kind: 'item', text, lines });
-      h += lines.length * 38 + 6;
+      h += lines.length * 38 + 34;
     }
-    h += 18;
+    h += 30;
   }
   h += PAD + (subs.length ? 0 : 80);
 
@@ -90,10 +90,10 @@ export function drawDay(date) {
       ].filter(Boolean);
       ctx.fillStyle = cssVar('--text-3');
       ctx.font = font(20);
-      ctx.fillText(tags.join(' · '), PAD + 30, y - 4);
-      y += 14;
+      ctx.fillText(tags.join(' · '), PAD + 30, y + 2);
+      y += 30;
     }
-    y += 10;
+    y += 26;
   }
 
   const name = `homework-${date}.png`;
@@ -172,7 +172,7 @@ export function drawStats({ title = '作业统计', subtitle = '', cards = [], r
   const h = top + 96 + 92 + rows.length * rowH + PAD + 24;
 
   canvas.width = W * 2;
-  canvas.height = Math.max(500, h) * 2;
+  canvas.height = Math.max(420, h) * 2;
   ctx.scale(2, 2);
   ctx.fillStyle = cssVar('--bg');
   ctx.fillRect(0, 0, W, canvas.height / 2);
@@ -222,6 +222,7 @@ export function drawStats({ title = '作业统计', subtitle = '', cards = [], r
     ctx.fillStyle = cssVar('--text-3');
     ctx.font = font(21);
     ctx.fillText(String(r.text || r.value), barX + barW + 16, y + 4);
+    y += rowH;
   });
 
   const name = `stats-${subtitle.replace(/[^\d-]/g, '') || 'export'}.png`;
