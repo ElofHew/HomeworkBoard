@@ -161,3 +161,69 @@ function escHtml(v) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+/** 统计页导出：概览卡 + 各科累计条形图，发家长群用 */
+export function drawStats({ title = '作业统计', subtitle = '', cards = [], rows = [] }) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const font = (size, weight = 400) => `${weight} ${size}px "Microsoft YaHei", system-ui, sans-serif`;
+  const top = PAD;
+  const rowH = 44;
+  const h = top + 96 + 92 + rows.length * rowH + PAD + 24;
+
+  canvas.width = W * 2;
+  canvas.height = Math.max(500, h) * 2;
+  ctx.scale(2, 2);
+  ctx.fillStyle = cssVar('--bg');
+  ctx.fillRect(0, 0, W, canvas.height / 2);
+  ctx.textBaseline = 'top';
+
+  let y = top;
+  ctx.fillStyle = cssVar('--text');
+  ctx.font = font(44, 600);
+  ctx.fillText(title, PAD, y);
+  ctx.fillStyle = cssVar('--text-3');
+  ctx.font = font(24);
+  ctx.fillText(subtitle, PAD, y + 56);
+  y += 112;
+
+  const gap = 16;
+  const cw = (W - PAD * 2 - gap * 3) / 4;
+  cards.slice(0, 4).forEach((c, i) => {
+    const x = PAD + i * (cw + gap);
+    ctx.fillStyle = cssVar('--surface');
+    ctx.beginPath();
+    ctx.roundRect(x, y, cw, 78, 14);
+    ctx.fill();
+    ctx.fillStyle = cssVar('--text');
+    ctx.font = font(34, 600);
+    ctx.fillText(String(c.value), x + 18, y + 12);
+    ctx.fillStyle = cssVar('--text-3');
+    ctx.font = font(20);
+    ctx.fillText(String(c.label), x + 18, y + 50);
+  });
+  y += 108;
+
+  const max = Math.max(1, ...rows.map((r) => Number(r.value) || 0));
+  rows.forEach((r) => {
+    ctx.fillStyle = cssVar('--text');
+    ctx.font = font(25);
+    ctx.fillText(String(r.name), PAD, y + 2);
+    const barX = PAD + 150;
+    const barW = W - PAD * 2 - 150 - 120;
+    ctx.fillStyle = cssVar('--surface-3');
+    ctx.beginPath();
+    ctx.roundRect(barX, y + 7, barW, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = cssVar('--accent');
+    ctx.beginPath();
+    ctx.roundRect(barX, y + 7, Math.max(2, (barW * (Number(r.value) || 0)) / max), 18, 9);
+    ctx.fill();
+    ctx.fillStyle = cssVar('--text-3');
+    ctx.font = font(21);
+    ctx.fillText(String(r.text || r.value), barX + barW + 16, y + 4);
+  });
+
+  const name = `stats-${subtitle.replace(/[^\d-]/g, '') || 'export'}.png`;
+  return { name, blob: dataURLToBytes(canvas.toDataURL('image/png')) };
+}

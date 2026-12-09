@@ -2,7 +2,8 @@ import { load, applyTheme, setViewDate, viewDate } from './state.js';
 import { todayStr } from './util.js';
 import { maybeShowWelcome } from './help.js';
 import { startAutoCheck } from './update.js';
-import { init as initStorage, flush } from './storage.js';
+import { init as initStorage, getLoadIssue, openDataDir, flush } from './storage.js';
+import { confirmDialog } from './ui.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
 import * as display from './views/display.js';
@@ -172,8 +173,22 @@ window.addEventListener('hashchange', () => {
   load();
   applyTheme();
   render();
-  // 迎新说明放在首屏之后，避免和渲染抢时间
-  maybeShowWelcome();
+  const issue = getLoadIssue();
+  if (issue) {
+    // 数据文件还在，只是格式不对；先说明情况，再给一个打开数据目录的入口
+    const what = issue.kind === 'schema' ? '数据格式不匹配' : '数据文件读取失败';
+    setTimeout(() => {
+      confirmDialog({
+        title: what,
+        message: '原文件已保留在数据目录，程序现在使用默认设置。可以先打开数据目录查看或备份。',
+        okText: '打开数据目录',
+        cancelText: '先看看',
+      }).then((ok) => { if (ok) openDataDir(); });
+    }, 500);
+  } else {
+    // 迎新说明放在首屏之后，避免和渲染抢时间
+    maybeShowWelcome();
+  }
   // 启动后延迟几秒查一次更新，别和首屏抢时间
   startAutoCheck();
 })();

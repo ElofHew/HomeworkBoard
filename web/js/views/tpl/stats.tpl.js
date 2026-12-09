@@ -13,6 +13,7 @@ export function statsTpl(p) {
         <span class="toolbar-label">排序</span>
         <div class="seg" data-seg="sort">${p.sortSeg}</div>
         <span class="bar-spacer"></span>
+        <button class="btn small with-ico" data-act="png">${p.icon('image', '1em')}<span>导出图片</span></button>
         <button class="btn small with-ico" data-act="csv">${p.icon('download', '1em')}<span>导出 CSV</span></button>
       </div>
       <div id="stats-body">${p.body}</div>

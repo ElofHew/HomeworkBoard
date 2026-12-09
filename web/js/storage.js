@@ -18,6 +18,7 @@ let lastDays = new Map();
 /** 改动过的日期；落盘时只 stringify / 写入这些天 */
 let dirtyDays = new Set();
 let retryDelay = 1000;
+let loadIssue = null;
 
 /** 标记某一天的作业 / 通知有改动 */
 export function markDay(date) {
@@ -45,15 +46,23 @@ function seedLast(obj) {
 
 /** 启动时调用一次，把数据读进内存 */
 export async function init() {
+  loadIssue = null;
   try {
-    const raw = await core.invoke('load_state');
+    const res = await core.invoke('load_state');
+    const raw = res && typeof res === 'object' ? res.state : res;
+    loadIssue = (res && typeof res === 'object' ? res.issue : null) || null;
     cache = raw ? JSON.parse(raw) : null;
     if (cache) seedLast(cache);
   } catch (e) {
     console.warn('读取数据文件失败', e);
     cache = null;
+    loadIssue = { kind: 'read', file: 'app.json', detail: String(e?.message || e) };
   }
   return cache;
+}
+
+export function getLoadIssue() {
+  return loadIssue;
 }
 
 export function read() {
@@ -192,7 +201,10 @@ export async function savePng(name, bytes) {
 }
 
 export async function saveExport(name, content) {
-  try { return await core.invoke('save_export', { name, content }); } catch { return ''; }
+  try {
+    const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+    return await core.invoke('save_export', { name, content: Array.from(bytes) });
+  } catch { return ''; }
 }
 
 export async function openExports() {

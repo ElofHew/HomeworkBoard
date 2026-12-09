@@ -6,11 +6,13 @@ import { footHTML, pickDay } from './foot.js';
 import { icon } from '../icons.js';
 import { saveExport, openExports } from '../storage.js';
 import { toast } from '../ui.js';
+import { drawStats } from '../export-image.js';
 
 /** 统计页的临时状态：切页面会重置，回到默认 */
 let range = 'week';
 let sortBy = 'mins';
 let lastRoot = null;
+let lastStats = null;
 
 const RANGES = [
   ['today', '今天'],
@@ -138,6 +140,22 @@ export function render(root) {
       </div>`;
   }).join('');
 
+  lastStats = {
+    title: '作业统计',
+    subtitle: `${dateLabel(days[0])} — ${dateLabel(days[days.length - 1])}`,
+    cards: [
+      { value: totalItems, label: '项作业' },
+      { value: estimateOn() ? totalMins : '—', label: estimateOn() ? '分钟总计' : '用时已关闭' },
+      { value: Math.round(totalItems / Math.max(1, days.length)), label: '项 / 天' },
+      { value: totalSubmit, label: '项要上交' },
+    ],
+    rows: list.map(({ s, st }) => ({
+      name: s.name,
+      value: sortBy === 'mins' ? st.m : st.n,
+      text: `${st.n} 项${st.m ? ` · ${st.m} 分` : ''}`,
+    })),
+  };
+
   const cards = `
       <div class="stat-card"><b>${totalItems}</b><span>项作业</span></div>
       <div class="stat-card"><b>${estimateOn() ? totalMins : '—'}</b><span>${estimateOn() ? '分钟总计' : '用时已关闭'}</span></div>
@@ -181,6 +199,17 @@ function refreshBody() {
 }
 
 export function onClick(e) {
+  const png = e.target.closest('[data-act="png"]');
+  if (png) {
+    if (!lastStats) return;
+    const { name, blob } = drawStats(lastStats);
+    saveExport(name, blob).then((p) => {
+      if (!p) { toast('导出失败'); return; }
+      openExports();
+      toast('统计图已导出，正在打开文件夹');
+    });
+    return;
+  }
   const csv = e.target.closest('[data-act="csv"]');
   if (csv) {
     const days = daysOf(range, todayStr());

@@ -260,7 +260,7 @@ fn assemble(dir: &Path) -> serde_json::Value {
 }
 
 #[tauri::command]
-fn load_state(app: AppHandle) -> Result<Option<String>, String> {
+fn load_state(app: AppHandle) -> Result<serde_json::Value, String> {
     let dir = data_dir(&app)?;
     fs::create_dir_all(dir.join("days")).map_err(|e| e.to_string())?;
 
@@ -273,16 +273,37 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
         // 没有设置文件时按默认关闭处理：不继承旧安装或异常退出留下的自启项
         let _ = app.autolaunch().disable();
         if !has_days {
-            return Ok(None);
+            return Ok(serde_json::json!({ "state": null, "issue": null }));
         }
     }
-    // 版本对不上就当全新开始，不做任何转换
-    if let Some(v) = read_json(&app_json) {
-        if v.get("schema").and_then(|x| x.as_u64()) != Some(SCHEMA) {
-            return Ok(None);
+
+    // 文件存在但读不出 / schema 不符：不要让前端当成“全新安装”静默吞掉
+    if app_json.exists() {
+        let issue = match fs::read_to_string(&app_json) {
+            Err(e) => Some(serde_json::json!({ "kind": "read", "file": "app.json", "detail": e.to_string() })),
+            Ok(text) if text.trim().is_empty() => Some(serde_json::json!({ "kind": "parse", "file": "app.json", "detail": "文件为空" })),
+            Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
+                Err(e) => Some(serde_json::json!({ "kind": "parse", "file": "app.json", "detail": e.to_string() })),
+                Ok(v) => {
+                    let got = v.get("schema").and_then(|x| x.as_u64());
+                    if got != Some(SCHEMA) {
+                        Some(serde_json::json!({
+                            "kind": "schema",
+                            "file": "app.json",
+                            "detail": format!("schema {} != {}", got.map(|x| x.to_string()).unwrap_or_else(|| "缺失".into()), SCHEMA),
+                        }))
+                    } else {
+                        None
+                    }
+                }
+            },
+        };
+        if let Some(issue) = issue {
+            return Ok(serde_json::json!({ "state": null, "issue": issue }));
         }
     }
-    Ok(Some(assemble(&dir).to_string()))
+
+    Ok(serde_json::json!({ "state": assemble(&dir).to_string(), "issue": null }))
 }
 
 #[tauri::command]
@@ -697,7 +718,7 @@ fn load_background(app: AppHandle, name: String) -> Result<String, String> {
 
 /// 写一个导出文件（HTML 之类）到 exports/ 并返回路径
 #[tauri::command]
-fn save_export(app: AppHandle, name: String, content: String) -> Result<String, String> {
+fn save_export(app: AppHandle, name: String, content: Vec<u8>) -> Result<String, String> {
     let out = data_dir(&app)?.join("exports");
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let safe: String = name
@@ -708,7 +729,7 @@ fn save_export(app: AppHandle, name: String, content: String) -> Result<String, 
         return Err("文件名不对".into());
     }
     let path = out.join(safe);
-    fs::write(&path, content.as_bytes()).map_err(|e| e.to_string())?;
+    fs::write(&path, &content).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
 }
 
