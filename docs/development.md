@@ -234,16 +234,16 @@ Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
 
 ## 测试
 
-仓库里没有提交测试代码（`.workbuddy/` 整个不进仓库），本地这套脚本在 `.workbuddy/test/`：
+- Rust 侧有单元测试（数据包的导入/校验/打包）：`cargo test --manifest-path src/Cargo.toml`。
+- `.workbuddy/` 整个不进仓库，本地脚本在 `.workbuddy/scripts/`：
+  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置七个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。默认会备份 `app.json`/`days`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
+    ```bash
+    HW_DATA_DIR=/tmp/hwb-test-data node .workbuddy/scripts/check-run-tests.mjs --exe target/release/homework-board.exe
+    ```
+  - `manual-test.md`：安装包、原生对话框、托盘、热键、自启、全屏、防息屏这些**自动化测不到**的，按那份清单手工过。
+  - `check-modules.mjs` / `check-imports.mjs`：拆模块后的两道保险——前者把模块在 Node 里 stub 掉 `window`/`document` 后全部 import 一遍并跑几个纯函数（查漏导出、循环依赖），后者静态扫出「用了某个名字却没导入」的地方。**拆完模块先跑这两个，再开浏览器。**
 
-- `run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置七个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库（含编辑态遮罩）、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。跑之前会自动备份 `config/days/snapshots`，跑完还原。
-  ```bash
-  node .workbuddy/test/run-tests.mjs --exe target/release/homework-board.exe
-  ```
-- `manual-test.md`：安装包、原生对话框、托盘、热键、自启、全屏、防息屏这些**自动化测不到**的，按那份清单手工过。
-- `check-modules.mjs` / `check-imports.mjs`：拆模块后的两道保险——前者把模块在 Node 里 stub 掉 `window`/`document` 后全部 import 一遍并跑几个纯函数（查漏导出、循环依赖），后者静态扫出「用了某个名字却没导入」的地方。**拆完模块先跑这两个，再开浏览器。**
-
-新增功能时，优先往 `run-tests.mjs` 里补一条断言，别只靠肉眼点。
+新增功能时，优先往 `check-run-tests.mjs` 里补一条断言，别只靠肉眼点。
 
 ## 发版
 
