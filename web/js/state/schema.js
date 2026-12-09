@@ -37,6 +37,8 @@ function defaultEditor() {
     // 块以字母/数字开头时，前面补一个空格；spaceScope 决定只管范围块还是所有块
     spaceLatin: true,
     spaceScope: 'range',
+    listFold: 10,
+    weeklyPrompt: true,
   };
 }
 
@@ -55,14 +57,14 @@ export function defaults() {
         motion: true,
         glass: { on: false, blur: 14, alpha: 0.62 },
       },
-      display: { scale: 1, showMinutes: true, showToday: true, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
+      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       background: { kind: 'color', color: '', image: '', fit: 'cover' },
       templates: [],
       noticeTemplates: clone(DEFAULT_NOTICE_TEMPLATES),
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       themeOverride: null,
-      notice: { pos: 'top', scale: 1, bg: '' },
+      notice: { pos: 'top', scale: 1, bg: '', fold: false },
       update: { auto: true, lastCheck: 0 },
       snapshotKeep: 30,
     },

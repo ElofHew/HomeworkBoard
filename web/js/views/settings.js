@@ -347,6 +347,20 @@ function editorSection() {
     ${group('类型', '', typeEditor())}
     ${group('处置', '', markEditor())}
     ${group('用时估算', '', minuteEditor())}
+    ${group('条目列表', '', `
+      <div class="erow pfx">
+        <span class="elabel">折叠</span>
+        <div class="seg">
+          ${[[0, '不折叠'], [10, '10 条'], [20, '20 条'], [30, '30 条']].map(([v, n]) =>
+    `<button data-list-fold="${v}" class="${Number(editor().listFold) === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+        <span class="dim">超过后显示「展开全部」</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">每周模板</span>
+        <button class="switch ${editor().weeklyPrompt === false ? '' : 'on'}" id="weekly-prompt"></button>
+        <span class="dim">当天第一次打开科目时提示套用</span>
+      </div>`)}
     ${group('句子拼接', '', `
       <div class="setting">
         <div class="setting-main">
@@ -411,6 +425,16 @@ function boardSection() {
         <span class="elabel">今日必交</span>
         <button class="switch ${d.showToday === false ? '' : 'on'}" data-disp-toggle="showToday"></button>
         <span class="dim">展示页顶部横幅</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">跨天作业</span>
+        <button class="switch ${d.showCrossDay === false ? '' : 'on'}" data-disp-toggle="showCrossDay"></button>
+        <span class="dim">显示之前布置、今天要交的作业</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">只看未交</span>
+        <button class="switch ${d.onlyUndone ? 'on' : ''}" data-disp-toggle="onlyUndone"></button>
+        <span class="dim">隐藏展示页里已勾选的条目</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">轮播</span>
@@ -486,6 +510,12 @@ function noticeSection() {
       <div class="erow pfx">
         <input type="color" class="ecolor" data-notice="bg" value="${esc(n.bg || '#E6F1FB')}">
         <button class="btn small" data-act="notice-bg-reset">用主题色</button>
+      </div>`)}
+    ${group('多条通知', '', `
+      <div class="erow pfx">
+        <span class="elabel">折叠</span>
+        <button class="switch ${n.fold ? 'on' : ''}" id="notice-fold"></button>
+        <span class="dim">超过 1 条时只显示一条，可点「还有 N 条」切换</span>
       </div>`)}
     ${group('预设管理', '与通知页共用', `
       <div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`)}`;
@@ -1579,6 +1609,23 @@ export function onClick(e) {
     return;
   }
 
+  const weeklyBtn = e.target.closest('#weekly-prompt');
+  if (weeklyBtn) {
+    const on = !weeklyBtn.classList.contains('on');
+    editor().weeklyPrompt = on;
+    weeklyBtn.classList.toggle('on', on);
+    save();
+    return;
+  }
+
+  const foldBtn = e.target.closest('[data-list-fold]');
+  if (foldBtn) {
+    editor().listFold = Number(foldBtn.dataset.listFold) || 0;
+    rootEl.querySelectorAll('[data-list-fold]').forEach((b) => b.classList.toggle('on', b === foldBtn));
+    save();
+    return;
+  }
+
   const halfBtn = e.target.closest('[data-half]');
   if (halfBtn) {
     const v = Number(halfBtn.dataset.half) || 0;
@@ -1586,6 +1633,15 @@ export function onClick(e) {
     applyUi();
     save();
     rootEl.querySelectorAll('[data-half]').forEach((b) => b.classList.toggle('on', b === halfBtn));
+    return;
+  }
+
+  const noticeFold = e.target.closest('#notice-fold');
+  if (noticeFold) {
+    const on = !noticeFold.classList.contains('on');
+    state().settings.notice.fold = on;
+    noticeFold.classList.toggle('on', on);
+    save();
     return;
   }
 
@@ -1829,10 +1885,20 @@ export function onClick(e) {
       danger: true,
     }).then((ok) => {
       if (!ok) return;
+      const backup = state().days[today()];
+      if (!backup) { toast('今天没有可清空的内容'); return; }
       delete state().days[today()];
       markDay(today());
       save();
-      toast('已清空今天');
+      toast('已清空今天的作业和通知', {
+        label: '撤销',
+        onClick: () => {
+          state().days[today()] = backup;
+          markDay(today());
+          save();
+          toast('已恢复');
+        },
+      });
     });
   }
 }
