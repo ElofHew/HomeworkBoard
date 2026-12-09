@@ -75,6 +75,7 @@ export function load() {
   delete S.settings.glass;
   delete S.settings.motion;
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  S.settings.display.crossDayCutoff = { ...d.settings.display.crossDayCutoff, ...(S.settings.display.crossDayCutoff || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };

@@ -57,7 +57,7 @@ export function defaults() {
         motion: true,
         glass: { on: false, blur: 14, alpha: 0.62 },
       },
-      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
+      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, crossDayCutoff: { '': '07:00', '课前': '07:00', '早晨': '08:00', '上午': '12:00', '中午': '14:00', '下午': '18:00', '傍晚': '19:00', '晚上': '22:00' }, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       background: { kind: 'color', color: '', image: '', fit: 'cover' },
       templates: [],
@@ -89,12 +89,15 @@ export function normalizeEditor(src) {
       }))
     : DEFAULT_CATS.map((c) => ({ ...c, color: DEFAULT_CAT_COLORS[c.id] || 'custom', items: clone(editorItems(c.id)) }));
 
-  for (const key of ['prefixes', 'types', 'marks']) {
+  for (const key of ['prefixes']) {
     if (!Array.isArray(src[key])) continue;
     out[key] = src[key]
       .filter((x) => x && typeof x === 'object' && x.id)
       .map((x) => ({ ...x, id: String(x.id), name: String(x.name || x.id || '') }));
   }
+  // 类型与处置只保留内置预设：不再允许自定义增删改
+  out.types = clone(DEFAULT_TYPES);
+  out.marks = clone(DEFAULT_MARKS);
   out.colors = { ...d.colors, ...(src.colors || {}) };
   const m = src.minutes || {};
   out.minutes = {

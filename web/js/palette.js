@@ -36,6 +36,7 @@ export const DEFAULT_TYPES = [
   { id: 'recite',   name: '读背', short: '读' },
   { id: 'preview',  name: '自学', short: '自' },
   { id: 'organize', name: '整理', short: '整' },
+  { id: 'other',    name: '其他', short: '他' },
 ];
 
 /** 处置：可并列多个，都不勾就是「无」 */
@@ -43,6 +44,7 @@ export const DEFAULT_MARKS = [
   { id: 'submit',    name: '上交' },
   { id: 'selfcheck', name: '自纠' },
   { id: 'check',     name: '检查' },
+  { id: 'mutual',    name: '互批' },
 ];
 
 /* ---------- 自带的积木类别与预设块 ---------- */
@@ -101,7 +103,7 @@ export const DEFAULT_COLORS = {
 
 /** 用时估算：类型基础分钟 + 每字分钟，按 step 取整，上限 max */
 export const DEFAULT_MINUTES = {
-  base: { written: 8, recite: 12, preview: 8, organize: 5 },
+  base: { written: 8, recite: 12, preview: 8, organize: 5, other: 8 },
   perChar: 0.45,
   step: 5,
   max: 90,

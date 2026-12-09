@@ -60,16 +60,6 @@ function mountAvatar() {
 
 let rootEl = null;
 let section = 'look';
-const expandedLists = new Set();
-
-/** 设置页里的长列表：默认只露前几条，展开后由 render 重画 */
-function foldRows(key, rows, limit = 6) {
-  if (rows.length <= limit) return rows.join('');
-  if (expandedLists.has(key)) {
-    return `${rows.join('')}<button class="btn small list-more" data-expand-list="${key}">收起</button>`;
-  }
-  return `${rows.slice(0, limit).join('')}<button class="btn small list-more" data-expand-list="${key}">展开全部 ${rows.length} 条</button>`;
-}
 let pinVisible = false;
 
 /* ---------- 小组件 ---------- */
@@ -88,14 +78,9 @@ function chipListEditor(key, list) {
       <button class="etag-txt" ${fixed ? 'data-fixed="1" title="内置块，不能改"' : `data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字"`}>${esc(v)}</button>
       ${fixed ? '' : `<button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>`}
     </span>`;
-  });
-  const folded = list.length > 8 && !expandedLists.has(`chips:${key}`);
-  const shown = folded ? tags.slice(0, 8).join('') : tags.join('');
-  const more = list.length > 8
-    ? `<button class="btn small list-more" data-expand-list="chips:${key}">${folded ? `展开全部 ${list.length} 条` : '收起'}</button>`
-    : '';
+  }).join('');
   return `<div id="ed-${key}">
-      <div class="etags">${shown}</div>${more}
+      <div class="etags">${tags}</div>
       <div class="erow add">
         <input class="einput eadd" id="add-${key}" placeholder="加一块">
         <button class="btn small" data-add-list="${key}">添加</button>
@@ -113,7 +98,7 @@ function prefixEditor() {
         ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
       ${isBuiltinItem('prefixes', p.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>`}
     </div>`);
-  return `<div class="elist" id="ed-prefixes">${foldRows('prefixes', rows)}
+  return `<div class="elist" id="ed-prefixes">${rows}
     <div class="erow add">
       <button class="btn small" data-add-list="prefixes">添加范围</button>
       <span class="dim">如「第」+ 45-60 +「张」</span>
@@ -122,29 +107,21 @@ function prefixEditor() {
 }
 
 function typeEditor() {
-  const rows = editor().types.map((t, i) => `<div class="erow pfx">
-      <input class="einput w-name" data-type-idx="${i}" data-field="name" value="${esc(t.name)}" placeholder="类型名"
-        ${isBuiltinItem('types', t.id) ? 'readonly title="内置类型，不能改名"' : ''}>
-      <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字"
-        ${isBuiltinItem('types', t.id) ? 'readonly' : ''}>
-      ${isBuiltinItem('types', t.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>`}
-    </div>`);
-  return `<div class="elist" id="ed-types">${foldRows('types', rows)}
-    <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
-    </div>
-  </div>`;
+  const rows = editor().types.map((t) => `<div class="erow pfx">
+      <span class="elabel" style="min-width:4em">${esc(t.name)}</span>
+      <span class="dim">单字标记：${esc(t.short)}</span>
+      <span class="builtin-tag" style="margin-left:auto">预设</span>
+    </div>`).join('');
+  return `<div class="elist" id="ed-types">${rows}</div>`;
 }
 
 function markEditor() {
-  const rows = editor().marks.map((m, i) => `<div class="erow pfx">
-      <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名"
-        ${isBuiltinItem('marks', m.id) ? 'readonly title="内置处置，不能改名"' : ''}>
-      ${isBuiltinItem('marks', m.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>`}
-    </div>`);
-  return `<div class="elist" id="ed-marks">${foldRows('marks', rows)}
-    <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
-    <span class="dim">不勾＝无</span></div>
-  </div>`;
+  const rows = editor().marks.map((m) => `<div class="erow pfx">
+      <span class="elabel">${esc(m.name)}</span>
+      <span class="dim">可多选</span>
+      <span class="builtin-tag" style="margin-left:auto">预设</span>
+    </div>`).join('');
+  return `<div class="elist" id="ed-marks">${rows}</div>`;
 }
 
 function minuteEditor() {
@@ -203,7 +180,7 @@ function subjectRows() {
         ? '<span class="builtin-tag" title="内置项，只能停用不能删">内置</span>'
         : `<button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>`}
     </div>`);
-  return foldRows('subjects', rows);
+  return rows.join('');
 }
 
 /* ---------- 分区 ---------- */
@@ -475,6 +452,13 @@ function boardSection() {
         <button class="switch ${state().settings.display.showClock === false ? '' : 'on'}" id="clock-on"></button>
         <span class="dim">日期始终显示</span>
       </div>`)}
+    ${group('跨天过期', '只在指定时刻前显示', `
+      ${[['', '未确定'], ['课前', '课前'], ['早晨', '早晨'], ['上午', '上午'], ['中午', '中午'], ['下午', '下午'], ['傍晚', '傍晚'], ['晚上', '晚上']].map(([key, label]) =>
+    `<div class="erow pfx">
+       <span class="elabel">${label}</span>
+       <input type="time" class="einput w-name" data-cross-time="${key}" value="${esc((d.crossDayCutoff || {})[key] || '07:00')}">
+       <span class="dim">之后不再显示跨天作业</span>
+     </div>`).join('')}`)}
     ${group('排布方式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
@@ -559,7 +543,7 @@ function noticeTplRows() {
       <input class="einput" data-ntpl-idx="${i}" value="${esc(t)}">
       <button class="icon-btn" data-del-ntpl="${i}" title="删掉这条">×</button>
     </div>`);
-  return `${foldRows('noticeTemplates', rows)}
+  return `${rows.join('')}
     <div class="erow add">
       <input class="einput" id="new-ntpl" placeholder="加一条预设">
       <button class="btn small" data-add-ntpl>添加</button>
@@ -976,6 +960,13 @@ export function onInput(e) {
     return;
   }
 
+  if (d.crossTime !== undefined) {
+    if (!st.settings.display.crossDayCutoff) st.settings.display.crossDayCutoff = {};
+    st.settings.display.crossDayCutoff[d.crossTime] = el.value || '07:00';
+    save();
+    return;
+  }
+
   if (d.pfx !== undefined) {
     const p = eds.prefixes[Number(d.pfx)];
     if (p) p[d.field] = el.value;
@@ -1121,13 +1112,6 @@ function bindScalePointer() {
 /* ---------- 点击 ---------- */
 
 export function onClick(e) {
-  const expand = e.target.closest('[data-expand-list]');
-  if (expand) {
-    const key = expand.dataset.expandList;
-    if (expandedLists.has(key)) expandedLists.delete(key); else expandedLists.add(key);
-    render(rootEl);
-    return;
-  }
   const sec = e.target.closest('[data-sec]');
   if (sec) {
     section = sec.dataset.sec;
@@ -1724,7 +1708,8 @@ export function onClick(e) {
     const key = del.dataset.delList;
     const idx = Number(del.dataset.idx);
     const arr = listOf(key) || [];
-    if (key === 'prefixes' || key === 'types' || key === 'marks') {
+    if (key === 'types' || key === 'marks') { toast('类型和处置只能用预设'); return; }
+    if (key === 'prefixes') {
       if (isBuiltinItem(key, arr[idx]?.id)) { toast('内置项不能删'); return; }
     } else if (isBuiltinPreset(key, arr[idx])) {
       toast('内置块不能删');
@@ -1745,15 +1730,10 @@ export function onClick(e) {
   if (add) {
     const key = add.dataset.addList;
     const eds = editor();
+    if (key === 'types' || key === 'marks') { toast('类型和处置只能用预设'); return; }
     if (key === 'prefixes') {
       if (eds.prefixes.length >= LIMITS.presetRange) { toast(`范围最多 ${LIMITS.presetRange} 个`); return; }
       eds.prefixes.push({ id: uid(), label: '新范围', before: '第', after: '页' });
-    } else if (key === 'types') {
-      if (eds.types.length >= LIMITS.types) { toast(`类型最多 ${LIMITS.types} 个`); return; }
-      eds.types.push({ id: uid(), name: '新类型', short: '新' });
-    } else if (key === 'marks') {
-      if (eds.marks.length >= LIMITS.marks) { toast(`处置最多 ${LIMITS.marks} 个`); return; }
-      eds.marks.push({ id: uid(), name: '新处置' });
     } else {
       const input = rootEl.querySelector(`#add-${key}`);
       const v = (input?.value || '').trim();
