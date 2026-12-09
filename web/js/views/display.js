@@ -105,6 +105,16 @@ function slotWeight(slot) {
   return i < 0 ? SLOT_RANK.length : i;
 }
 
+/** 跨天作业在截止当天的指定时刻后不再显示；只对“今天”生效 */
+function crossDayExpired(it, today, cfg) {
+  if (it.due !== today || today !== todayStr()) return false;
+  const hhmm = cfg?.[it.slot || ''] || cfg?.[''] || '07:00';
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!m) return false;
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes() >= Number(m[1]) * 60 + Number(m[2]);
+}
+
 function cardHTML(subj, items, today, index = 0, carried = []) {
   const sorted = items.slice().sort((a, b) => {
     if (a.due !== b.due) return a.due < b.due ? -1 : 1;
@@ -183,7 +193,7 @@ export function render(root) {
   if (disp.showCrossDay !== false) {
     for (const rec of assignmentsPendingOn(today, 7)) {
       const list = carriedBy.get(rec.subjectId) || [];
-      list.push(...rec.items.filter(keep));
+      list.push(...rec.items.filter(keep).filter((it) => !crossDayExpired(it, today, disp.crossDayCutoff)));
       if (list.length) carriedBy.set(rec.subjectId, list);
     }
   }
