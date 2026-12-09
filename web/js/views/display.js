@@ -1,5 +1,5 @@
 import {
-  getDay, tonightItems, daySummary, state, setTheme, itemMarks, save, viewDate,
+  getDay, tonightItems, daySummary, assignmentsDueOn, state, setTheme, itemMarks, save, viewDate,
   getChecks, toggleCheck, applyDisplayBackground,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
@@ -25,6 +25,7 @@ let isFs = false;
 let dragAbort = null;
 let themeHandler = null;
 let tonightData = [];
+let noticeIndex = 0;
 /* 课堂勾选写在当天的 checks 里，重启后仍然在 */
 let renderDate = '';
 
@@ -103,7 +104,7 @@ function slotWeight(slot) {
   return i < 0 ? SLOT_RANK.length : i;
 }
 
-function cardHTML(subj, items, today, index = 0) {
+function cardHTML(subj, items, today, index = 0, carried = []) {
   const sorted = items.slice().sort((a, b) => {
     if (a.due !== b.due) return a.due < b.due ? -1 : 1;
     const sa = slotWeight(a.slot);
@@ -122,16 +123,23 @@ function cardHTML(subj, items, today, index = 0) {
     const cls = `due-sep${g.due === today ? ' today' : ''}${late ? ' late' : ''}`;
     return `<div class="${cls}">${esc(dueText(g.due, g.slot, today))}</div>${g.items.map((it) => itemLine(it, today)).join('')}`;
   }).join('');
+  const carriedBody = carried.length
+    ? `<div class="carried-block">
+         <div class="due-sep carried">之前布置 · 今天交</div>
+         ${carried.map((it) => itemLine(it, today)).join('')}
+       </div>`
+    : '';
 
-  const total = items.reduce((n, it) => n + (it.minutes ?? estimateMinutes(it.text, it.type)), 0);
+  const all = [...items, ...carried];
+  const total = all.reduce((n, it) => n + (it.minutes ?? estimateMinutes(it.text, it.type)), 0);
   const showMin = estimateOn() && state().settings.display.showMinutes;
 
   return `<article class="card" data-sid="${esc(subj.id)}" style="${cardVars(subj)}--i:${index}">
     <div class="card-head">
       <span class="card-name">${esc(subj.name)}</span>
-      <span class="card-count">${items.length} 项${showMin && total ? ` · 约 ${total} 分` : ''}</span>
+      <span class="card-count">${all.length} 项${showMin && total ? ` · 约 ${total} 分` : ''}</span>
     </div>
-    <div class="card-items">${body}</div>
+    <div class="card-items">${body}${carriedBody}</div>
   </article>`;
 }
 
@@ -155,13 +163,31 @@ export function render(root) {
   currentDate = today;
   const day = getDay(today);
   const sum = daySummary(today);
-  const tonight = tonightItems(today);
   const disp = state().settings.display;
+  const done = new Set(getChecks(today));
+  const keep = (it) => !disp.onlyUndone || !done.has(it.id);
+  const tonight = tonightItems(today).filter(keep);
 
+  // 前几天布置、今天截止的作业：单独挂在同一张科目卡片下方
+  const carriedBy = new Map();
+  if (disp.showCrossDay !== false) {
+    for (const rec of assignmentsDueOn(today, 7)) {
+      if (rec.date >= today) continue;
+      const list = carriedBy.get(rec.subjectId) || [];
+      list.push(...rec.items.filter(keep));
+      if (list.length) carriedBy.set(rec.subjectId, list);
+    }
+  }
   const base = enabledSubjects()
-    .map((subj) => ({ subj, a: day.subjects[subj.id] }))
-    .filter((x) => x.a && x.a.items.length);
+    .map((subj) => {
+      const a = day.subjects[subj.id];
+      return { subj, a: { ...(a || {}), items: a ? a.items.filter(keep) : [] } };
+    })
+    .filter((x) => x.a.items.length || carriedBy.has(x.subj.id));
   const subs = orderFor(base);
+  const carriedCount = [...carriedBy.values()].reduce((n, list) => n + list.length, 0);
+  const visibleCount = base.reduce((n, x) => n + x.a.items.length, 0);
+  const boardSum = { ...sum, subjects: subs.length, items: visibleCount + carriedCount, tonight: tonight.length };
 
   const n = subs.length;
   const cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : '';
@@ -178,11 +204,20 @@ export function render(root) {
   const notes = getNotices(today);
   const ncfg = state().settings.notice;
   const noteStyle = `${ncfg.bg ? `background:${esc(ncfg.bg)};color:${readableInk(ncfg.bg)};` : ''}font-size:calc(var(--dsp) * var(--dsp-scale, 1) * ${Number(ncfg.scale) || 1});`;
+  if (noticeIndex >= notes.length) noticeIndex = 0;
+  const folded = ncfg.fold && notes.length > 1;
+  const shownNote = notes[noticeIndex] || notes[0];
   const noticeHTML = (ncfg.pos !== 'none' && notes.length)
-    ? notes.map((nt) => `<div class="tonight notice-bar" style="${noteStyle}">
-         <span class="tonight-tag">通知</span>
-         <div class="tonight-list notice"><span class="tonight-item">${esc(nt.text)}</span></div>
-       </div>`).join('')
+    ? (folded
+      ? `<div class="tonight notice-bar" style="${noteStyle}">
+           <span class="tonight-tag">通知 ${noticeIndex + 1}/${notes.length}</span>
+           <div class="tonight-list notice"><span class="tonight-item">${esc(shownNote.text)}</span></div>
+           <button class="notice-more" data-act="notice-next">还有 ${notes.length - 1} 条</button>
+         </div>`
+      : notes.map((nt) => `<div class="tonight notice-bar" style="${noteStyle}">
+           <span class="tonight-tag">通知</span>
+           <div class="tonight-list notice"><span class="tonight-item">${esc(nt.text)}</span></div>
+         </div>`).join(''))
     : '';
   const noticeTop = ncfg.pos === 'top' ? noticeHTML : '';
   const noticeBottom = ncfg.pos === 'bottom' ? noticeHTML : '';
@@ -193,7 +228,7 @@ export function render(root) {
 
   const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
   const boardHTML = n
-    ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i)).join('')}</main>`
+    ? `<main class="board ${cols}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
     : '<div class="empty-board">今天还没有布置作业</div>';
 
   root.innerHTML = displayTpl({
@@ -207,7 +242,7 @@ export function render(root) {
     tonight: tonightHTML,
     board: boardHTML,
     noticeBottom,
-    sum,
+    sum: boardSum,
     minutes: estimateOn() && disp.showMinutes && totalMin ? totalMin : 0,
   });
 
@@ -254,6 +289,7 @@ export function destroy() {
   dragAbort = null;
   document.querySelectorAll('.card.drag-ghost').forEach((el) => el.remove());
   document.querySelectorAll('.card.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
+  document.querySelectorAll('.card.drop-before, .card.drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'));
   setAwake(false);
 }
 
@@ -296,9 +332,15 @@ function bindDrag(root) {
   let frame = 0;
   let pointer = null;
 
+  const clearDrop = () => {
+    root.querySelectorAll('.card.drop-before, .card.drop-after')
+      .forEach((el) => el.classList.remove('drop-before', 'drop-after'));
+  };
+
   const onDown = (e) => {
     const el = e.target.closest('.card');
     if (!el || e.button !== 0) return;
+    clearDrop();
     card = el;
     moved = false;
     startX = e.clientX;
@@ -342,6 +384,8 @@ function bindDrag(root) {
     const r = under.getBoundingClientRect();
     const before = pointer.clientX < r.left
       || (pointer.clientX <= r.right && pointer.clientY < r.top + r.height / 2);
+    clearDrop();
+    under.classList.add(before ? 'drop-before' : 'drop-after');
     const board = card.parentNode;
     if (before) {
       if (card.nextSibling !== under) board.insertBefore(card, under);
@@ -365,6 +409,7 @@ function bindDrag(root) {
     if (!card) return;
     if (frame) { cancelAnimationFrame(frame); frame = 0; applyPointer(); }
     pointer = null;
+    clearDrop();
     const dragged = card;
     if (!moved) { card = null; return; }
     ghost?.remove();
@@ -569,6 +614,11 @@ export async function onClick(e) {
   }
 
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'notice-next') {
+    noticeIndex += 1;
+    render(document.getElementById('app'));
+    return;
+  }
   if (act === 'theme') {
     // 按实际显示的主题取反；setTheme 会关闭自动切换，并由 hwb:theme 事件刷卡片
     setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');

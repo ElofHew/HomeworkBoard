@@ -9,7 +9,7 @@ import {
   DEFAULT_SUBJECTS, DEFAULT_TYPES, DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS,
   DEFAULT_CATS, DEFAULT_PREFIXES, DEFAULT_MARKS,
 } from '../palette.js';
-import { dateLabel, dueText, uid } from '../util.js';
+import { addDays, dateLabel, dueText, uid } from '../util.js';
 
 /* ---------- 配置读取 ---------- */
 
@@ -156,23 +156,38 @@ export function itemMarks(it) {
   return Array.isArray(it.marks) ? it.marks : [];
 }
 
+/**
+ * 按“截止日”找作业：扫最近 lookback 天里所有布置记录，返回今天真正要交的条目。
+ * 存储仍按布置日分文件，不改数据格式。
+ */
+export function assignmentsDueOn(date, lookback = 7) {
+  const from = addDays(date, -Math.max(0, lookback));
+  const out = [];
+  for (const [sourceDate, day] of Object.entries(state().days || {})) {
+    if (sourceDate < from || sourceDate > date) continue;
+    for (const [subjectId, rec] of Object.entries(day.subjects || {})) {
+      const subj = subjectById(subjectId);
+      if (!subj) continue;
+      const items = (rec.items || []).filter((it) => it.due === date);
+      if (items.length) out.push({ date: sourceDate, subjectId, subject: subj, items });
+    }
+  }
+  return out;
+}
+
 export function daySummary(date) {
   const list = assignmentsOf(date);
   const items = list.reduce((n, a) => n + a.items.length, 0);
-  // 只有带「上交」的才算今天必交；其他标记只是说明怎么处理
-  const tonight = list.reduce(
-    (n, a) => n + a.items.filter((i) => i.due === date && itemMarks(i).includes('submit')).length, 0
-  );
+  // 只有带「上交」的才算今天必交；包括前几天布置、今天交的条目
+  const tonight = tonightItems(date).length;
   return { subjects: list.length, items, tonight };
 }
 
 export function tonightItems(date) {
   const out = [];
-  for (const a of assignmentsOf(date)) {
-    const subj = subjectById(a.subjectId);
-    if (!subj) continue;
-    for (const it of a.items) {
-      if (it.due === date && itemMarks(it).includes('submit')) out.push({ subject: subj, item: it });
+  for (const rec of assignmentsDueOn(date)) {
+    for (const it of rec.items) {
+      if (itemMarks(it).includes('submit')) out.push({ subject: rec.subject, item: it });
     }
   }
   return out;

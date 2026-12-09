@@ -222,3 +222,15 @@ html[data-glass="1"] .chip:not(.on):not(.hint):not(.slot):not(.chip-del) {
 
 
 /* 统计切筛选时直接换内容，不再淡入 */
+
+/* 深色 + 玻璃 + 花壁纸：把容易被糊掉的次要文字提一档 */
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .card-count,
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .due-sep,
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .tonight-tag,
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .dsp-date,
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .dsp-foot {
+  opacity: 0.86;
+}
+html[data-theme="dark"][data-glass="1"][data-bg="image"] .tonight-tag {
+  font-weight: 600;
+}

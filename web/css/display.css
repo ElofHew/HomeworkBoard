@@ -87,6 +87,16 @@
   padding: 0.1em 0.2em;
   white-space: nowrap;
 }
+.notice-more {
+  flex: none;
+  font-size: 0.78em;
+  padding: 0.12em 0.5em;
+  border-radius: 0.35em;
+  background: rgba(255, 255, 255, 0.35);
+  color: inherit;
+  white-space: nowrap;
+}
+.notice-more:active { background: rgba(255, 255, 255, 0.55); }
 [data-theme="dark"] .tonight-item { background: rgba(255, 255, 255, 0.08); }
 
 .board {
@@ -129,6 +139,7 @@
 }
 
 .card {
+  position: relative;
   break-inside: avoid;
   margin: 0 0 0.55em;
   background: var(--c-bg);
@@ -163,6 +174,8 @@
 }
 .due-sep::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
 .due-sep.today { opacity: 1; font-weight: 500; }
+.carried-block { margin-top: 0.18em; padding-top: 0.08em; border-top: 1px dashed currentColor; }
+.carried-block .due-sep.carried { opacity: 0.82; font-weight: 500; }
 
 .line {
   display: flex;
@@ -244,3 +257,18 @@
   font-size: 1.4em;
   color: var(--text-3);
 }
+
+/* 拖动插入位置提示：触摸屏手指挡住落点时也能看清会插到哪 */
+.card.drop-before::before,
+.card.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0.1em;
+  right: 0.1em;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.card.drop-before::before { top: -3px; }
+.card.drop-after::after { bottom: -3px; }
