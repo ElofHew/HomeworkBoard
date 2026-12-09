@@ -309,9 +309,9 @@ li { margin: .35em 0; }
 <div class="table-wrap"><table><thead><tr><th>属性</th><th>说明</th></tr></thead><tbody><tr><td>类型</td><td>书面 / 读背 / 自学 / 整理；展示页显示单字标记</td></tr><tr><td>处置</td><td>上交 / 自纠 / 检查；默认不选，右侧固定提示「可多选」</td></tr><tr><td>截止</td><td>今天 / 明天 / 后天 / 具体日期</td></tr><tr><td>时点</td><td>课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上</td></tr><tr><td>用时</td><td>留空时自动估算，也可以手动填分钟</td></tr></tbody></table></div>
 <p>用时估算默认按「类型基础分钟 + 字数 × 系数」计算，再按 5 分钟取整，最高 90 分钟。具体数值可在设置 → 编辑器里调整；关闭「用时估算」后，相关时间都不再显示。</p>
 <h3 id="68-加入修改与排序"><a class="anchor" href="#68-加入修改与排序" aria-label="锚点">#</a>6.8 加入、修改与排序</h3>
-<ul><li>点「加入这一条」，当前草稿变成右侧列表中的一条作业。</li><li>点右侧条目，会把积木、类型、处置、截止、时点、用时回填到编辑器，按钮变为「保存修改」。</li><li>条目可以直接拖动排序；也可以点右侧的删除 / 上移 / 下移图标。顺序会保存，重启后不变。</li><li>编辑中点 <code>×</code> 可以取消编辑。</li><li>直接写出来的条目再次打开时，会回到「直接写」并带出原文。</li></ul>
+<ul><li>点「加入这一条」，当前草稿变成右侧列表中的一条作业。</li><li>点右侧条目，会把积木、类型、处置、截止、时点、用时回填到编辑器，按钮变为「保存修改」。</li><li>条目可以直接拖动排序；也可以点右侧的删除 / 上移 / 下移图标。顺序会保存，重启后不变。</li><li>编辑中点 <code>×</code> 可以取消编辑。</li><li>直接写出来的条目再次打开时，会回到「直接写」并带出原文。</li><li>右上角「批量」可以勾选多条，统一改到今天 / 明天或删除；删除后 5 秒内能撤销。</li><li>条目超过设置的数量时会先折叠，点「展开全部」查看。</li></ul>
 <h3 id="69-模板与沿用上次"><a class="anchor" href="#69-模板与沿用上次" aria-label="锚点">#</a>6.9 模板与沿用上次</h3>
-<ul><li><strong>沿用上次</strong>：把这一科上一次的作业整组复制过来，日期按天顺延。适合每天格式固定的作业。</li><li><strong>模板</strong>：列表右上角「模板」可以把当前整组作业存成模板；下次「套用」会整组铺上，并把截止日期改成当前查看日期。</li><li>模板可以删除；同一科目可以保存多份模板。</li></ul>
+<ul><li><strong>沿用上次</strong>：把这一科上一次的作业整组复制过来，日期按天顺延。适合每天格式固定的作业。</li><li><strong>模板</strong>：列表右上角「模板」可以把当前整组作业存成模板；下次「套用」会整组铺上，并把截止日期改成当前查看日期。</li><li>模板可以删除；同一科目可以保存多份模板。</li><li>存模板时可以勾「每周X自动提示」，到那天第一次打开这一科会询问是否套用。</li></ul>
 <h3 id="610-数量上限"><a class="anchor" href="#610-数量上限" aria-label="锚点">#</a>6.10 数量上限</h3>
 <div class="table-wrap"><table><thead><tr><th>项目</th><th>上限</th></tr></thead><tbody><tr><td>单个类别的预设块</td><td>100</td></tr><tr><td>范围前缀</td><td>50</td></tr><tr><td>单条作业的积木数</td><td>50</td></tr><tr><td>直接写字数</td><td>500</td></tr><tr><td>自定义类别</td><td>20</td></tr><tr><td>自定义科目</td><td>15</td></tr><tr><td>类型 / 处置</td><td>各 10</td></tr><tr><td>单条通知</td><td>120 字</td></tr></tbody></table></div>
 <p>达到上限时程序会提示，不会写坏数据。</p>
@@ -335,13 +335,13 @@ li { margin: .35em 0; }
 <p>通知预设与设置 → 通知条 → 预设管理是同一份数据，改一处即可。</p>
 <h3 id="74-通知显示在哪里"><a class="anchor" href="#74-通知显示在哪里" aria-label="锚点">#</a>7.4 通知显示在哪里</h3>
 <p>设置 → 通知条：</p>
-<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：可自定义，文字会自动选深色或浅色。</li><li>展示页会按设置显示；通知多时依次排列。</li></ul>
+<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：可自定义，文字会自动选深色或浅色。</li><li>展示页会按设置显示；通知多时依次排列，也可以开启「折叠」，只显示一条并点「还有 N 条」切换。</li></ul>
 <hr>
 <h2 id="8-展示页"><a class="anchor" href="#8-展示页" aria-label="锚点">#</a>8. 展示页</h2>
 <p><img loading="lazy" src="images/display.webp" alt="展示页"></p>
 <p><em>展示页：今日必交、按科目分组的作业卡片、底部汇总。</em></p>
 <h3 id="81-展示页结构"><a class="anchor" href="#81-展示页结构" aria-label="锚点">#</a>8.1 展示页结构</h3>
-<ul><li><strong>顶部</strong>：日期、可选时钟、通知条。</li><li><strong>今日必交</strong>：黄色横条，汇总所有带「上交」且截止在今天的条目；可在设置 → 展示页关闭。</li><li><strong>主体</strong>：每科一张卡片，显示科目名、条数、预计用时。</li><li><strong>卡片内</strong>：按「截止日 + 时点」分组；条目按截止、时点、类型排序。</li><li><strong>处置标签</strong>：上交 / 自纠 / 检查浮在首行右侧，不占正文宽度。</li><li><strong>底部</strong>：总科目数、总项数、总用时、今晚必交数。</li></ul>
+<ul><li><strong>顶部</strong>：日期、可选时钟、通知条。</li><li><strong>今日必交</strong>：黄色横条，汇总所有带「上交」且截止在今天的条目，包括前几天布置、今天交的作业；可在设置 → 展示页关闭。</li><li><strong>跨天作业</strong>：前几天布置、今天截止的条目会接在科目卡片下方，标「之前布置 · 今天交」；可在设置 → 展示页关闭。</li><li><strong>只看未交</strong>：设置 → 展示页打开后，已勾掉的条目会从展示页隐藏。</li><li><strong>主体</strong>：每科一张卡片，显示科目名、条数、预计用时。</li><li><strong>卡片内</strong>：按「截止日 + 时点」分组；条目按截止、时点、类型排序。</li><li><strong>处置标签</strong>：上交 / 自纠 / 检查浮在首行右侧，不占正文宽度。</li><li><strong>底部</strong>：总科目数、总项数、总用时、今晚必交数。</li></ul>
 <p>今日必交位置不够时会收成「语文 2 · 数学 1」这样的简写；没有必交作业时显示「今天没有必交作业」。</p>
 <h3 id="82-勾选完成"><a class="anchor" href="#82-勾选完成" aria-label="锚点">#</a>8.2 勾选完成</h3>
 <ul><li>点一条作业，可以划掉，表示课堂上已处理。</li><li>勾选状态会写进当天数据，关闭再打开仍然保留。</li><li>锁定时不能勾选。</li></ul>
@@ -373,8 +373,8 @@ li { margin: .35em 0; }
 <p>统计以<strong>电脑当前的日期</strong>为准，不随首页查看日期改变。</p>
 <h3 id="102-排序与图表"><a class="anchor" href="#102-排序与图表" aria-label="锚点">#</a>10.2 排序与图表</h3>
 <ul><li>排序：<code>条目数</code> 或 <code>总时长</code>，默认按总时长。</li><li>四张概览卡：总项数、总分钟、项 / 天、要上交项数。</li><li>每日柱状图：最多显示最近 30 天。</li><li>各科累计：按科目显示条数和总分钟，按当前排序方式排列。</li></ul>
-<h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.3 导出 CSV</h3>
-<p>点右上角「导出 CSV」：</p>
+<h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.3 导出 CSV / 图片</h3>
+<p>点右上角「导出图片」可以生成统计图；点「导出 CSV」：</p>
 <ul><li>导出当前统计范围内的作业。</li><li>字段：日期、科目、作业、类型、处置、截止、时点、用时。</li><li>文件存到 <code>exports\</code>，并自动打开文件夹。</li><li>使用 UTF-8 BOM，Excel 打开不会乱码。</li></ul>
 <h3 id="104-其他导出"><a class="anchor" href="#104-其他导出" aria-label="锚点">#</a>10.4 其他导出</h3>
 <ul><li>首页「导出」：图片 / HTML / 文字。</li><li>设置 → 数据 →「复制今天的作业」：把当天作业拼成可发群的文字。</li><li>设置 → 数据 →「导出备份」：生成 JSON 备份。</li><li>设置 → 数据 →「导出数据包」：生成 ZIP，适合换电脑。</li></ul>
@@ -390,13 +390,13 @@ li { margin: .35em 0; }
 <h3 id="112-界面"><a class="anchor" href="#112-界面" aria-label="锚点">#</a>11.2 界面</h3>
 <ul><li><strong>整体缩放</strong>：80%–130%。</li><li><strong>文字大小</strong>：90%–130%。</li><li><strong>优化缩放</strong>：改善高分屏下的显示。</li><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>半高模式</strong>：关 / 60% / 75% / 90%，把编辑器压到屏幕下半部，适合触摸大屏。点上方空白临时展开，<code>Esc</code> 收回。</li><li><strong>自定义字体</strong>：填本机已安装的字体名，点「应用」；不存在时提示并回退默认。</li></ul>
 <h3 id="113-编辑器"><a class="anchor" href="#113-编辑器" aria-label="锚点">#</a>11.3 编辑器</h3>
-<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>类型</strong>：添加、修改名称与单字标记。</li><li><strong>处置</strong>：添加上交 / 自纠 / 检查之外的自定义处置。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
+<ul><li><strong>积木颜色</strong>：行为、材料、补充、附加、范围、自定义分别选色。</li><li><strong>积木类别</strong>：改名、改色、加类别、删自建类别；自带类别只能改色。</li><li><strong>预设块</strong>：在类别里添加、修改、删除；自带预设只读。</li><li><strong>范围前缀</strong>：添加、修改、删除自建范围。</li><li><strong>类型</strong>：添加、修改名称与单字标记。</li><li><strong>处置</strong>：添加上交 / 自纠 / 检查之外的自定义处置。</li><li><strong>用时估算</strong>：开关，以及基础分钟、每字系数、取整步长、上限。</li><li><strong>空格规则</strong>：见 <a href="#66-句子中的空格">6.6 句子中的空格</a>。</li><li><strong>条目列表</strong>：超过 10 / 20 / 30 条时折叠，或选择不折叠。</li><li><strong>每周模板</strong>：当天第一次打开科目时，是否提示套用每周模板。</li><li><strong>恢复默认积木</strong>：把积木类别与预设恢复到初始状态；自建内容会被清掉，操作前请确认。</li></ul>
 <h3 id="114-展示页"><a class="anchor" href="#114-展示页" aria-label="锚点">#</a>11.4 展示页</h3>
 <p><img loading="lazy" src="images/settings-board.webp" alt="展示页设置"></p>
 <p><em>设置 → 展示页：字号、背景、轮播、排布、PIN 与科目管理。</em></p>
-<ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>今日必交</strong>：顶部黄色横幅是否显示，默认开启。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>排布方式</strong>：手动 / 智能。</li><li><strong>拖动</strong>：手动排布下是否允许拖动卡片。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li><li><strong>科目</strong>：改名、改色、停用、删除自建科目；自带科目不能改名或删除。</li></ul>
+<ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>今日必交</strong>：顶部黄色横幅是否显示，默认开启。</li><li><strong>跨天作业</strong>：是否显示之前布置、今天交的条目，默认开启。</li><li><strong>只看未交</strong>：是否隐藏已经勾掉的条目，默认关闭。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>排布方式</strong>：手动 / 智能。</li><li><strong>拖动</strong>：手动排布下是否允许拖动卡片。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li><li><strong>科目</strong>：改名、改色、停用、删除自建科目；自带科目不能改名或删除。</li></ul>
 <h3 id="115-通知条"><a class="anchor" href="#115-通知条" aria-label="锚点">#</a>11.5 通知条</h3>
-<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：自定义，文字自动选择易读颜色。</li><li>预设管理：与通知页是同一份数据。</li></ul>
+<ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：自定义，文字自动选择易读颜色。</li><li>预设管理：与通知页是同一份数据。</li><li>折叠：多条通知只显示一条，点「还有 N 条」切换。</li></ul>
 <h3 id="116-数据"><a class="anchor" href="#116-数据" aria-label="锚点">#</a>11.6 数据</h3>
 <p><img loading="lazy" src="images/settings-data.webp" alt="数据设置"></p>
 <p><em>设置 → 数据：概况、目录、快照、迁移与清理。</em></p>
