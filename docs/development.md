@@ -188,10 +188,9 @@ HomeworkBoard/
 3. **`.chip.slot` 会盖掉 `.chip.on`**：同类特异性时后写的赢，选中态要写 `.chip.slot.on`。
 4. **重绘后重复绑事件**：展示页拖动每次 render 都绑一遍 pointer 监听，交换一次后会触发两次。现在统一用 `AbortController`，重绑前 abort。
 5. **`animation: both` 会覆盖内联 transform**：卡片入场动画带 fill 模式，拖动时卡片不跟手，加 `animation: none` 才正常。
-6. **半高模式的点击层必须挂在 `body`**：挂在 `#app` 里会被祖先的 `transform: scale()` 一起缩放。
-7. **Python 写文件会带 CRLF**：仓库 `.gitattributes` 要求 LF，改完记得 `open(...,'wb')` + 替换 `\r\n`。
-8. **首次 `cargo build` 会超时**：用增量续跑，或临时关 LTO。
-9. **不要用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
+6. **Python 写文件会带 CRLF**：仓库 `.gitattributes` 要求 LF，改完记得 `open(...,'wb')` + 替换 `\r\n`。
+7. **首次 `cargo build` 会超时**：用增量续跑，或临时关 LTO。
+8. **不要用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
 
 ## 版本号与 meta.json
 

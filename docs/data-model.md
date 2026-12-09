@@ -30,9 +30,9 @@
     "subjects": [{ "id": "chinese", "name": "语文", "ramp": "red", "color": "", "on": true, "builtin": true }],
     "editor": { "cats": [], "prefixes": [], "types": [], "marks": [], "colors": {},
                 "minutes": { "base": {}, "perChar": 0.45, "step": 5, "max": 90 } },
-    "ui": { "scale": 1, "text": 1, "accent": "#185FA5", "half": 0 },
-    "display": { "scale": 1, "layout": "manual", "order": [], "drag": true, "fill": false },
-    "notice": { "pos": "top", "scale": 1, "bg": "" },
+    "ui": { "scale": 1, "text": 1, "accent": "#185FA5" },
+    "display": { "scale": 1, "layout": "manual", "layoutMode": "auto", "order": [], "drag": true, "fill": false },
+    "notice": { "pos": "top", "scale": 1, "bg": "", "fold": false, "carousel": false },
     "update": { "auto": true, "lastCheck": 0 }
   },
   "recent": ["背默《赤壁赋》第二段"]
