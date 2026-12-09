@@ -32,6 +32,8 @@ let suppressTokClick = false;
 let suppressItemClick = false;
 let batchMode = false;
 let batchSel = new Set();
+/** 草稿属于哪个查看日期；跨天或换日期时重置，避免作业落到错误的一天 */
+let draftDate = null;
 
 const date = () => viewDate();
 
@@ -41,9 +43,10 @@ function accentOf(id) {
 }
 
 export function init(id) {
+  const day = date();
   if (id !== subjectId) {
     subjectId = id;
-    draft = emptyDraft();
+    draft = emptyDraft(day);
     manual = false;
     editingId = null;
     selTok = null;
@@ -52,8 +55,24 @@ export function init(id) {
     manualText = '';
     batchMode = false;
     batchSel.clear();
+    draftDate = day;
+  } else if (draftDate && draftDate !== day) {
+    // 跨天自动重绘、或绕开保存拦截换日期：旧草稿不能继续用
+    draft = emptyDraft(day);
+    manual = false;
+    editingId = null;
+    selTok = null;
+    presetDel = false;
+    rangeActive = false;
+    manualText = '';
+    batchMode = false;
+    batchSel.clear();
+    draftDate = day;
+    toast('日期已变，草稿已重置');
+  } else if (!draftDate) {
+    draftDate = day;
   }
-  draft.due = draft.due || date();
+  draft.due = draft.due || day;
 }
 
 /** 把条目的积木还原出来；老数据没有 tokens 时整句当一块自定义 */
@@ -740,6 +759,7 @@ function bindKeys() {
   rootEl._keysBound = true;
   document.addEventListener('keydown', (e) => {
     if (!rootEl || !document.body.contains(rootEl)) return;
+    if (!location.hash.startsWith('#/s/')) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;

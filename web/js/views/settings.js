@@ -742,23 +742,7 @@ export function render(root) {
   const search = root.querySelector('#set-search');
   search?.addEventListener('input', () => applySearch((search.value || '').trim()));
 
-  root.querySelectorAll('[data-cat-name]').forEach((inp) => {
-    inp.addEventListener('change', () => {
-      const cat = catOf(inp.dataset.catName);
-      const v = (inp.value || '').trim();
-      if (!cat || !v) { inp.value = cat?.name || ''; return; }
-      cat.name = v;
-      save();
-    });
-  });
-
-  root.querySelectorAll('[data-auto]').forEach((inp) => {
-    inp.addEventListener('change', () => {
-      state().settings.autoTheme[inp.dataset.auto] = inp.value || '00:00';
-      applyTheme();
-      save();
-    });
-  });
+  // 分区局部重绘会换掉输入框，类别名 / 自动主题时间统一走 onInput 委托
 
   const scaleSlider = root.querySelector('[data-ui="scale"]');
   if (scaleSlider) {
@@ -921,6 +905,22 @@ export function onInput(e) {
   const eds = editor();
   const st = state();
   const d = el.dataset;
+
+  if (d.catName) {
+    const cat = catOf(d.catName);
+    const v = (el.value || '').trim();
+    if (!cat || !v) { el.value = cat?.name || ''; return; }
+    cat.name = v;
+    save();
+    return;
+  }
+
+  if (d.auto) {
+    st.settings.autoTheme[d.auto] = el.value || '00:00';
+    applyTheme();
+    save();
+    return;
+  }
 
   if (d.color) {
     eds.colors[d.color] = el.value;

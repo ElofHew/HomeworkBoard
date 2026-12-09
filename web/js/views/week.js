@@ -60,17 +60,6 @@ export function render(root) {
   });
 }
 
-function accent(ramp) {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  const table = {
-    red: ['#D64545', '#FF8A80'], blue: ['#2C7BC9', '#7EB6F0'], purple: ['#7B5CD6', '#B39DFF'],
-    teal: ['#17876D', '#5FD0B4'], amber: ['#B7791F', '#F0C069'], green: ['#2E7D53', '#6FCF97'],
-    coral: ['#D9543F', '#FF9E88'], gray: ['#5C6370', '#A6ADBB'], pink: ['#C2447B', '#F08CB4'],
-  };
-  const pair = table[ramp] || table.gray;
-  return theme === 'dark' ? pair[1] : pair[0];
-}
-
 export function onClick(e) {
   // 底栏时间线：只换查看的那天，留在本周页
   const d = pickDay(e);

@@ -239,8 +239,10 @@ export function applyUi() {
   const g = u.glass || {};
   if (g.on) {
     root.dataset.glass = '1';
-    root.style.setProperty('--glass-blur', `${Math.max(0, Math.min(40, Number(g.blur) || 14))}px`);
-    root.style.setProperty('--glass-alpha', String(Math.max(0.2, Math.min(0.95, Number(g.alpha) || 0.62))));
+    const blur = Number.isFinite(Number(g.blur)) ? Number(g.blur) : 14;
+    const alpha = Number.isFinite(Number(g.alpha)) ? Number(g.alpha) : 0.62;
+    root.style.setProperty('--glass-blur', `${Math.max(0, Math.min(40, blur))}px`);
+    root.style.setProperty('--glass-alpha', String(Math.max(0.2, Math.min(0.95, alpha))));
   } else {
     delete root.dataset.glass;
   }
