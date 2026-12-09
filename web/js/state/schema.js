@@ -37,8 +37,6 @@ function defaultEditor() {
     // 块以字母/数字开头时，前面补一个空格；spaceScope 决定只管范围块还是所有块
     spaceLatin: true,
     spaceScope: 'range',
-    listFold: 10,
-    weeklyPrompt: true,
   };
 }
 

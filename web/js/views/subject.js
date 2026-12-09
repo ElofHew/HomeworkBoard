@@ -30,8 +30,6 @@ let rootEl = null;
 /* 拖动块后紧跟的 click 不应再当成“选中/编辑” */
 let suppressTokClick = false;
 let suppressItemClick = false;
-let listExpanded = false;
-let weeklyPrompted = '';
 let batchMode = false;
 let batchSel = new Set();
 
@@ -52,12 +50,10 @@ export function init(id) {
     presetDel = false;
     rangeActive = false;
     manualText = '';
-    listExpanded = false;
     batchMode = false;
     batchSel.clear();
   }
   draft.due = draft.due || date();
-  maybePromptWeekly();
 }
 
 /** 把条目的积木还原出来；老数据没有 tokens 时整句当一块自定义 */
@@ -224,36 +220,13 @@ function refreshChips() {
 }
 
 /** 作业模板：把这一科的一整组作业存下来，下次一键铺上 */
-/** 每周模板：当天第一次打开对应科目时问一次，避免每周重复布置 */
-function maybePromptWeekly() {
-  if (editor().weeklyPrompt === false) return;
-  const key = `${date()}:${subjectId}`;
-  if (weeklyPrompted === key) return;
-  const weekday = new Date(`${date()}T00:00:00`).getDay();
-  const tpl = (state().settings.templates || [])
-    .find((t) => t.subjectId === subjectId && Number(t.weeklyWeekday) === weekday);
-  if (!tpl) return;
-  weeklyPrompted = key;
-  setTimeout(() => {
-    confirmDialog({
-      title: '套用每周模板？',
-      message: `今天是${weekdayText(date())}，「${tpl.name}」要布置吗？`,
-      okText: '套用',
-      cancelText: '不用',
-    }).then((ok) => { if (ok) applyTemplate(tpl); });
-  }, 450);
-}
-
-const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-function weekdayText(d) { return WEEK_NAMES[new Date(`${d}T00:00:00`).getDay()]; }
-
 function templateModal() {
   const all = state().settings.templates || [];
   const mine = all.filter((t) => t.subjectId === subjectId);
   const rows = mine.length
     ? mine.map((t) => `<div class="tpl-row">
         <span class="tpl-name">${esc(t.name)}</span>
-        <span class="dim">${t.items.length} 项${Number.isFinite(t.weeklyWeekday) ? ` · 每${weekdayText(date()).slice(1)}提示` : ''}</span>
+        <span class="dim">${t.items.length} 项</span>
         <button class="btn small" data-tpl-apply="${t.id}">套用</button>
         <button class="btn small danger" data-tpl-del="${t.id}">删</button>
       </div>`).join('')
@@ -267,7 +240,6 @@ function templateModal() {
      ${rows}
      <div class="erow" style="margin-top:.6rem">
        <input class="einput" id="tpl-name" placeholder="模板名字，比如「常规练习册」">
-       <label class="dim"><input type="checkbox" id="tpl-weekly"> 每周${weekdayText(date())}自动提示</label>
        <button class="btn primary" data-k="save">存为模板</button>
      </div>
      <div class="modal-actions"><button class="btn ghost" data-k="close">关闭</button></div>`,
@@ -312,7 +284,6 @@ function templateModal() {
               id: uid(),
               name,
               subjectId,
-              weeklyWeekday: box.querySelector('#tpl-weekly')?.checked ? new Date(`${date()}T00:00:00`).getDay() : null,
               items: items.map(({ id, order, ...rest }) => rest),
             },
           ];
@@ -439,14 +410,6 @@ function listHTML() {
   if (!items.length) {
     return '<div class="empty-hint">这一科今天还没有作业<br>拼一句，点「加入这一条」</div>';
   }
-  const limit = Number(editor().listFold) || 0;
-  const folded = limit > 0 && items.length > limit && !listExpanded && !editingId;
-  const shown = folded ? items.slice(0, limit) : items;
-  const more = folded
-    ? `<button class="btn small list-more" data-act="list-more">展开全部 ${items.length} 条</button>`
-    : (limit > 0 && items.length > limit && listExpanded
-      ? '<button class="btn small list-more" data-act="list-more">收起</button>'
-      : '');
   const batchBar = batchMode
     ? `<div class="batch-bar">
          <span>已选 ${batchSel.size} 项</span>
@@ -458,7 +421,7 @@ function listHTML() {
          <button class="btn small ghost" data-batch-exit>退出</button>
        </div>`
     : '';
-  return `${batchBar}${shown.map(itemRow).join('')}${more}`;
+  return `${batchBar}${items.map(itemRow).join('')}`;
 }
 
 function flagsHTML() {
@@ -1120,12 +1083,6 @@ export function onClick(e) {
     rangeActive = false;
     selTok = null;
     refreshDraftUI();
-    return;
-  }
-
-  if (t.closest('[data-act="list-more"]')) {
-    listExpanded = !listExpanded;
-    refreshList();
     return;
   }
 

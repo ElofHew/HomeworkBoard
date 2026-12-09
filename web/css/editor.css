@@ -604,7 +604,6 @@
 .icon-btn svg { display: block; }
 .icon-btn:active { background: var(--surface-2); color: var(--danger); }
 
-.list-more { align-self: center; margin: 0.35rem 0 0.1rem; }
 .empty-hint {
   padding: 1.5rem 0.5rem;
   text-align: center;
