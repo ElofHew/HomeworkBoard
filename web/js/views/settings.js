@@ -60,6 +60,16 @@ function mountAvatar() {
 
 let rootEl = null;
 let section = 'look';
+const expandedLists = new Set();
+
+/** 设置页里的长列表：默认只露前几条，展开后由 render 重画 */
+function foldRows(key, rows, limit = 6) {
+  if (rows.length <= limit) return rows.join('');
+  if (expandedLists.has(key)) {
+    return `${rows.join('')}<button class="btn small list-more" data-expand-list="${key}">收起</button>`;
+  }
+  return `${rows.slice(0, limit).join('')}<button class="btn small list-more" data-expand-list="${key}">展开全部 ${rows.length} 条</button>`;
+}
 let pinVisible = false;
 
 /* ---------- 小组件 ---------- */
@@ -78,9 +88,14 @@ function chipListEditor(key, list) {
       <button class="etag-txt" ${fixed ? 'data-fixed="1" title="内置块，不能改"' : `data-edit-list="${key}" data-edit-idx="${i}" title="点一下改字"`}>${esc(v)}</button>
       ${fixed ? '' : `<button class="etag-x" data-del-list="${key}" data-idx="${i}" title="删掉">×</button>`}
     </span>`;
-  }).join('');
+  });
+  const folded = list.length > 8 && !expandedLists.has(`chips:${key}`);
+  const shown = folded ? tags.slice(0, 8).join('') : tags.join('');
+  const more = list.length > 8
+    ? `<button class="btn small list-more" data-expand-list="chips:${key}">${folded ? `展开全部 ${list.length} 条` : '收起'}</button>`
+    : '';
   return `<div id="ed-${key}">
-      <div class="etags">${tags}</div>
+      <div class="etags">${shown}</div>${more}
       <div class="erow add">
         <input class="einput eadd" id="add-${key}" placeholder="加一块">
         <button class="btn small" data-add-list="${key}">添加</button>
@@ -97,8 +112,8 @@ function prefixEditor() {
       <input class="einput w-sm" data-pfx="${i}" data-field="after" value="${esc(p.after)}" placeholder="后"
         ${isBuiltinItem('prefixes', p.id) ? 'readonly' : ''}>
       ${isBuiltinItem('prefixes', p.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="prefixes" data-idx="${i}" title="删掉">×</button>`}
-    </div>`).join('');
-  return `<div class="elist" id="ed-prefixes">${rows}
+    </div>`);
+  return `<div class="elist" id="ed-prefixes">${foldRows('prefixes', rows)}
     <div class="erow add">
       <button class="btn small" data-add-list="prefixes">添加范围</button>
       <span class="dim">如「第」+ 45-60 +「张」</span>
@@ -113,8 +128,8 @@ function typeEditor() {
       <input class="einput w-sm" data-type-idx="${i}" data-field="short" value="${esc(t.short)}" placeholder="字"
         ${isBuiltinItem('types', t.id) ? 'readonly' : ''}>
       ${isBuiltinItem('types', t.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="types" data-idx="${i}" title="删掉">×</button>`}
-    </div>`).join('');
-  return `<div class="elist" id="ed-types">${rows}
+    </div>`);
+  return `<div class="elist" id="ed-types">${foldRows('types', rows)}
     <div class="erow add"><button class="btn small" data-add-list="types">添加类型</button>
     </div>
   </div>`;
@@ -125,8 +140,8 @@ function markEditor() {
       <input class="einput w-name" data-mark-idx="${i}" data-field="name" value="${esc(m.name)}" placeholder="处置名"
         ${isBuiltinItem('marks', m.id) ? 'readonly title="内置处置，不能改名"' : ''}>
       ${isBuiltinItem('marks', m.id) ? '<span class="builtin-tag">内置</span>' : `<button class="icon-btn" data-del-list="marks" data-idx="${i}" title="删掉">×</button>`}
-    </div>`).join('');
-  return `<div class="elist" id="ed-marks">${rows}
+    </div>`);
+  return `<div class="elist" id="ed-marks">${foldRows('marks', rows)}
     <div class="erow add"><button class="btn small" data-add-list="marks">添加处置</button>
     <span class="dim">不勾＝无</span></div>
   </div>`;
@@ -175,7 +190,7 @@ function colorEditor() {
 }
 
 function subjectRows() {
-  return subjects().map((s) => `<div class="erow pfx">
+  const rows = subjects().map((s) => `<div class="erow pfx">
       <input class="einput w-name" data-subj="${esc(s.id)}" data-field="name" value="${esc(s.name)}"
         ${s.builtin ? 'readonly title="内置科目，不能改名"' : ''}>
       <select class="esel" data-subj="${esc(s.id)}" data-field="ramp" title="预设色（选了会清掉自定义色）">
@@ -187,7 +202,8 @@ function subjectRows() {
       ${s.builtin
         ? '<span class="builtin-tag" title="内置项，只能停用不能删">内置</span>'
         : `<button class="icon-btn" data-subj-del="${esc(s.id)}" title="删掉">×</button>`}
-    </div>`).join('');
+    </div>`);
+  return foldRows('subjects', rows);
 }
 
 /* ---------- 分区 ---------- */
@@ -437,6 +453,11 @@ function boardSection() {
         <span class="dim">隐藏展示页里已勾选的条目</span>
       </div>
       <div class="erow pfx">
+        <span class="elabel">缩小标题</span>
+        <button class="switch ${d.compactCards ? 'on' : ''}" data-disp-toggle="compactCards"></button>
+        <span class="dim">卡片标题变小，突出作业正文</span>
+      </div>
+      <div class="erow pfx">
         <span class="elabel">轮播</span>
         <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
         <span class="dim">放不下时自动分页</span>
@@ -515,7 +536,18 @@ function noticeSection() {
       <div class="erow pfx">
         <span class="elabel">折叠</span>
         <button class="switch ${n.fold ? 'on' : ''}" id="notice-fold"></button>
-        <span class="dim">超过 1 条时只显示一条，可点「还有 N 条」切换</span>
+        <span class="dim">只显示一条，可点「还有 N 条」手动切换</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">轮播</span>
+        <button class="switch ${n.carousel ? 'on' : ''}" id="notice-carousel"></button>
+        <span class="dim">多条通知在单个位置自动循环</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">间隔</span>
+        <div class="seg" data-seg="noticecarousel">
+          ${[5, 8, 12, 20].map((v) => `<button data-notice-carousel-sec="${v}" class="${Number(n.carouselSeconds) === v ? 'on' : ''}">${v}s</button>`).join('')}
+        </div>
       </div>`)}
     ${group('预设管理', '与通知页共用', `
       <div class="tpl-manage" id="ntpl-manage">${noticeTplRows()}</div>`)}`;
@@ -526,8 +558,8 @@ function noticeTplRows() {
   const rows = list.map((t, i) => `<div class="tpl-manage-row">
       <input class="einput" data-ntpl-idx="${i}" value="${esc(t)}">
       <button class="icon-btn" data-del-ntpl="${i}" title="删掉这条">×</button>
-    </div>`).join('');
-  return `${rows}
+    </div>`);
+  return `${foldRows('noticeTemplates', rows)}
     <div class="erow add">
       <input class="einput" id="new-ntpl" placeholder="加一条预设">
       <button class="btn small" data-add-ntpl>添加</button>
@@ -1089,6 +1121,13 @@ function bindScalePointer() {
 /* ---------- 点击 ---------- */
 
 export function onClick(e) {
+  const expand = e.target.closest('[data-expand-list]');
+  if (expand) {
+    const key = expand.dataset.expandList;
+    if (expandedLists.has(key)) expandedLists.delete(key); else expandedLists.add(key);
+    render(rootEl);
+    return;
+  }
   const sec = e.target.closest('[data-sec]');
   if (sec) {
     section = sec.dataset.sec;
@@ -1636,6 +1675,21 @@ export function onClick(e) {
     return;
   }
 
+  const noticeCarousel = e.target.closest('#notice-carousel');
+  if (noticeCarousel) {
+    const on = !noticeCarousel.classList.contains('on');
+    state().settings.notice.carousel = on;
+    noticeCarousel.classList.toggle('on', on);
+    save();
+    return;
+  }
+  const noticeCarouselSec = e.target.closest('[data-notice-carousel-sec]');
+  if (noticeCarouselSec) {
+    state().settings.notice.carouselSeconds = Number(noticeCarouselSec.dataset.noticeCarouselSec) || 8;
+    rootEl.querySelectorAll('[data-notice-carousel-sec]').forEach((b) => b.classList.toggle('on', b === noticeCarouselSec));
+    save();
+    return;
+  }
   const noticeFold = e.target.closest('#notice-fold');
   if (noticeFold) {
     const on = !noticeFold.classList.contains('on');
