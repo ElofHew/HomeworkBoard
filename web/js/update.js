@@ -102,6 +102,20 @@ function releaseUrl(tag) {
   return tag ? `${RELEASES}/tag/${encodeURIComponent(tag)}` : RELEASES;
 }
 
+function showNetworkHelp() {
+  openModal(
+    `<h3>检查更新失败</h3>
+     <p>可能是网络问题。可以尝试使用加速器，或请能访问 GitHub 的同学、同事帮忙下载。</p>
+     <p class="dim">程序本身的作业数据不受影响，可以稍后再试。</p>
+     <div class="modal-actions">
+       <button class="btn primary" data-k="close">知道了</button>
+     </div>`,
+    (box, close) => {
+      box.querySelector('[data-k="close"]').onclick = () => close();
+    }
+  );
+}
+
 function askToGo(local, remote) {
   const url = releaseUrl(remote.tag);
   openModal(
@@ -141,7 +155,7 @@ export async function checkUpdate({ manual = false } = {}) {
   try {
     remote = await fetchRemote();
   } catch (e) {
-    if (manual) toast('检查更新失败，可能是网络问题');
+    if (manual) showNetworkHelp();
     return { ok: false, hasUpdate: false, local, error: String(e?.message || e) };
   }
 
