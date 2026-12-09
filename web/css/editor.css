@@ -604,6 +604,7 @@
 .icon-btn svg { display: block; }
 .icon-btn:active { background: var(--surface-2); color: var(--danger); }
 
+.list-more { align-self: center; margin: 0.35rem 0 0.1rem; }
 .empty-hint {
   padding: 1.5rem 0.5rem;
   text-align: center;
@@ -623,3 +624,19 @@
 }
 .big-add:disabled { background: var(--surface-3); color: var(--text-3); }
 .big-add:active:not(:disabled) { opacity: 0.88; }
+
+/* 条目批量操作 */
+.batch-check { flex: none; width: 1rem; height: 1rem; accent-color: var(--accent); }
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  flex-wrap: wrap;
+  padding: .45rem .55rem;
+  margin-bottom: .4rem;
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  font-size: .82rem;
+}
+.batch-bar > span { margin-right: auto; font-weight: 500; }

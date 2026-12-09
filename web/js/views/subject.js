@@ -30,6 +30,10 @@ let rootEl = null;
 /* 拖动块后紧跟的 click 不应再当成“选中/编辑” */
 let suppressTokClick = false;
 let suppressItemClick = false;
+let listExpanded = false;
+let weeklyPrompted = '';
+let batchMode = false;
+let batchSel = new Set();
 
 const date = () => viewDate();
 
@@ -48,8 +52,12 @@ export function init(id) {
     presetDel = false;
     rangeActive = false;
     manualText = '';
+    listExpanded = false;
+    batchMode = false;
+    batchSel.clear();
   }
   draft.due = draft.due || date();
+  maybePromptWeekly();
 }
 
 /** 把条目的积木还原出来；老数据没有 tokens 时整句当一块自定义 */
@@ -216,13 +224,36 @@ function refreshChips() {
 }
 
 /** 作业模板：把这一科的一整组作业存下来，下次一键铺上 */
+/** 每周模板：当天第一次打开对应科目时问一次，避免每周重复布置 */
+function maybePromptWeekly() {
+  if (editor().weeklyPrompt === false) return;
+  const key = `${date()}:${subjectId}`;
+  if (weeklyPrompted === key) return;
+  const weekday = new Date(`${date()}T00:00:00`).getDay();
+  const tpl = (state().settings.templates || [])
+    .find((t) => t.subjectId === subjectId && Number(t.weeklyWeekday) === weekday);
+  if (!tpl) return;
+  weeklyPrompted = key;
+  setTimeout(() => {
+    confirmDialog({
+      title: '套用每周模板？',
+      message: `今天是${weekdayText(date())}，「${tpl.name}」要布置吗？`,
+      okText: '套用',
+      cancelText: '不用',
+    }).then((ok) => { if (ok) applyTemplate(tpl); });
+  }, 450);
+}
+
+const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+function weekdayText(d) { return WEEK_NAMES[new Date(`${d}T00:00:00`).getDay()]; }
+
 function templateModal() {
   const all = state().settings.templates || [];
   const mine = all.filter((t) => t.subjectId === subjectId);
   const rows = mine.length
     ? mine.map((t) => `<div class="tpl-row">
         <span class="tpl-name">${esc(t.name)}</span>
-        <span class="dim">${t.items.length} 项</span>
+        <span class="dim">${t.items.length} 项${Number.isFinite(t.weeklyWeekday) ? ` · 每${weekdayText(date()).slice(1)}提示` : ''}</span>
         <button class="btn small" data-tpl-apply="${t.id}">套用</button>
         <button class="btn small danger" data-tpl-del="${t.id}">删</button>
       </div>`).join('')
@@ -236,6 +267,7 @@ function templateModal() {
      ${rows}
      <div class="erow" style="margin-top:.6rem">
        <input class="einput" id="tpl-name" placeholder="模板名字，比如「常规练习册」">
+       <label class="dim"><input type="checkbox" id="tpl-weekly"> 每周${weekdayText(date())}自动提示</label>
        <button class="btn primary" data-k="save">存为模板</button>
      </div>
      <div class="modal-actions"><button class="btn ghost" data-k="close">关闭</button></div>`,
@@ -255,10 +287,18 @@ function templateModal() {
         }
         const del = e.target.closest('[data-tpl-del]');
         if (del) {
+          const removed = all.find((x) => x.id === del.dataset.tplDel);
           state().settings.templates = all.filter((x) => x.id !== del.dataset.tplDel);
           save();
           close();
-          toast('已删除模板');
+          toast('已删除模板', removed ? {
+            label: '撤销',
+            onClick: () => {
+              state().settings.templates = [...(state().settings.templates || []), removed];
+              save();
+              toast('已恢复模板');
+            },
+          } : undefined);
           return;
         }
         if (e.target.closest('[data-k="save"]')) {
@@ -272,6 +312,7 @@ function templateModal() {
               id: uid(),
               name,
               subjectId,
+              weeklyWeekday: box.querySelector('#tpl-weekly')?.checked ? new Date(`${date()}T00:00:00`).getDay() : null,
               items: items.map(({ id, order, ...rest }) => rest),
             },
           ];
@@ -375,6 +416,7 @@ function itemRow(it) {
   const mins = it.minutes ?? estimateMinutes(it.text, it.type);
   const on = editingId === it.id;
   return `<div class="item-row${on ? ' editing' : ''}" data-edit="${it.id}" title="点一下编辑这一条；拖动排序">
+    ${batchMode ? `<input type="checkbox" class="batch-check" data-batch="${it.id}" ${batchSel.has(it.id) ? 'checked' : ''}>` : ''}
     <span class="item-grip" title="拖动排序">${icon('grip', '1em')}</span>
     <span class="badge" data-type="${esc(it.type)}">${esc(ty?.short || '·')}</span>
     <span class="item-text">${esc(it.text)}</span>
@@ -397,7 +439,26 @@ function listHTML() {
   if (!items.length) {
     return '<div class="empty-hint">这一科今天还没有作业<br>拼一句，点「加入这一条」</div>';
   }
-  return items.map(itemRow).join('');
+  const limit = Number(editor().listFold) || 0;
+  const folded = limit > 0 && items.length > limit && !listExpanded && !editingId;
+  const shown = folded ? items.slice(0, limit) : items;
+  const more = folded
+    ? `<button class="btn small list-more" data-act="list-more">展开全部 ${items.length} 条</button>`
+    : (limit > 0 && items.length > limit && listExpanded
+      ? '<button class="btn small list-more" data-act="list-more">收起</button>'
+      : '');
+  const batchBar = batchMode
+    ? `<div class="batch-bar">
+         <span>已选 ${batchSel.size} 项</span>
+         <button class="btn small" data-batch-due="${date()}">改到今天</button>
+         <button class="btn small" data-batch-due="${addDays(date(), 1)}">改到明天</button>
+         <button class="btn small" data-batch-slot="课前">改课前</button>
+         <button class="btn small" data-batch-slot="晚上">改晚上</button>
+         <button class="btn small danger" data-batch-del>删除</button>
+         <button class="btn small ghost" data-batch-exit>退出</button>
+       </div>`
+    : '';
+  return `${batchBar}${shown.map(itemRow).join('')}${more}`;
 }
 
 function flagsHTML() {
@@ -475,6 +536,7 @@ export function render(root) {
     presetDel,
     numpad: numpadHTML(),
     list: listHTML(),
+    batchMode,
     flags: flagsHTML(),
     manual,
     manualText: esc(manualText),
@@ -1079,6 +1141,75 @@ export function onClick(e) {
     rangeActive = false;
     selTok = null;
     refreshDraftUI();
+    return;
+  }
+
+  if (t.closest('[data-act="list-more"]')) {
+    listExpanded = !listExpanded;
+    refreshList();
+    return;
+  }
+
+  if (t.closest('[data-act="batch"]')) {
+    batchMode = !batchMode;
+    batchSel.clear();
+    render(rootEl);
+    return;
+  }
+  if (t.closest('[data-batch-exit]')) {
+    batchMode = false;
+    batchSel.clear();
+    render(rootEl);
+    return;
+  }
+  const batchCheck = t.closest('[data-batch]');
+  if (batchCheck) {
+    const id = batchCheck.dataset.batch;
+    if (batchSel.has(id)) batchSel.delete(id); else batchSel.add(id);
+    refreshList();
+    return;
+  }
+  const batchDue = t.closest('[data-batch-due]');
+  if (batchDue) {
+    if (!batchSel.size) { toast('先勾选要修改的条目'); return; }
+    const due = batchDue.dataset.batchDue;
+    const items = getItems(date(), subjectId).map((it) => (batchSel.has(it.id) ? { ...it, due } : it));
+    putAssignment(date(), subjectId, items);
+    batchSel.clear();
+    batchMode = false;
+    refreshList();
+    toast('已修改截止日期');
+    return;
+  }
+  const batchSlot = t.closest('[data-batch-slot]');
+  if (batchSlot) {
+    if (!batchSel.size) { toast('先勾选要修改的条目'); return; }
+    const slot = batchSlot.dataset.batchSlot;
+    const items = getItems(date(), subjectId).map((it) => (batchSel.has(it.id) ? { ...it, slot } : it));
+    putAssignment(date(), subjectId, items);
+    batchSel.clear();
+    batchMode = false;
+    refreshList();
+    toast(`时点已改为「${slot}」`);
+    return;
+  }
+  const batchDel = t.closest('[data-batch-del]');
+  if (batchDel) {
+    if (!batchSel.size) { toast('先勾选要删除的条目'); return; }
+    const all = getItems(date(), subjectId);
+    const removed = all.filter((it) => batchSel.has(it.id));
+    putAssignment(date(), subjectId, all.filter((it) => !batchSel.has(it.id)));
+    batchSel.clear();
+    batchMode = false;
+    refreshList();
+    toast(`已删除 ${removed.length} 项`, {
+      label: '撤销',
+      onClick: () => {
+        const now = getItems(date(), subjectId);
+        putAssignment(date(), subjectId, [...now, ...removed]);
+        refreshList();
+      },
+    });
     return;
   }
 

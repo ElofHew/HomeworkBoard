@@ -48,7 +48,10 @@ export function subjectTpl(p) {
         <div class="list-wrap">
           <div class="list-head">
             <span>已布置 <b id="cnt">0</b> 项</span>
-            <span>${p.editing ? '编辑中' : ''}</span>
+            <span style="display:flex;align-items:center;gap:.5rem">
+              ${p.editing ? '编辑中' : ''}
+              <button class="btn small" data-act="batch">${p.batchMode ? '退出批量' : '批量'}</button>
+            </span>
           </div>
           <div class="list" id="list">${p.list}</div>
         </div>
