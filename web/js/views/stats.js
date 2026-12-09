@@ -8,7 +8,7 @@ import { saveExport, openExports } from '../storage.js';
 import { toast } from '../ui.js';
 import { drawStats } from '../export-image.js';
 
-/** 统计页的临时状态：切页面会重置，回到默认 */
+/** 统计页的筛选状态：本次会话内保留，切页再回来仍是上次的选择 */
 let range = 'week';
 let sortBy = 'mins';
 let lastRoot = null;
@@ -74,11 +74,10 @@ function daysOf(kind, today) {
     const n = Number(today.slice(8));
     return Array.from({ length: n }, (_, i) => addDays(first, i));
   }
-  const all = Object.keys(state().days || {}).sort();
-  if (!all.length) return [today];
-  const from = all[0] <= today ? all[0] : today;
+  const all = Object.keys(state().days || {}).filter((d) => d <= today).sort();
+  const from = all[0] || today;
   const n = Math.round((new Date(`${today}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1;
-  return Array.from({ length: Math.max(1, Math.min(n, 180)) }, (_, i) => addDays(today, i - (Math.min(n, 180) - 1)));
+  return Array.from({ length: Math.max(1, n) }, (_, i) => addDays(from, i));
 }
 
 export function render(root) {
@@ -196,6 +195,9 @@ function refreshBody() {
   const cur = lastRoot.querySelector('#stats-body');
   if (!fresh || !cur) return;
   cur.innerHTML = fresh.innerHTML;
+  // 筛选条留在 DOM 里，顶栏的区间文字也要跟着换
+  const sub = lastRoot.querySelector('.bar-sub');
+  if (sub && lastStats) sub.textContent = `${lastStats.subtitle} · ${weekday(todayStr())}`;
 }
 
 export function onClick(e) {

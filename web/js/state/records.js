@@ -201,7 +201,10 @@ export function daySummary(date) {
 
 export function tonightItems(date) {
   const out = [];
+  const shown = new Set(enabledSubjects().map((s) => s.id));
   for (const rec of assignmentsDueOn(date)) {
+    // 停用科目在首页和展示页都不该出现，今日必交自然也不能算它
+    if (!shown.has(rec.subjectId)) continue;
     for (const it of rec.items) {
       if (itemMarks(it).includes('submit')) out.push({ subject: rec.subject, item: it });
     }
