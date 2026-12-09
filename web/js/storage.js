@@ -196,6 +196,14 @@ export async function restoreSnapshotFile(name) {
   try { return await core.invoke('restore_snapshot', { name, today: localDateStamp() }); } catch (e) { return ''; }
 }
 
+export async function backups() {
+  try { return await core.invoke('list_backups'); } catch (e) { return []; }
+}
+
+export async function restoreBackupFile(name) {
+  try { return await core.invoke('restore_backup', { name, today: localDateStamp() }); } catch (e) { return ''; }
+}
+
 export async function savePng(name, bytes) {
   try { return await core.invoke('save_png', { name, bytes: Array.from(bytes) }); } catch { return ''; }
 }

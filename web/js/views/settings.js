@@ -1,5 +1,5 @@
 import {
-  state, save, setSetting, plainText, subjects, editor, applyColors, applyUi, applyTheme,
+  state, save, setSetting, subjects, editor, applyColors, applyUi, applyTheme,
   applyBackground, applyDisplayBackground, fontAvailable, noticeTemplates, saveNoticeTemplates,
   isBuiltinPreset, isBuiltinItem, isBuiltinCat, clone,
 } from '../state.js';
@@ -8,12 +8,12 @@ import {
   DEFAULT_ACTIONS, DEFAULT_MATERIALS, DEFAULT_ADDITIONAL, DEFAULT_EXTRAS, DEFAULT_CATS,
   DEFAULT_PREFIXES, DEFAULT_TYPES, DEFAULT_MARKS, DEFAULT_COLORS, DEFAULT_MINUTES, LIMITS,
 } from '../palette.js';
-import { todayStr as today, dateLabel, esc, uid , copyText } from '../util.js';
+import { todayStr as today, dateLabel, esc, uid } from '../util.js';
 import { toast, confirmDialog, openModal, setPinFlow } from '../ui.js';
 import { icon } from '../icons.js';
 import { settingsTpl } from './tpl/settings.tpl.js';
 import {
-  dataDir, openDataDir, appInfo, setAutostart, snapshots,
+  dataDir, openDataDir, appInfo, setAutostart, snapshots, backups, restoreBackupFile,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
   exportDataZip, importDataZip, setHotkey, openUrl, markDay,
 } from '../storage.js';
@@ -313,20 +313,6 @@ function editorSection() {
       </div>`)}
     ${group('范围', '', prefixEditor())}
     ${group('用时估算', '', minuteEditor())}
-    ${group('条目列表', '', `
-      <div class="erow pfx">
-        <span class="elabel">折叠</span>
-        <div class="seg">
-          ${[[0, '不折叠'], [10, '10 条'], [20, '20 条'], [30, '30 条']].map(([v, n]) =>
-    `<button data-list-fold="${v}" class="${Number(editor().listFold) === v ? 'on' : ''}">${n}</button>`).join('')}
-        </div>
-        <span class="dim">超过后显示「展开全部」</span>
-      </div>
-      <div class="erow pfx">
-        <span class="elabel">每周模板</span>
-        <button class="switch ${editor().weeklyPrompt === false ? '' : 'on'}" id="weekly-prompt"></button>
-        <span class="dim">当天第一次打开科目时提示套用</span>
-      </div>`)}
     ${group('句子拼接', '', `
       <div class="setting">
         <div class="setting-main">
@@ -430,7 +416,6 @@ function boardSection() {
     `<div class="erow pfx">
        <span class="elabel">${label}</span>
        <input type="time" class="einput w-name" data-cross-time="${key}" value="${esc((d.crossDayCutoff || {})[key] || '07:00')}">
-       <span class="dim">之后不再显示跨天作业</span>
      </div>`).join('')}`)}
     ${group('布局模式', '手动指定列宽', `
       <div class="erow pfx">
@@ -587,11 +572,12 @@ function dataSection() {
       </div>
       <div class="setting">
         <div class="setting-main">
-          <div class="setting-title">复制今天的作业</div>
-          <div class="setting-desc">拼成可发群的文字</div>
+          <div class="setting-title">恢复备份</div>
+          <div class="setting-desc">从下面最近 5 份 JSON 备份恢复；覆盖前会自动备份当前数据</div>
         </div>
-        <button class="btn" data-act="copy">复制</button>
-      </div>`)}
+        <button class="btn" data-act="refresh-backups">刷新</button>
+      </div>
+      <div class="snap-list" id="backup-list"><div class="dim" style="font-size:.8rem">读取中…</div></div>`)}
     ${group('危险操作', '', `
       <div class="setting">
         <div class="setting-main">
@@ -803,6 +789,7 @@ export function render(root) {
   });
 
   refreshSnaps();
+  refreshBackups();
   mountAvatar();
 }
 
@@ -826,6 +813,27 @@ function refreshSnaps() {
         <span class="snap-day">${esc(day)}</span>
         <span class="dim">${kb} KB</span>
         <button class="btn small" data-snap="${esc(s.name)}">恢复</button>
+      </div>`;
+    }).join('');
+  });
+}
+
+function refreshBackups() {
+  backups().then((list) => {
+    const box = rootEl.querySelector('#backup-list');
+    if (!box) return;
+    const items = (list || []).slice(0, 5);
+    if (!items.length) {
+      box.innerHTML = '<div class="dim" style="font-size:.8rem">还没有备份 JSON</div>';
+      return;
+    }
+    box.innerHTML = items.map((b) => {
+      const label = String(b.name || '').replace(/^backup-/, '').replace(/\.json$/, '');
+      const kb = Math.max(1, Math.round(Number(b.size || 0) / 1024));
+      return `<div class="snap-row">
+        <span class="snap-day">${esc(label)}</span>
+        <span class="dim">${kb} KB</span>
+        <button class="btn small" data-backup="${esc(b.name)}">恢复</button>
       </div>`;
     }).join('');
   });
@@ -1619,23 +1627,6 @@ export function onClick(e) {
     return;
   }
 
-  const weeklyBtn = e.target.closest('#weekly-prompt');
-  if (weeklyBtn) {
-    const on = !weeklyBtn.classList.contains('on');
-    editor().weeklyPrompt = on;
-    weeklyBtn.classList.toggle('on', on);
-    save();
-    return;
-  }
-
-  const foldBtn = e.target.closest('[data-list-fold]');
-  if (foldBtn) {
-    editor().listFold = Number(foldBtn.dataset.listFold) || 0;
-    rootEl.querySelectorAll('[data-list-fold]').forEach((b) => b.classList.toggle('on', b === foldBtn));
-    save();
-    return;
-  }
-
   const noticeCarousel = e.target.closest('#notice-carousel');
   if (noticeCarousel) {
     const on = !noticeCarousel.classList.contains('on');
@@ -1883,8 +1874,28 @@ export function onClick(e) {
     return;
   }
 
-  if (act === 'copy') {
-    copyText(plainText(today())).then((ok) => toast(ok ? '已复制，可以粘到群里' : '复制失败，请手动选择'));
+  if (act === 'refresh-backups') {
+    refreshBackups();
+    toast('已刷新备份列表');
+    return;
+  }
+
+  const backupBtn = e.target.closest('[data-backup]');
+  if (backupBtn) {
+    const name = backupBtn.dataset.backup;
+    confirmDialog({
+      title: '恢复这份备份？',
+      message: '当前数据会先自动备份，然后再用这份 JSON 覆盖。',
+      okText: '恢复',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      restoreBackupFile(name).then((p) => {
+        if (!p) { toast('恢复失败，备份可能不完整'); return; }
+        toast('已恢复，正在重新加载');
+        setTimeout(() => location.reload(), 700);
+      });
+    });
     return;
   }
 

@@ -331,6 +331,56 @@ fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Res
     Ok(())
 }
 
+/// 用某份 JSON 备份覆盖当前数据；覆盖前自动导出新的备份
+#[tauri::command]
+fn restore_backup(app: AppHandle, name: String, today: Option<String>) -> Result<String, String> {
+    if name.contains('/') || name.contains('\\') || name.contains("..") {
+        return Err("非法文件名".into());
+    }
+    let dir = data_dir(&app)?;
+    let path = dir.join("backups").join(&name);
+    let Some(v) = read_json(&path) else {
+        return Err("备份读不出来".into());
+    };
+    if v.get("schema").and_then(|x| x.as_u64()) != Some(SCHEMA) {
+        return Err("这份备份不是本版本的格式".into());
+    }
+    let Some(settings) = v.get("settings") else {
+        return Err("备份内容不完整".into());
+    };
+
+    let backup = export_backup(app.clone(), today).unwrap_or_default();
+
+    let staging = dir.join("import-tmp");
+    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir_all(staging.join("days")).map_err(|e| e.to_string())?;
+    let payload = serde_json::json!({
+        "schema": SCHEMA,
+        "settings": settings.clone(),
+        "recent": v.get("recent").cloned().unwrap_or(serde_json::json!([])),
+    });
+    write_atomic(
+        &staging.join("app.json"),
+        &serde_json::to_string_pretty(&payload).unwrap_or_default(),
+    )?;
+    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
+        for (day, data) in days {
+            let key = safe_day(day);
+            if key.is_empty() {
+                continue;
+            }
+            write_atomic(
+                &staging.join("days").join(format!("{key}.json")),
+                &serde_json::to_string_pretty(data).unwrap_or_default(),
+            )?;
+        }
+    }
+    let result = commit_staging_tree(&dir, &staging);
+    let _ = fs::remove_dir_all(&staging);
+    result?;
+    Ok(backup)
+}
+
 /// 用某份快照覆盖当前数据；覆盖前自动导出一份备份
 #[tauri::command]
 fn restore_snapshot(app: AppHandle, name: String, today: Option<String>) -> Result<String, String> {
@@ -901,6 +951,43 @@ fn list_snapshots(app: AppHandle) -> Result<Vec<Snapshot>, String> {
 }
 
 #[tauri::command]
+fn list_backups(app: AppHandle) -> Result<Vec<Snapshot>, String> {
+    let dir = data_dir(&app)?.join("backups");
+    if !dir.exists() {
+        return Ok(vec![]);
+    }
+    let mut out = Vec::new();
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.extension().map(|x| x == "json").unwrap_or(false) {
+                let meta = match e.metadata() {
+                    Ok(m) => m,
+                    Err(_) => continue,
+                };
+                let mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                out.push(Snapshot {
+                    name: path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    size: meta.len(),
+                    mtime,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| b.mtime.cmp(&a.mtime));
+    out.truncate(5);
+    Ok(out)
+}
+
+#[tauri::command]
 fn open_data_dir(app: AppHandle) -> Result<String, String> {
     let dir = data_dir(&app)?;
     let shown = dir.to_string_lossy().into_owned();
@@ -1065,6 +1152,8 @@ fn main() {
             delete_day,
             data_stats,
             restore_snapshot,
+            restore_backup,
+            list_backups,
             save_png,
             save_export,
             open_exports,
