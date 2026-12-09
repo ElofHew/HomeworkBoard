@@ -170,7 +170,7 @@ window.addEventListener('hashchange', () => {
     setTimeout(() => {
       confirmDialog({
         title: what,
-        message: '原文件已保留在数据目录，程序现在使用默认设置。可以先打开数据目录查看或备份。',
+        message: `程序暂用默认设置。${issue.preserved ? '原文件已另存一份。' : '原文件未能另存。'}可打开数据目录查看。`,
         okText: '打开数据目录',
         cancelText: '先看看',
       }).then((ok) => { if (ok) openDataDir(); });

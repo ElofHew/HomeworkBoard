@@ -128,9 +128,40 @@ fn schedule_suspend(app: AppHandle) {
 /* ---------------- 路径与落盘 ---------------- */
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    // 自动化测试用独立目录，避免脚本写到用户真实数据；正常启动时该变量不存在
+    if let Ok(p) = std::env::var("HW_DATA_DIR") {
+        if !p.trim().is_empty() {
+            let dir = PathBuf::from(p);
+            fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            return Ok(dir);
+        }
+    }
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
+}
+
+/// 数据文件损坏时先留一份，再让前端按“全新数据”继续，避免提示说已保留却没留
+fn preserve_bad_file(dir: &Path, name: &str) -> Option<String> {
+    let src = dir.join(name);
+    if !src.exists() {
+        return None;
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let mut i = 0;
+    let target = loop {
+        let suffix = if i == 0 { String::new() } else { format!("-{i}") };
+        let p = dir.join(format!("{name}.invalid-{stamp}{suffix}"));
+        if !p.exists() {
+            break p;
+        }
+        i += 1;
+    };
+    fs::copy(&src, &target).ok()?;
+    Some(target.to_string_lossy().into_owned())
 }
 
 /// 每天第一次写入前，把旧文件留一份到 snapshots/，用于回滚
@@ -298,7 +329,12 @@ fn load_state(app: AppHandle) -> Result<serde_json::Value, String> {
                 }
             },
         };
-        if let Some(issue) = issue {
+        if let Some(mut issue) = issue {
+            if let Some(preserved) = preserve_bad_file(&dir, "app.json") {
+                if let Some(obj) = issue.as_object_mut() {
+                    obj.insert("preserved".into(), serde_json::json!(preserved));
+                }
+            }
             return Ok(serde_json::json!({ "state": null, "issue": issue }));
         }
     }
@@ -1417,6 +1453,22 @@ mod tests {
         // 失败时不能动到现有数据
         assert!(dir.join("days").join("2026-12-05.json").exists(), "失败的导入改动了数据");
         assert_eq!(fs::read_to_string(dir.join("app.json")).unwrap(), r#"{"schema":2}"#);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn preserve_bad_file_keeps_original_content() {
+        let base = std::env::temp_dir().join(format!("hwb-preserve-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let bad = r#"{"schema":1,"settings":{}}"#;
+        fs::write(base.join("app.json"), bad).unwrap();
+
+        let kept = preserve_bad_file(&base, "app.json").unwrap();
+        assert!(fs::read_to_string(&kept).unwrap().contains("schema"));
+        assert_eq!(fs::read_to_string(&kept).unwrap(), bad);
+        assert!(Path::new(&kept).file_name().unwrap().to_string_lossy().contains("app.json.invalid-"));
 
         let _ = fs::remove_dir_all(&base);
     }
