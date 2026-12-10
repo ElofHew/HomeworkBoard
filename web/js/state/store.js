@@ -77,6 +77,8 @@ export function load() {
   // 轮播秒数早已拆到 display.pagerSeconds / notice.carouselSeconds
   delete S.settings.rotateSeconds;
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
+  // 拖动开关已删除：手动排布一律可拖
+  delete S.settings.display.drag;
   S.settings.display.crossDayCutoff = { ...d.settings.display.crossDayCutoff, ...(S.settings.display.crossDayCutoff || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;

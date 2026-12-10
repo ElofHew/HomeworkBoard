@@ -381,7 +381,8 @@ function bindDrag(root) {
   dragAbort?.abort();
   dragAbort = null;
   const cfg = state().settings.display;
-  if (locked || cfg.layout !== 'manual' || cfg.drag === false) return;
+  // 手动排布就一定能拖；锁屏或智能排布才禁用
+  if (locked || cfg.layout !== 'manual') return;
   const cards = Array.from(root.querySelectorAll('.card'));
   if (cards.length < 2) return;
   boardEl?.classList.add('drag-on');

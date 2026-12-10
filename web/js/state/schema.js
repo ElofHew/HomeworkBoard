@@ -54,7 +54,7 @@ export function defaults() {
         motion: true,
         glass: { on: false, blur: 14, alpha: 0.62 },
       },
-      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, layoutMode: 'auto', crossDayCutoff: { '': '07:00', '课前': '07:00', '早晨': '08:00', '上午': '12:00', '中午': '14:00', '下午': '18:00', '傍晚': '19:00', '晚上': '22:00' }, bg: '', layout: 'manual', order: [], drag: true, fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
+      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, layoutMode: 'auto', crossDayCutoff: { '': '07:00', '课前': '07:00', '早晨': '08:00', '上午': '12:00', '中午': '14:00', '下午': '18:00', '傍晚': '19:00', '晚上': '22:00' }, bg: '', layout: 'manual', order: [], fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       estimateOn: true,
       background: { kind: 'color', color: '', image: '', fit: 'cover' },
       templates: [],

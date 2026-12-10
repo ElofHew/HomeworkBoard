@@ -59,7 +59,7 @@ function mountAvatar() {
 }
 
 let rootEl = null;
-let section = 'look';
+let section = 'personal';
 let pinVisible = false;
 
 /* ---------- 小组件 ---------- */
@@ -167,11 +167,15 @@ function subjectRows() {
 
 /* ---------- 分区 ---------- */
 
-function lookSection() {
+const ACCENTS = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
+
+/** 个性化：原来「外观」+「界面」里所有跟长相有关的项，按「主题 → 颜色 → 背景 → 字体 → 缩放」排 */
+function personalSection() {
   const s = state().settings;
+  const u = s.ui;
   const bg = s.background || {};
   return `
-    ${group('主题切换', '', `
+    ${group('主题', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">按时间段自动切换</div>
@@ -189,6 +193,12 @@ function lookSection() {
           <button data-set-theme="light" class="${s.theme === 'dark' ? '' : 'on'}">浅色</button>
           <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
         </div>
+      </div>`)}
+    ${group('强调色', '', `
+      <div class="erow pfx">
+        ${ACCENTS.map((c) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
+          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
+        <input type="color" class="ecolor" data-ui="accent" value="${esc(u.accent || '#185FA5')}">
       </div>`)}
     ${group('背景', '图片最多留 30 张', `
       <div class="erow pfx">
@@ -217,76 +227,45 @@ function lookSection() {
         <div class="setting-main">
           <div class="setting-title">启用毛玻璃</div>
         </div>
-        <button class="switch ${state().settings.ui.glass?.on ? 'on' : ''}" id="glass-on"></button>
+        <button class="switch ${u.glass?.on ? 'on' : ''}" id="glass-on"></button>
       </div>
       <div class="erow pfx">
         <span class="elabel">程度</span>
-        <input type="range" min="0" max="30" step="1" value="${Number(state().settings.ui.glass?.blur) || 14}" data-glass="blur" class="erange">
-        <b id="glass-val">${Math.round(Number(state().settings.ui.glass?.blur) || 14)}</b>
+        <input type="range" min="0" max="30" step="1" value="${Number(u.glass?.blur) || 14}" data-glass="blur" class="erange">
+        <b id="glass-val">${Math.round(Number(u.glass?.blur) || 14)}</b>
       </div>`)}
-    ${group('强调色', '', `
-      <div class="erow pfx">
-        ${ACCENTS.map((c) => `<button class="swatch ${String(state().settings.ui.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
-          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
-        <input type="color" class="ecolor" data-ui="accent" value="${esc(state().settings.ui.accent || '#185FA5')}">
-      </div>`)}
-    ${group('动效', '老机器可以关掉', `
-      <div class="setting">
-        <div class="setting-main">
-          <div class="setting-title">界面过渡动画</div>
-        </div>
-        <button class="switch ${state().settings.ui.motion === false ? '' : 'on'}" id="motion-on"></button>
-      </div>`)}
-`;
-}
-
-const ACCENTS = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
-
-function uiSection() {
-  const u = state().settings.ui;
-  return `
-    ${group('整体缩放', '', `
-      <div class="erow pfx">
-        <span class="elabel">缩放</span>
-        <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(u.scale) || 1}" data-ui="scale" class="erange">
-        <b id="ui-scale-val">${Math.round((Number(u.scale) || 1) * 100)}%</b>
-        <button class="btn small" data-ui-reset="scale">回到 100%</button>
-      </div>`)}
-    ${group('文字大小', '', `
-      <div class="erow pfx">
-        <span class="elabel">文字</span>
-        <input type="range" min="0.9" max="1.3" step="0.05" value="${Number(u.text) || 1}" data-ui="text" class="erange">
-        <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
-        <button class="btn small" data-ui-reset="text">回到 100%</button>
-      </div>`)}
-    ${group('优化缩放', '', `
-      <div class="erow pfx">
-        <span class="elabel">按窗口高度放大字号</span>
-        <button class="switch ${state().settings.ui.optimize === false ? '' : 'on'}" id="opt-scale"></button>
-      </div>`)}
-    ${group('开机自启', '', `
-      <div class="setting">
-        <div class="setting-main">
-          <div class="setting-title">随系统启动</div>
-          <div class="setting-desc">开机时自动运行</div>
-        </div>
-        <button class="switch" id="autostart"></button>
-      </div>
-      <div class="erow pfx">
-        <span class="elabel">启动后</span>
-        <div class="seg" data-seg="startup">
-          <button data-start="0" class="${u.startHidden ? '' : 'on'}">显示主页</button>
-          <button data-start="1" class="${u.startHidden ? 'on' : ''}">缩到托盘</button>
-        </div>
-        <span class="dim">只影响开机自启那一次</span>
-      </div>`)}
-    ${group('自定义字体', '', `
+    ${group('字体', '', `
       <div class="erow pfx">
         <input class="einput" id="font-name" value="${esc(u.font || '')}" placeholder="字体名">
         <button class="btn small" data-act="font-apply">应用</button>
         <button class="btn small" data-act="font-reset">恢复默认</button>
       </div>
       <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}（没装的字体会退回默认）</div>`)}
+    ${group('缩放', '', `
+      <div class="erow pfx">
+        <span class="elabel">整体</span>
+        <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(u.scale) || 1}" data-ui="scale" class="erange">
+        <b id="ui-scale-val">${Math.round((Number(u.scale) || 1) * 100)}%</b>
+        <button class="btn small" data-ui-reset="scale">回到 100%</button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">文字</span>
+        <input type="range" min="0.9" max="1.3" step="0.05" value="${Number(u.text) || 1}" data-ui="text" class="erange">
+        <b id="ui-text-val">${Math.round((Number(u.text) || 1) * 100)}%</b>
+        <button class="btn small" data-ui-reset="text">回到 100%</button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">优化</span>
+        <button class="switch ${u.optimize === false ? '' : 'on'}" id="opt-scale"></button>
+        <span class="dim">按窗口高度自动放大字号</span>
+      </div>`)}
+    ${group('动效', '老机器可以关掉', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">界面过渡动画</div>
+        </div>
+        <button class="switch ${u.motion === false ? '' : 'on'}" id="motion-on"></button>
+      </div>`)}
 `;
 }
 
@@ -425,17 +404,12 @@ function boardSection() {
         </div>
       </div>
       <div class="dim" style="font-size:.8rem">自动按科目数判断；双列/三列等宽；靠左左宽右窄，靠右左窄右宽。</div>`)}
-    ${group('排布方式', '', `
+    ${group('排布方式', '手动排布可直接拖动卡片换位', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
           <button data-layout="manual" class="${(state().settings.display.layout || 'manual') === 'manual' ? 'on' : ''}">手动排布</button>
           <button data-layout="smart" class="${state().settings.display.layout === 'smart' ? 'on' : ''}">智能排布</button>
         </div>
-      </div>
-      <div class="erow pfx">
-        <span class="elabel">拖动</span>
-        <button class="switch ${state().settings.display.drag === false ? '' : 'on'}" id="drag-on"></button>
-        <span class="dim">可拖动换位；压到小点上可换页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">填充</span>
@@ -449,12 +423,47 @@ function boardSection() {
         ${state().settings.pin ? `<button class="btn small" data-act="pin-show">${pinVisible ? '隐藏' : '显示'}</button>` : ''}
         <button class="btn small" data-act="pin-set">${state().settings.pin ? '修改' : '设置'}</button>
         ${state().settings.pin ? '<button class="btn small" data-act="pin-clear">清除</button>' : ''}
-      </div>`)}
-    ${group('科目', '', `
+      </div>`)}`;
+}
+
+/** 科目：首页九宫格、编辑台和展示页都用这份清单 */
+function subjectsSection() {
+  return `
+    ${group('科目', '停用的科目不出现在编辑台和展示页', `
       <div class="erow-list" id="ed-subjects">${subjectRows()}</div>
       <div class="erow add">
         <input class="einput" id="new-subj" placeholder="新科目名">
         <button class="btn small" data-act="subj-add">添加科目</button>
+      </div>`)}`;
+}
+
+/** 系统：跟窗口怎么起来、怎么叫出来有关，与界面长相无关 */
+function systemSection() {
+  const u = state().settings.ui;
+  return `
+    ${group('开机自启', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">随系统启动</div>
+          <div class="setting-desc">开机时自动运行</div>
+        </div>
+        <button class="switch" id="autostart"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">启动后</span>
+        <div class="seg" data-seg="startup">
+          <button data-start="0" class="${u.startHidden ? '' : 'on'}">显示主页</button>
+          <button data-start="1" class="${u.startHidden ? 'on' : ''}">缩到托盘</button>
+        </div>
+        <span class="dim">只影响开机自启那一次</span>
+      </div>`)}
+    ${group('快捷键', '', `
+      <div class="setting">
+        <div class="setting-main">
+          <div class="setting-title">Ctrl + Alt + H</div>
+          <div class="setting-desc">随时叫到最前面；关窗只是缩到托盘，退出在托盘菜单</div>
+        </div>
+        <button class="switch ${u.hotkey === false ? '' : 'on'}" id="hotkey-on"></button>
       </div>`)}`;
 }
 
@@ -653,23 +662,16 @@ function aboutSection() {
           <div class="setting-desc">github.com/ElofHew/HomeworkBoard</div>
         </div>
         <button class="btn with-ico" data-act="gh">${icon('github', '1.15em')}<span>GitHub项目仓库</span></button>
-      </div>`)}
-    ${group('快捷键', '', `
-      <div class="setting">
-        <div class="setting-main">
-          <div class="setting-title">Ctrl + Alt + H</div>
-          <div class="setting-desc">随时叫到最前面；关窗只是缩到托盘，退出在托盘菜单</div>
-        </div>
-        <button class="switch ${state().settings.ui.hotkey === false ? '' : 'on'}" id="hotkey-on"></button>
       </div>`)}`;
 }
 
 const SECTIONS = [
-  ['look', '外观', lookSection],
-  ['ui', '界面', uiSection],
+  ['personal', '个性化', personalSection],
   ['editor', '编辑器', editorSection],
   ['board', '展示页', boardSection],
   ['notice', '通知条', noticeSection],
+  ['subjects', '科目', subjectsSection],
+  ['system', '系统', systemSection],
   ['data', '数据', dataSection],
   ['about', '关于', aboutSection],
 ];
@@ -874,7 +876,7 @@ function rerender(secs) {
   for (const sec of secs) {
     const pane = rootEl.querySelector(`[data-pane="${sec}"]`);
     if (!pane) continue;
-    const html = sec === 'look' ? lookSection() : sec === 'board' ? boardSection() : null;
+    const html = sec === 'personal' ? personalSection() : sec === 'board' ? boardSection() : null;
     if (html) pane.innerHTML = html;
   }
 }
@@ -1309,7 +1311,7 @@ export function onClick(e) {
     segPick(bgKind, '[data-bg-kind]');
     save();
     applyBackground();
-    later(() => rerender(['look']));
+    later(() => rerender(['personal']));
     return;
   }
 
@@ -1319,7 +1321,7 @@ export function onClick(e) {
     segPick(bgFit, '[data-bg-fit]');
     save();
     applyBackground();
-    later(() => rerender(['look']));
+    later(() => rerender(['personal']));
     return;
   }
 
@@ -1332,16 +1334,16 @@ export function onClick(e) {
       state().settings.ui.font = '';
       applyUi();
       save();
-      const pane = rootEl.querySelector('[data-pane="ui"]');
-      if (pane) pane.innerHTML = uiSection();
+      const pane = rootEl.querySelector('[data-pane="personal"]');
+      if (pane) pane.innerHTML = personalSection();
       toast(`本机没有「${name}」这个字体，已恢复默认`);
       return;
     }
     state().settings.ui.font = name;
     applyUi();
     save();
-    const pane = rootEl.querySelector('[data-pane="ui"]');
-    if (pane) pane.innerHTML = uiSection();
+    const pane = rootEl.querySelector('[data-pane="personal"]');
+    if (pane) pane.innerHTML = personalSection();
     toast(`字体已换成「${name}」`);
     return;
   }
@@ -1351,8 +1353,8 @@ export function onClick(e) {
     state().settings.ui.font = '';
     applyUi();
     save();
-    const pane = rootEl.querySelector('[data-pane="ui"]');
-    if (pane) pane.innerHTML = uiSection();
+    const pane = rootEl.querySelector('[data-pane="personal"]');
+    if (pane) pane.innerHTML = personalSection();
     toast('已恢复默认字体');
     return;
   }
@@ -1382,7 +1384,7 @@ export function onClick(e) {
         Object.assign(state().settings.background, { kind: 'image', image: name });
         save();
         applyBackground();
-        rerender(['look']);
+        rerender(['personal']);
         toast('背景图已换上');
       },
     });
@@ -1394,7 +1396,7 @@ export function onClick(e) {
     Object.assign(state().settings.background, { image: '', kind: 'color' });
     save();
     applyBackground();
-    rerender(['look']);
+    rerender(['personal']);
     return;
   }
 
@@ -1596,15 +1598,6 @@ export function onClick(e) {
     state().settings.ui.optimize = on;
     optScale.classList.toggle('on', on);
     applyUi();
-    save();
-    return;
-  }
-
-  const dragBtn = e.target.closest('#drag-on');
-  if (dragBtn) {
-    const on = !dragBtn.classList.contains('on');
-    state().settings.display.drag = on;
-    dragBtn.classList.toggle('on', on);
     save();
     return;
   }
