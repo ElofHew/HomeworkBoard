@@ -46,7 +46,6 @@ export function defaults() {
     settings: {
       theme: 'light',
       pin: '0000',
-      rotateSeconds: 15,
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: {

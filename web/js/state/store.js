@@ -74,6 +74,8 @@ export function load() {
   // 老版本的顶层 glass/motion 是死配置，统一收进 ui 后清掉
   delete S.settings.glass;
   delete S.settings.motion;
+  // 轮播秒数早已拆到 display.pagerSeconds / notice.carouselSeconds
+  delete S.settings.rotateSeconds;
   S.settings.display = { ...d.settings.display, ...(S.settings.display || {}) };
   S.settings.display.crossDayCutoff = { ...d.settings.display.crossDayCutoff, ...(S.settings.display.crossDayCutoff || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
