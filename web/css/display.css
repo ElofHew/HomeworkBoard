@@ -249,6 +249,26 @@
   opacity: 0.8;
 }
 
+/* 底栏最右的作业 / 早读切换 */
+.dsp-mode {
+  margin-left: auto;
+  display: flex;
+  gap: 0.12em;
+  padding: 0.12em;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.dsp-mode button {
+  padding: 0.1em 0.75em;
+  border-radius: 999px;
+  font-size: 1em;
+  color: var(--text-3);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.dsp-mode button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.dsp-mode button:hover { color: var(--accent); }
+
 .empty-board {
   flex: 1;
   display: flex;

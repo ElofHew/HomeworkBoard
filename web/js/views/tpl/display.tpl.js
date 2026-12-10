@@ -15,7 +15,8 @@ export function displayTpl(p) {
       <footer class="dsp-foot">
         <span>共 ${p.sum.subjects} 科 · ${p.sum.items} 项</span>
         ${p.minutes ? `<span>预计 ${p.minutes} 分钟</span>` : ''}
-        ${p.sum.tonight ? `<span class="foot-hot">今日必交 ${p.sum.tonight} 项</span>` : '<span>今天没有必交作业</span>'}
+        ${p.sum.tonight ? `<span class="foot-hot">${p.hotLabel} ${p.sum.tonight} 项</span>` : `<span>今天没有${p.readMode ? '早读任务' : '必交作业'}</span>`}
+        ${p.modeBar}
       </footer>
     </div>`;
 }

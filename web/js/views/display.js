@@ -1,12 +1,12 @@
 import {
   getDay, tonightItems, daySummary, assignmentsPendingOn, state, setTheme, itemMarks, save, viewDate,
-  getChecks, toggleCheck, applyDisplayBackground,
+  getChecks, toggleCheck, applyDisplayBackground, isReadMode, setMode, hotLabel,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { subjectVars } from '../color.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
-import { askPin, setAwake, goFullscreen, exitFullscreen, toast } from '../ui.js';
+import { askPin, setAwake, goFullscreen, exitFullscreen, toast, replayEnter } from '../ui.js';
 import { icon } from '../icons.js';
 import { displayTpl, displayControls } from './tpl/display.tpl.js';
 import { estimateMinutes } from '../compose.js';
@@ -185,11 +185,21 @@ function layoutMenuHTML(active) {
   </div>`;
 }
 
+/** 底栏最右的作业 / 早读切换；锁屏时不给点 */
+function modeBarHTML(read) {
+  if (locked) return '';
+  return `<span class="dsp-mode">
+    <button data-mode="homework" class="${read ? '' : 'on'}">作业</button>
+    <button data-mode="read" class="${read ? 'on' : ''}">早读</button>
+  </span>`;
+}
+
 export function render(root) {
   const today = viewDate();
   renderDate = today;
   clockDay = todayStr();
   currentDate = today;
+  const read = isReadMode();
   const day = getDay(today);
   const sum = daySummary(today);
   const disp = state().settings.display;
@@ -229,9 +239,10 @@ export function render(root) {
 
   tonightData = tonight;
   const showToday = disp.showToday !== false;
+  const hot = hotLabel();
   const tonightHTML = showToday && tonight.length
     ? `<div class="tonight">
-         <span class="tonight-tag">今日必交 ${tonight.length} 项</span>
+         <span class="tonight-tag">${hot} ${tonight.length} 项</span>
          <div class="tonight-list" id="tonight-list"></div>
        </div>`
     : '';
@@ -270,7 +281,7 @@ export function render(root) {
   const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
   const boardHTML = n
     ? `<main class="board ${cols}${layoutClass ? ` ${layoutClass}` : ''}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
-    : '<div class="empty-board">今天还没有布置作业</div>';
+    : `<div class="empty-board">今天还没有${read ? '早读任务' : '布置作业'}</div>`;
 
   root.innerHTML = displayTpl({
     locked,
@@ -286,6 +297,9 @@ export function render(root) {
     board: boardHTML,
     noticeBottom,
     sum: boardSum,
+    hotLabel: hot,
+    readMode: read,
+    modeBar: modeBarHTML(read),
     minutes: estimateOn() && disp.showMinutes && totalMin ? totalMin : 0,
   });
 
@@ -676,6 +690,20 @@ export async function onClick(e) {
   if (line && !locked) {
     const on = toggleCheck(renderDate, line.dataset.item);
     line.classList.toggle('done', on);
+    return;
+  }
+
+  // 作业 / 早读切换：整页重绘一次，并重放入场动效（和切主题那种局部刷新不同）
+  const modeSwitch = e.target.closest('.dsp-mode [data-mode]');
+  if (modeSwitch) {
+    const next = modeSwitch.dataset.mode === 'read' ? 'read' : 'homework';
+    if (next !== (isReadMode() ? 'read' : 'homework')) {
+      setMode(next);
+      const root = document.getElementById('app');
+      destroy();
+      render(root);
+      replayEnter(root);
+    }
     return;
   }
 

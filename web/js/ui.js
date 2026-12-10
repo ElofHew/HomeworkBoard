@@ -177,3 +177,15 @@ export function exitFullscreen() {
 export function setAwake(on) {
   core.invoke('set_awake', { on }).catch(() => {});
 }
+
+/** 重放一次整页入场动效：切页、以及展示页原地换模式都用它 */
+let enterTimer = 0;
+export function replayEnter(root = document.getElementById('app')) {
+  if (!root) return;
+  root.classList.remove('view-enter');
+  void root.offsetWidth;
+  root.classList.add('view-enter');
+  // 动画只放一次：留在类上会让后续局部重绘（如点条目编辑）重新播一遍
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(() => root.classList.remove('view-enter'), 420);
+}

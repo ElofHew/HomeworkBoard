@@ -3,7 +3,7 @@ import { todayStr } from './util.js';
 import { maybeShowWelcome } from './help.js';
 import { startAutoCheck } from './update.js';
 import { init as initStorage, getLoadIssue, openDataDir, flush } from './storage.js';
-import { confirmDialog } from './ui.js';
+import { confirmDialog, replayEnter } from './ui.js';
 import * as home from './views/home.js';
 import * as subject from './views/subject.js';
 import * as display from './views/display.js';
@@ -14,7 +14,6 @@ import * as stats from './views/stats.js';
 
 const root = document.getElementById('app');
 let current = null;
-let viewEnterTimer = 0;
 
 /**
  * WebView2 会记住输入框里以前打过字，下次聚焦弹一个「建议框」。
@@ -123,12 +122,7 @@ function render() {
   killAutofill(root);
 
   // 每次切页重放一次入场动效
-  root.classList.remove('view-enter');
-  void root.offsetWidth;
-  root.classList.add('view-enter');
-  // 动画只放一次：留在类上会让后续局部重绘（如点条目编辑）重新播一遍
-  clearTimeout(viewEnterTimer);
-  viewEnterTimer = setTimeout(() => root.classList.remove('view-enter'), 420);
+  replayEnter(root);
 }
 
 document.addEventListener('click', (e) => {
