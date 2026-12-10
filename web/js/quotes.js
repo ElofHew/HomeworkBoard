@@ -523,11 +523,18 @@ const MODERN_AUTHORS = [
   '苏格拉底', '亚里士多德', '歌德', '爱迪生', '爱因斯坦', '莎士比亚', '吉鸿昌', '梁启超', '顾炎武', '韩愈',
 ];
 
-export const QUOTE_CATS = ['古文名句', '名人名言', '现代心语'];
+/** 内置三类的稳定 id 与名字；句子按 id 归类，改名不影响已有数据 */
+export const BUILTIN_CATS = [
+  { id: 'classic', name: '古文名句' },
+  { id: 'quote', name: '名人名言' },
+  { id: 'modern', name: '现代心语' },
+];
+
+const CAT_ID = { 古文名句: 'classic', 名人名言: 'quote', 现代心语: 'modern' };
 
 let cached = null;
 
-/** 全部句子，每项 { t: 正文, s: 出处, c: 分类 } */
+/** 全部句子，每项 { t: 正文, s: 出处, c: 分类名, k: 分类 id } */
 export function allQuotes() {
   if (cached) return cached;
   const seen = new Set();
@@ -538,7 +545,7 @@ export function allQuotes() {
     seen.add(text);
     let cat = '现代心语';
     if (s) cat = MODERN_AUTHORS.some((n) => String(s).includes(n)) ? '名人名言' : '古文名句';
-    out.push({ t: text, s: String(s || ''), c: cat });
+    out.push({ t: text, s: String(s || ''), c: cat, k: CAT_ID[cat] });
   };
   for (const [t, s] of CLASSIC) add(t, s);
   for (const t of MODERN_HAND) add(t, '');

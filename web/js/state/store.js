@@ -83,11 +83,32 @@ export function load() {
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
   S.settings.read = { ...d.settings.read, ...(S.settings.read || {}) };
   S.settings.read.pick = { ...d.settings.read.pick, ...(S.settings.read.pick || {}) };
+  // 句库分类：内置三类补回来（改名/删掉的一律还原），自建类只留有名有句的
+  {
+    const builtin = d.settings.read.cats;
+    const raw = Array.isArray(S.settings.read.cats) ? S.settings.read.cats : [];
+    const kept = builtin.map((b) => {
+      const hit = raw.find((c) => c && c.id === b.id);
+      return { ...b, on: hit ? hit.on !== false : true };
+    });
+    const mine = raw
+      .filter((c) => c && typeof c.id === 'string' && !builtin.some((b) => b.id === c.id))
+      .map((c) => ({
+        id: String(c.id),
+        name: String(c.name || '未命名').slice(0, 20),
+        on: c.on !== false,
+        builtin: false,
+        items: (Array.isArray(c.items) ? c.items : []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 2000),
+      }))
+      .slice(0, 20);
+    S.settings.read.cats = [...kept, ...mine];
+  }
   if (!['ring', 'bar', 'number'].includes(S.settings.read.cdStyle)) S.settings.read.cdStyle = 'ring';
   if (!['follow', 'classic'].includes(S.settings.read.theme)) S.settings.read.theme = 'follow';
   if (!['follow', 'own'].includes(S.settings.read.bgMode)) S.settings.read.bgMode = 'follow';
   if (!['cover', 'fill', 'contain'].includes(S.settings.read.bgFit)) S.settings.read.bgFit = 'cover';
   if (!Array.isArray(S.settings.read.pick.seen)) S.settings.read.pick.seen = [];
+  S.settings.read.pick.seen = S.settings.read.pick.seen.map(String).slice(-2000);
   {
     const y = Number(S.settings.read.enrollYear);
     S.settings.read.enrollYear = Number.isFinite(y) && y > 2000 && y < 2100 ? y : 0;

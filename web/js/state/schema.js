@@ -70,8 +70,14 @@ export function defaults() {
         bgMode: 'follow',
         bgImage: '',
         bgFit: 'cover',
-        // 今日励志语的抽签记录：{ date, idx, seen[] }
-        pick: { date: '', idx: -1, seen: [] },
+        // 句库分类：内置三类不能删改名，只能停用；自建的可增删改并自己加句子
+        cats: [
+          { id: 'classic', name: '古文名句', on: true, builtin: true },
+          { id: 'quote', name: '名人名言', on: true, builtin: true },
+          { id: 'modern', name: '现代心语', on: true, builtin: true },
+        ],
+        // 今日励志语的抽签记录：{ date, t, seen[] }
+        pick: { date: '', t: '', seen: [] },
       },
       estimateOn: true,
       background: { kind: 'color', color: '', image: '', fit: 'cover' },

@@ -6,83 +6,122 @@ import { state, save } from './state/store.js';
 import { allQuotes } from './quotes.js';
 import { todayStr } from './util.js';
 
+/* ---------- 句库分类 ---------- */
+
+/** 当前分类表；老数据没这个字段时补上内置三类 */
+export function quoteCats() {
+  const r = state().settings.read;
+  if (!Array.isArray(r.cats) || !r.cats.length) {
+    return [
+      { id: 'classic', name: '古文名句', on: true, builtin: true },
+      { id: 'quote', name: '名人名言', on: true, builtin: true },
+      { id: 'modern', name: '现代心语', on: true, builtin: true },
+    ];
+  }
+  return r.cats;
+}
+
+export const catById = (id) => quoteCats().find((c) => c.id === id) || null;
+
+/** 某一类有多少句（内置类按句库统计，自建类按自己存的句子） */
+export function catCount(cat) {
+  if (!cat) return 0;
+  if (cat.builtin) return allQuotes().filter((q) => q.k === cat.id).length;
+  return (cat.items || []).length;
+}
+
+/** 当前启用的句子池：内置类按开关筛，自建类按自己的句子铺 */
+export function quotePool() {
+  const cats = quoteCats();
+  const on = new Set(cats.filter((c) => c.on !== false).map((c) => c.id));
+  const out = [];
+  for (const q of allQuotes()) if (on.has(q.k)) out.push(q);
+  for (const c of cats) {
+    if (c.builtin || c.on === false) continue;
+    for (const t of c.items || []) {
+      const text = String(t || '').trim();
+      if (text) out.push({ t: text, s: '', c: c.name, k: c.id });
+    }
+  }
+  return out;
+}
+
+export function poolSize() {
+  return quotePool().length;
+}
+
 /* ---------- 今日励志语 ---------- */
+
+/** 已读记录按句子正文存：换分类、改句子都不会打乱「不重复」 */
+function seenOf(pick) {
+  return new Set((Array.isArray(pick.seen) ? pick.seen : []).map(String));
+}
+
+function rememberPick(date, text, seen) {
+  const r = state().settings.read;
+  const list = [...seen];
+  // 只留最近两轮的记录，别让 app.json 无限长
+  r.pick = { date, t: text, seen: list.slice(-2000) };
+  save();
+}
 
 /**
  * 选句规则（沿用「每日晨读」那套）：
  * - 同一天固定一句，刷新、重开、切模式都不变；
- * - 跨天从未读池里随机抽，抽过的记下来，读完一轮再洗牌重来；
- * - 新一轮的第一句避开上一句，不会相邻两天同句。
+ * - 跨天从未读池里随机抽，抽过的记下来，读完一轮再重来；
+ * - 池子读空后从头开始，并避开上一句。
+ * 池子为空（所有分类都关掉）时返回 null，展示页就不显示励志语。
  */
 export function todayQuote(date = todayStr()) {
-  const list = allQuotes();
+  const pool = quotePool();
+  if (!pool.length) return null;
   const r = state().settings.read;
   const pick = r.pick && typeof r.pick === 'object' ? r.pick : {};
-  const n = list.length;
 
-  if (pick.date === date && Number.isInteger(pick.idx) && pick.idx >= 0 && pick.idx < n) {
-    return { ...list[pick.idx], idx: pick.idx, cat: list[pick.idx].c };
+  if (pick.date === date && pick.t) {
+    const hit = pool.find((x) => x.t === pick.t);
+    if (hit) return hit;
   }
 
-  const seen = new Set(
-    (Array.isArray(pick.seen) ? pick.seen : []).filter((i) => Number.isInteger(i) && i >= 0 && i < n)
-  );
-  let pool = [];
-  for (let i = 0; i < n; i += 1) if (!seen.has(i)) pool.push(i);
-
-  let fresh = false;
-  if (!pool.length) {
-    fresh = true;
-    pool = Array.from({ length: n }, (_, i) => i);
+  const seen = seenOf(pick);
+  let rest = pool.filter((x) => !seen.has(x.t));
+  if (!rest.length) {
     seen.clear();
+    rest = pool.slice();
   }
+  // 新一轮的第一句别和上一句撞
+  if (rest.length > 1 && pick.t) rest = rest.filter((x) => x.t !== pick.t);
 
-  // 洗牌后取第一个
-  for (let i = pool.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  // 新一轮开头别紧接着上一句
-  if (fresh && n > 1 && pool[0] === pick.idx) {
-    const k = 1 + Math.floor(Math.random() * (n - 1));
-    [pool[0], pool[k]] = [pool[k], pool[0]];
-  }
-
-  const idx = pool[0];
-  seen.add(idx);
-  r.pick = { date, idx, seen: [...seen].sort((a, b) => a - b) };
-  save();
-  return { ...list[idx], idx, cat: list[idx].c };
+  const q = rest[Math.floor(Math.random() * rest.length)] || pool[0];
+  seen.add(q.t);
+  rememberPick(date, q.t, seen);
+  return q;
 }
 
 /**
- * 「换一换」：手动换一句。同样避开已经读过的，池子空了就整库重来，
- * 换完这句在今天之内就固定下来，和自动选出来的没区别。
+ * 「换一换」：手动换一句，同样避开读过的和当前这句；
+ * 换完在今天之内固定，和自动选出来的没区别。
  */
 export function nextQuote(date = todayStr()) {
-  const list = allQuotes();
+  const pool = quotePool();
+  if (!pool.length) return null;
+  if (pool.length < 2) return todayQuote(date);
+
   const r = state().settings.read;
   const pick = r.pick && typeof r.pick === 'object' ? r.pick : {};
-  const n = list.length;
-  if (n < 2) return todayQuote(date);
+  const seen = seenOf(pick);
 
-  const cur = Number.isInteger(pick.idx) ? pick.idx : -1;
-  const seen = new Set(
-    (Array.isArray(pick.seen) ? pick.seen : []).filter((i) => Number.isInteger(i) && i >= 0 && i < n)
-  );
-
-  let pool = [];
-  for (let i = 0; i < n; i += 1) if (!seen.has(i) && i !== cur) pool.push(i);
-  if (!pool.length) {
+  let rest = pool.filter((x) => !seen.has(x.t) && x.t !== pick.t);
+  if (!rest.length) {
     seen.clear();
-    for (let i = 0; i < n; i += 1) if (i !== cur) pool.push(i);
+    rest = pool.filter((x) => x.t !== pick.t);
   }
+  if (!rest.length) rest = pool.slice();
 
-  const idx = pool[Math.floor(Math.random() * pool.length)];
-  seen.add(idx);
-  r.pick = { date, idx, seen: [...seen].sort((a, b) => a - b) };
-  save();
-  return { ...list[idx], idx, cat: list[idx].c };
+  const q = rest[Math.floor(Math.random() * rest.length)];
+  seen.add(q.t);
+  rememberPick(date, q.t, seen);
+  return q;
 }
 
 /* ---------- 日期工具 ---------- */

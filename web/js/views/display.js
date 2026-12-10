@@ -236,7 +236,8 @@ function quoteInner(q) {
 }
 
 function quoteHTML() {
-  return `<div class="dsp-quote">${quoteInner(todayQuote())}</div>`;
+  const q = todayQuote();
+  return q ? `<div class="dsp-quote">${quoteInner(q)}</div>` : '';
 }
 
 /** 圆环周长：r = 44 */
@@ -854,8 +855,9 @@ export async function onClick(e) {
   }
   if (act === 'quote-next') {
     const box = document.querySelector('.dsp-quote');
-    if (box && !locked) {
-      box.innerHTML = quoteInner(nextQuote());
+    const q = box && !locked ? nextQuote() : null;
+    if (q) {
+      box.innerHTML = quoteInner(q);
       box.classList.remove('is-switching');
       void box.offsetWidth;
       box.classList.add('is-switching');
