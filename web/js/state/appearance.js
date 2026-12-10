@@ -148,10 +148,29 @@ export async function applyBackground() {
 /** 展示页背景：跟随全局就留空，让底下的层透出来；独立图片同样直接写在元素上 */
 export async function applyDisplayBackground() {
   const root = document.documentElement;
-  const d = state().settings.display;
+  const s = state().settings;
+  const d = s.display;
+  const read = s.read || {};
   const el = document.querySelector('.view-display');
   delete root.dataset.dspImage;
   if (el) el.style.backgroundImage = '';
+
+  // 早读页可以单独挂一张背景图（仅「跟随全局」主题下有效）
+  const ownRead = s.mode === 'read' && read.on !== false
+    && read.theme !== 'classic' && read.bgMode === 'own' && read.bgImage;
+  if (ownRead) {
+    const url = await backgroundUrl(read.bgImage);
+    root.style.setProperty('--dsp-bg-color', 'transparent');
+    if (url) {
+      root.dataset.dspImage = '1';
+      const target = document.querySelector('.view-display');
+      if (target) {
+        target.style.backgroundImage = `url("${url}")`;
+        target.style.backgroundSize = read.bgFit || 'cover';
+      }
+    }
+    return;
+  }
 
   if (d.bgMode === 'color') {
     root.style.setProperty('--dsp-bg-color', d.bg || (themeName() === 'dark' ? '#14151A' : '#F4F3EF'));

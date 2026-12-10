@@ -1,4 +1,4 @@
-import { assignmentOf, enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText, isReadMode, setMode } from '../state.js';
+import { assignmentOf, enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText, isReadMode, setMode, readOn } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { subjectVars } from '../color.js';
 import { homeTpl } from './tpl/home.tpl.js';
@@ -61,6 +61,7 @@ export function render(root) {
   root.innerHTML = homeTpl({
     dateSub, cards, noticeCard,
     readMode: isReadMode(),
+    showMode: readOn(),
     foot: footHTML({ showExport: true }),
     bell: icon('bell', '1.35em'),
     help: icon('help', '1.35em'),

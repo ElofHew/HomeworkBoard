@@ -18,6 +18,7 @@ import {
   exportDataZip, importDataZip, setHotkey, openUrl, markDay,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
+import { enrollYear } from '../read.js';
 import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
 import { openHelp } from '../help.js';
 
@@ -426,6 +427,80 @@ function boardSection() {
       </div>`)}`;
 }
 
+/** 早读：只在早读展示页上生效的几项，跟着早读模式一起用 */
+function readSection() {
+  const r = state().settings.read;
+  const gkYear = enrollYear() + 3;
+  return `
+    ${group('早读', '', `
+      <div class="erow pfx">
+        <span class="elabel">启用早读</span>
+        <button class="switch ${r.on === false ? '' : 'on'}" data-read-toggle="on"></button>
+        <span class="dim">关掉后首页与展示页都不出现「早读」</span>
+      </div>`)}
+    ${group('励志语', '每天一句，同一天不变', `
+      <div class="erow pfx">
+        <span class="elabel">显示励志语</span>
+        <button class="switch ${r.quote ? 'on' : ''}" data-read-toggle="quote"></button>
+        <span class="dim">句库 917 句，读过的不重复</span>
+      </div>`)}
+    ${group('倒计时', '', `
+      <div class="erow pfx">
+        <span class="elabel">显示倒计时</span>
+        <button class="switch ${r.countdown ? 'on' : ''}" data-read-toggle="countdown"></button>
+        <span class="dim">排在励志语与任务之后，放不下时先收它</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">入学年份</span>
+        <input class="einput w-sm" type="number" min="2000" max="2100" step="1"
+          data-read="enrollYear" value="${Number(r.enrollYear) || ''}" placeholder="留空按当前学年">
+        <span class="dim" id="read-gk">高考 ${gkYear} 年</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">节日节气</span>
+        <button class="switch ${r.holidays ? 'on' : ''}" data-read-toggle="holidays"></button>
+        <span class="dim">再显示下一个节日与节气</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">样式</span>
+        <div class="seg" data-seg="cdstyle">
+          ${[['ring', '圆环'], ['bar', '进度条'], ['number', '纯数字']].map(([v, n]) =>
+    `<button data-read-style="${v}" class="${(r.cdStyle || 'ring') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>`)}
+    ${group('今日检查横幅', '', `
+      <div class="erow pfx">
+        <span class="elabel">显示横幅</span>
+        <button class="switch ${r.banner === false ? '' : 'on'}" data-read-toggle="banner"></button>
+        <span class="dim">汇总带「检查」处置的早读条目</span>
+      </div>`)}
+    ${group('页面样式', '', `
+      <div class="erow pfx">
+        <span class="elabel">主题</span>
+        <div class="seg" data-seg="readtheme">
+          ${[['follow', '跟随全局'], ['classic', '经典样式']].map(([v, n]) =>
+    `<button data-read-theme="${v}" class="${(r.theme || 'follow') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+        <span class="dim">经典样式＝暖色深底 + 宋体</span>
+      </div>
+      ${(r.theme || 'follow') === 'follow' ? `<div class="erow pfx">
+        <span class="elabel">背景</span>
+        <div class="seg" data-seg="readbg">
+          ${[['follow', '跟随全局'], ['own', '独立图片']].map(([v, n]) =>
+    `<button data-read-bg="${v}" class="${(r.bgMode || 'follow') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>` : ''}
+      ${(r.theme || 'follow') === 'follow' && r.bgMode === 'own' ? `<div class="erow pfx">
+        <span class="elabel">图片</span>
+        <button class="btn small" data-act="read-bg-pick">管理背景图…</button>
+        <span class="dim" style="flex:1">${r.bgImage ? '已经选了一张' : '还没选'}</span>
+        <div class="seg" data-seg="readbgfit">
+          ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
+    `<button data-read-bg-fit="${v}" class="${(r.bgFit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
+        </div>
+      </div>` : ''}`)}`;
+}
+
 /** 科目：首页九宫格、编辑台和展示页都用这份清单 */
 function subjectsSection() {
   return `
@@ -669,6 +744,7 @@ const SECTIONS = [
   ['personal', '个性化', personalSection],
   ['editor', '编辑器', editorSection],
   ['board', '展示页', boardSection],
+  ['read', '早读', readSection],
   ['notice', '通知条', noticeSection],
   ['subjects', '科目', subjectsSection],
   ['system', '系统', systemSection],
@@ -876,7 +952,9 @@ function rerender(secs) {
   for (const sec of secs) {
     const pane = rootEl.querySelector(`[data-pane="${sec}"]`);
     if (!pane) continue;
-    const html = sec === 'personal' ? personalSection() : sec === 'board' ? boardSection() : null;
+    const html = sec === 'personal' ? personalSection()
+      : sec === 'board' ? boardSection()
+        : sec === 'read' ? readSection() : null;
     if (html) pane.innerHTML = html;
   }
 }
@@ -953,6 +1031,15 @@ export function onInput(e) {
     if (!st.settings.display.crossDayCutoff) st.settings.display.crossDayCutoff = {};
     st.settings.display.crossDayCutoff[d.crossTime] = el.value || '07:00';
     save();
+    return;
+  }
+
+  if (d.read === 'enrollYear') {
+    const v = Number(el.value);
+    st.settings.read.enrollYear = Number.isFinite(v) && v > 2000 && v < 2100 ? v : 0;
+    save();
+    const tag = rootEl?.querySelector('#read-gk');
+    if (tag) tag.textContent = `高考 ${enrollYear() + 3} 年`;
     return;
   }
 
@@ -1397,6 +1484,70 @@ export function onClick(e) {
     save();
     applyBackground();
     rerender(['personal']);
+    return;
+  }
+
+  /* ---------- 早读 ---------- */
+
+  const readToggle = e.target.closest('[data-read-toggle]');
+  if (readToggle) {
+    const key = readToggle.dataset.readToggle;
+    const r = state().settings.read;
+    r[key] = !r[key];
+    readToggle.classList.toggle('on', !!r[key]);
+    save();
+    return;
+  }
+
+  const readStyle = e.target.closest('[data-read-style]');
+  if (readStyle) {
+    state().settings.read.cdStyle = readStyle.dataset.readStyle;
+    segPick(readStyle, '[data-read-style]');
+    save();
+    return;
+  }
+
+  const readTheme = e.target.closest('[data-read-theme]');
+  if (readTheme) {
+    state().settings.read.theme = readTheme.dataset.readTheme;
+    segPick(readTheme, '[data-read-theme]');
+    save();
+    later(() => rerender(['read']));
+    return;
+  }
+
+  const readBg = e.target.closest('[data-read-bg]');
+  if (readBg) {
+    state().settings.read.bgMode = readBg.dataset.readBg;
+    segPick(readBg, '[data-read-bg]');
+    save();
+    later(() => rerender(['read']));
+    return;
+  }
+
+  const readBgFit = e.target.closest('[data-read-bg-fit]');
+  if (readBgFit) {
+    state().settings.read.bgFit = readBgFit.dataset.readBgFit;
+    segPick(readBgFit, '[data-read-bg-fit]');
+    save();
+    applyDisplayBackground();
+    return;
+  }
+
+  const readBgPick = e.target.closest('[data-act="read-bg-pick"]');
+  if (readBgPick) {
+    openBgPicker({
+      title: '早读页背景图',
+      current: state().settings.read.bgImage || '',
+      onApply: (name) => {
+        state().settings.read.bgImage = name;
+        state().settings.read.bgMode = 'own';
+        save();
+        applyDisplayBackground();
+        rerender(['read']);
+        toast('早读页背景已换上');
+      },
+    });
     return;
   }
 
