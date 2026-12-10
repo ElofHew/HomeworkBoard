@@ -1,6 +1,6 @@
 import {
   getDay, tonightItems, daySummary, assignmentsPendingOn, state, setTheme, itemMarks, save, viewDate,
-  getChecks, toggleCheck, applyDisplayBackground, isReadMode, setMode, hotLabel,
+  getChecks, toggleCheck, applyDisplayBackground, isReadMode, setMode, hotLabel, hotMark, readOn,
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
@@ -10,6 +10,7 @@ import { askPin, setAwake, goFullscreen, exitFullscreen, toast, replayEnter } fr
 import { icon } from '../icons.js';
 import { displayTpl, displayControls } from './tpl/display.tpl.js';
 import { estimateMinutes } from '../compose.js';
+import { todayQuote, countdowns } from '../read.js';
 
 let timer = null;
 let boardEl = null;
@@ -29,13 +30,15 @@ let noticeIndex = 0;
 let noticeTimer = null;
 /* 课堂勾选写在当天的 checks 里，重启后仍然在 */
 let renderDate = '';
+/* 早读「经典样式」：卡片按深色取色，背景交给 CSS 的暖色渐变 */
+let classicMode = false;
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
 }
 
 function cardVars(subject) {
-  return subjectVars(subject, (r) => rampOf(r));
+  return subjectVars(subject, (r) => rampOf(r), classicMode ? 'dark' : null);
 }
 
 function accentOf(subj) {
@@ -78,8 +81,9 @@ function markName(id) {
 
 function itemLine(it, today) {
   const ty = typeList().find((t) => t.id === it.type) || typeList()[0];
+  const hot = hotMark();
   const flags = itemMarks(it)
-    .map((id) => `<span class="cflag${id === 'submit' ? ' hot' : ''}">${esc(markName(id))}</span>`)
+    .map((id) => `<span class="cflag${id === hot ? ' hot' : ''}">${esc(markName(id))}</span>`)
     .join('');
   const late = it.due < today;
   const done = (getChecks(today) || []).includes(it.id);
@@ -185,13 +189,76 @@ function layoutMenuHTML(active) {
   </div>`;
 }
 
-/** 底栏最右的作业 / 早读切换；锁屏时不给点 */
+/** 底栏最右的作业 / 早读切换；锁屏或早读关掉时不给点 */
 function modeBarHTML(read) {
-  if (locked) return '';
+  if (locked || !readOn()) return '';
   return `<span class="dsp-mode">
     <button data-mode="homework" class="${read ? '' : 'on'}">作业</button>
     <button data-mode="read" class="${read ? 'on' : ''}">早读</button>
   </span>`;
+}
+
+/* ---------- 早读：励志语与倒计时 ---------- */
+
+/** 最后一个分句用暖色强调，和「每日晨读」一个处理 */
+function highlightQuote(text) {
+  const raw = String(text || '');
+  const tail = raw.replace(/[。！？]$/, '');
+  const pos = tail.lastIndexOf('，');
+  const seg = tail.length - pos - 1;
+  if (pos >= 6 && seg >= 2 && seg <= 14) {
+    return `${esc(tail.slice(0, pos + 1))}<em>${esc(tail.slice(pos + 1))}</em>${esc(raw.slice(tail.length))}`;
+  }
+  return esc(raw);
+}
+
+function quoteHTML() {
+  const q = todayQuote();
+  return `<div class="dsp-quote">
+      <div class="q-eyebrow">每日晨读 · ${esc(q.c)}</div>
+      <div class="q-text">${highlightQuote(q.t)}</div>
+      ${q.s ? `<div class="q-src">—— ${esc(q.s)}</div>` : ''}
+    </div>`;
+}
+
+/** 圆环周长：r = 44 */
+const RING_C = 2 * Math.PI * 44;
+
+function countdownHTML() {
+  const rset = state().settings.read;
+  const list = countdowns();
+  if (!list.length) return '';
+  const style = ['ring', 'bar', 'number'].includes(rset.cdStyle) ? rset.cdStyle : 'ring';
+
+  const body = list.map((c) => {
+    const pct = Math.round(c.pct * 1000) / 10;
+    if (style === 'ring') {
+      const off = (RING_C * (1 - c.pct)).toFixed(1);
+      return `<div class="cd-item" data-cd="${c.key}">
+          <div class="cd-ring-wrap">
+            <svg class="cd-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="cd-track" cx="50" cy="50" r="44"></circle>
+              <circle class="cd-fill" cx="50" cy="50" r="44"
+                stroke-dasharray="${RING_C.toFixed(1)}" stroke-dashoffset="${off}"></circle>
+            </svg>
+            <b class="cd-num">${c.days}<small>天</small></b>
+          </div>
+          <span class="cd-label">${esc(c.label)}</span>
+        </div>`;
+    }
+    if (style === 'bar') {
+      return `<div class="cd-item" data-cd="${c.key}">
+          <div class="cd-row"><span class="cd-label">${esc(c.label)}</span><b class="cd-num">${c.days}<small>天</small></b></div>
+          <div class="cd-track"><i style="width:${pct}%"></i></div>
+        </div>`;
+    }
+    return `<div class="cd-item" data-cd="${c.key}">
+        <b class="cd-num">${c.days}<small>天</small></b>
+        <span class="cd-label">${esc(c.label)}</span>
+      </div>`;
+  }).join('');
+
+  return `<div class="dsp-countdown style-${style}">${body}</div>`;
 }
 
 export function render(root) {
@@ -200,6 +267,8 @@ export function render(root) {
   clockDay = todayStr();
   currentDate = today;
   const read = isReadMode();
+  // 早读经典样式：卡片按深色取色，背景交给 CSS
+  classicMode = read && state().settings.read.theme === 'classic';
   const day = getDay(today);
   const sum = daySummary(today);
   const disp = state().settings.display;
@@ -238,7 +307,9 @@ export function render(root) {
   else cols = n <= 1 ? 'cols-1' : (n === 2 || n === 4) ? 'cols-2' : 'cols-3';
 
   tonightData = tonight;
-  const showToday = disp.showToday !== false;
+  const rset = state().settings.read;
+  // 早读的「今日检查」横幅有自己的开关，作业模式仍看展示页那个
+  const showToday = disp.showToday !== false && (!read || rset.banner !== false);
   const hot = hotLabel();
   const tonightHTML = showToday && tonight.length
     ? `<div class="tonight">
@@ -283,22 +354,29 @@ export function render(root) {
     ? `<main class="board ${cols}${layoutClass ? ` ${layoutClass}` : ''}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
     : `<div class="empty-board">今天还没有${read ? '早读任务' : '布置作业'}</div>`;
 
+  // 早读页：励志语优先，其次是任务，倒计时排在最后（放不下时先收它）
+  const quote = read && rset.quote ? quoteHTML() : '';
+  const cd = read && rset.countdown ? countdownHTML() : '';
+
   root.innerHTML = displayTpl({
     locked,
     compact: !!disp.compactCards,
+    classic: read && rset.theme === 'classic',
+    readMode: read,
     style,
     dateLabel: dateLabel(today),
     weekday: weekday(today),
     controls: displayControls({ locked, icon, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' }),
     layoutMenu: layoutMenuHTML(mode),
     clock: disp.showClock === false ? '' : '<div class="dsp-clock" id="clock">--:--</div>',
+    quote,
     noticeTop,
     tonight: tonightHTML,
     board: boardHTML,
     noticeBottom,
+    countdown: cd,
     sum: boardSum,
     hotLabel: hot,
-    readMode: read,
     modeBar: modeBarHTML(read),
     minutes: estimateOn() && disp.showMinutes && totalMin ? totalMin : 0,
   });
@@ -311,7 +389,9 @@ export function render(root) {
   fit();
   startNoticeCarousel(notes, ncfg, carousel);
   bindDrag(root);
-  applyDisplayBackground(root);
+  // 经典样式自带暖色底，不再铺展示页的背景
+  if (classicMode) document.documentElement.style.setProperty('--dsp-bg-color', 'transparent');
+  else applyDisplayBackground(root);
   setupPaging();
   setAwake(true);
   window.removeEventListener('resize', fitOnResize);
@@ -647,8 +727,25 @@ function layoutTonight() {
 }
 
 function fitOnResize() {
+  // 窗口变大后，把上次收起来的倒计时放回来再量
+  document.querySelectorAll('.dsp-countdown.is-dropped').forEach((el) => {
+    el.classList.remove('is-dropped');
+    el.style.display = '';
+  });
   layoutTonight();
   fit();
+}
+
+/**
+ * 早读页放不下时先收倒计时：励志语 >= 早读任务 > 倒计时。
+ * 返回是否真的收掉了一块，没得收就返回 false。
+ */
+function dropCountdown() {
+  const el = document.querySelector('.dsp-countdown');
+  if (!el || el.classList.contains('is-dropped')) return false;
+  el.classList.add('is-dropped');
+  el.style.display = 'none';
+  return true;
 }
 
 /** 内容超出屏幕时用二分法缩小字号；缩到 0.7 仍溢出就允许纵向滚动，不再静默裁切 */
@@ -667,6 +764,12 @@ function fit() {
 
   const MIN = 0.7;
   boardEl.style.setProperty('--fit', String(MIN));
+  // 缩到最小仍放不下：早读页先收掉倒计时，给励志语和任务腾地方
+  if (over() && dropCountdown()) {
+    boardEl.style.setProperty('--fit', '1');
+    if (!over()) return;
+    boardEl.style.setProperty('--fit', String(MIN));
+  }
   if (over()) {
     // 已经到最小字号还放不下：保底让内容能滚动看全
     boardEl.classList.add('is-overflow');

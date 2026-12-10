@@ -1,0 +1,234 @@
+/* read.css —— 早读展示页：励志语、倒计时、经典样式（在 display.css 之后加载） */
+
+/* ============ 励志语 ============ */
+.dsp-quote {
+  flex: none;
+  text-align: center;
+  padding: 0.1em 0 0.2em;
+}
+
+.dsp-quote .q-eyebrow {
+  font-size: 0.46em;
+  letter-spacing: 0.3em;
+  color: var(--text-3);
+  margin-bottom: 0.5em;
+  white-space: nowrap;
+}
+
+.dsp-quote .q-text {
+  font-size: 1.32em;
+  line-height: 1.42;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dsp-quote .q-text em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.dsp-quote .q-src {
+  margin-top: 0.45em;
+  font-size: 0.48em;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
+}
+
+/* 屏幕矮的时候别让励志语把任务挤没 */
+@media (max-height: 820px) {
+  .dsp-quote .q-text { font-size: 1.05em; -webkit-line-clamp: 2; }
+  .dsp-quote .q-eyebrow { margin-bottom: 0.3em; }
+}
+
+/* ============ 倒计时 ============ */
+.dsp-countdown {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.6em;
+  padding: 0.25em 0 0.1em;
+}
+
+.cd-item { position: relative; }
+.cd-num {
+  font-size: 1.05em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  line-height: 1.1;
+}
+.cd-num small {
+  font-size: 0.4em;
+  font-weight: 400;
+  margin-left: 0.18em;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+}
+.cd-label {
+  font-size: 0.46em;
+  letter-spacing: 0.12em;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 纯数字：一排大数字 */
+.dsp-countdown.style-number .cd-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  min-width: 4.2em;
+}
+.dsp-countdown.style-number .cd-item + .cd-item {
+  border-left: 1px solid var(--line);
+}
+
+/* 圆环 */
+.dsp-countdown.style-ring .cd-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+}
+.dsp-countdown.style-ring .cd-ring-wrap {
+  position: relative;
+  width: 4.2em;
+  height: 4.2em;
+  display: grid;
+  place-items: center;
+}
+.dsp-countdown.style-ring .cd-num { font-size: 0.78em; }
+.dsp-countdown.style-ring .cd-label { font-size: 0.44em; }
+.cd-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.cd-ring .cd-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 5;
+}
+.cd-ring .cd-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s ease;
+}
+
+/* 进度条 */
+.dsp-countdown.style-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4em;
+  width: min(40em, 76%);
+  margin: 0 auto;
+}
+.dsp-countdown.style-bar .cd-item { display: flex; flex-direction: column; gap: 0.18em; }
+.dsp-countdown.style-bar .cd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+}
+.dsp-countdown.style-bar .cd-num { font-size: 0.7em; }
+.dsp-countdown.style-bar .cd-track {
+  height: 0.26em;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.dsp-countdown.style-bar .cd-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.6s ease;
+}
+
+/* ============ 经典样式：暖色深底 + 宋体，取自「每日晨读」 ============ */
+.view-display.is-classic {
+  --text: #ded8c9;
+  --text-2: #b0a99a;
+  --text-3: #837f74;
+  --surface: #1b2627;
+  --surface-2: #223031;
+  --surface-3: #2a3a3b;
+  --line: rgba(184, 161, 125, 0.24);
+  --line-strong: rgba(184, 161, 125, 0.36);
+  --accent: #b8a17d;
+  --accent-soft: rgba(184, 161, 125, 0.14);
+  --warn-bg: rgba(184, 161, 125, 0.14);
+  --warn-fg: #dcc79f;
+  position: relative;
+  background-color: #111a1c;
+  background-image:
+    radial-gradient(ellipse 60% 48% at 50% 42%, rgba(143, 165, 155, 0.07), transparent 72%),
+    radial-gradient(ellipse 48% 38% at 50% 50%, rgba(184, 161, 125, 0.06), transparent 70%),
+    linear-gradient(160deg, #111a1c 0%, #1b2627 52%, #111a1c 100%);
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+/* 细边框与背景「晨」字，压在最底层 */
+.view-display.is-classic::before {
+  content: "";
+  position: absolute;
+  inset: 0.75em;
+  border: 1px solid rgba(184, 161, 125, 0.2);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 0;
+}
+.view-display.is-classic::after {
+  content: "晨";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -54%);
+  font-size: min(46vh, 40vw);
+  line-height: 1;
+  color: rgba(184, 161, 125, 0.05);
+  pointer-events: none;
+  z-index: 0;
+}
+.view-display.is-classic > * { position: relative; z-index: 1; }
+
+.view-display.is-classic .dsp-quote .q-text {
+  font-size: 1.6em;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 42px rgba(184, 161, 125, 0.12);
+}
+.view-display.is-classic .dsp-quote .q-text em {
+  color: var(--accent);
+  text-shadow: 0 0 30px rgba(184, 161, 125, 0.22);
+}
+.view-display.is-classic .dsp-quote .q-eyebrow { color: #8fa59b; letter-spacing: 0.4em; }
+
+/* 卡片：暖色半透明底，科目颜色只留在文字上 */
+.view-display.is-classic .card {
+  background: rgba(184, 161, 125, 0.045) !important;
+  border: 1px solid rgba(184, 161, 125, 0.12);
+}
+.view-display.is-classic .line .badge { background: rgba(184, 161, 125, 0.16); }
+.view-display.is-classic .cflag { background: rgba(184, 161, 125, 0.1); }
+.view-display.is-classic .cflag.hot { background: rgba(184, 161, 125, 0.26); color: #f0e4cd; }
+.view-display.is-classic .tonight { background: rgba(184, 161, 125, 0.12); color: var(--warn-fg); }
+.view-display.is-classic .tonight-item { background: rgba(184, 161, 125, 0.14); color: #e8dcc4; }
+.view-display.is-classic .notice-bar { background: rgba(143, 165, 155, 0.12); color: #9db3a8; }
+.view-display.is-classic .empty-board { color: var(--text-3); }
+.view-display.is-classic .dsp-mode { background: rgba(184, 161, 125, 0.1); box-shadow: none; }
+.view-display.is-classic .dsp-mode button.on { background: rgba(184, 161, 125, 0.22); color: #e6d3ae; }
+.view-display.is-classic .board-pager i { background: rgba(184, 161, 125, 0.28); }
+.view-display.is-classic .board-pager i.on { background: var(--accent); }

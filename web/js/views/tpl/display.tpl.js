@@ -1,21 +1,23 @@
 /* 展示页骨架 */
 export function displayTpl(p) {
   return `
-    <div class="view-display${p.locked ? ' is-locked' : ''}${p.compact ? ' compact' : ''}" style="${p.style}">
+    <div class="view-display${p.locked ? ' is-locked' : ''}${p.compact ? ' compact' : ''}${p.readMode ? ' is-read' : ''}${p.classic ? ' is-classic' : ''}" style="${p.style}">
       <header class="dsp-head">
         <div class="dsp-date">${p.dateLabel}<small>${p.weekday}</small></div>
         <div style="flex:1"></div>
         ${p.clock}
         <div class="dsp-controls" id="dsp-controls">${p.controls}${p.layoutMenu}</div>
       </header>
+      ${p.quote}
       ${p.noticeTop}
       ${p.tonight}
       ${p.board}
       ${p.noticeBottom}
+      ${p.countdown}
       <footer class="dsp-foot">
         <span>共 ${p.sum.subjects} 科 · ${p.sum.items} 项</span>
         ${p.minutes ? `<span>预计 ${p.minutes} 分钟</span>` : ''}
-        ${p.sum.tonight ? `<span class="foot-hot">${p.hotLabel} ${p.sum.tonight} 项</span>` : `<span>今天没有${p.readMode ? '早读任务' : '必交作业'}</span>`}
+        ${p.sum.tonight ? `<span class="foot-hot">${p.hotLabel} ${p.sum.tonight} 项</span>` : `<span>今天没有${p.readMode ? '要检查的早读任务' : '必交作业'}</span>`}
         ${p.modeBar}
       </footer>
     </div>`;
