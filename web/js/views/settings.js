@@ -15,10 +15,10 @@ import { settingsTpl } from './tpl/settings.tpl.js';
 import {
   dataDir, openDataDir, appInfo, setAutostart, snapshots, backups, restoreBackupFile,
   dataStats, exportBackup, clearAll, dropPending, restoreSnapshotFile,
-  exportDataZip, importDataZip, setHotkey, openUrl, markDay,
+  exportDataZip, importDataZip, setHotkey, openUrl, markDay, saveExport, openExports,
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
-import { enrollYear } from '../read.js';
+import { enrollYear, quoteCats, catCount, catById, poolSize } from '../read.js';
 import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
 import { openHelp } from '../help.js';
 
@@ -168,7 +168,15 @@ function subjectRows() {
 
 /* ---------- 分区 ---------- */
 
-const ACCENTS = ['#185FA5', '#2E7D53', '#B7791F', '#6C5CE7', '#B03A5B', '#3F4B57'];
+const ACCENTS = [
+  ['#185FA5', '深海蓝'],
+  ['#2E7D53', '松林绿'],
+  ['#B7791F', '暖阳黄'],
+  ['#6C5CE7', '星夜紫'],
+  ['#B03A5B', '胭脂红'],
+  ['#3F4B57', '石墨灰'],
+  ['#FB7299', '哔哩粉'],
+];
 
 /** 个性化：原来「外观」+「界面」里所有跟长相有关的项，按「主题 → 颜色 → 背景 → 字体 → 缩放」排 */
 function personalSection() {
@@ -180,7 +188,6 @@ function personalSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">按时间段自动切换</div>
-          <div class="setting-desc">开启后忽略手动选择</div>
         </div>
         <button class="switch ${s.autoTheme?.on ? 'on' : ''}" id="auto-theme"></button>
       </div>
@@ -195,10 +202,10 @@ function personalSection() {
           <button data-set-theme="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
         </div>
       </div>`)}
-    ${group('强调色', '', `
+    ${group('主题色', '', `
       <div class="erow pfx">
-        ${ACCENTS.map((c) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
-          data-accent="${c}" style="--sw:${c}" title="${c}"></button>`).join('')}
+        ${ACCENTS.map(([c, name]) => `<button class="swatch ${String(u.accent).toLowerCase() === c.toLowerCase() ? 'on' : ''}"
+          data-accent="${c}" style="--sw:${c}" title="${name}"></button>`).join('')}
         <input type="color" class="ecolor" data-ui="accent" value="${esc(u.accent || '#185FA5')}">
       </div>`)}
     ${group('背景', '图片最多留 30 张', `
@@ -207,13 +214,13 @@ function personalSection() {
           <button data-bg-kind="color" class="${bg.kind === 'image' ? '' : 'on'}">纯色</button>
           <button data-bg-kind="image" class="${bg.kind === 'image' ? 'on' : ''}">图片</button>
         </div>
+        <span class="elabel">底色</span>
         <input type="color" class="ecolor" data-bg="color" value="${esc(bg.color || themeBg())}">
-        <span class="dim">图片失败时的兜底</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">图片</span>
         <button class="btn small" data-act="bg-pick">管理背景图…</button>
-        <span class="dim" style="flex:1">${bg.image ? '已经选了一张' : '还没选'}</span>
+        <span class="dim" style="flex:1">${bg.image ? '已选' : '未选'}</span>
         ${bg.image ? '<button class="icon-btn" data-act="bg-clear" title="清除图片">×</button>' : ''}
       </div>
       <div class="erow pfx">
@@ -241,7 +248,7 @@ function personalSection() {
         <button class="btn small" data-act="font-apply">应用</button>
         <button class="btn small" data-act="font-reset">恢复默认</button>
       </div>
-      <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}（没装的字体会退回默认）</div>`)}
+      <div class="dim" style="font-size:.8rem">当前：${u.font ? esc(u.font) : '默认字体'}</div>`)}
     ${group('缩放', '', `
       <div class="erow pfx">
         <span class="elabel">整体</span>
@@ -256,11 +263,10 @@ function personalSection() {
         <button class="btn small" data-ui-reset="text">回到 100%</button>
       </div>
       <div class="erow pfx">
-        <span class="elabel">优化</span>
+        <span class="elabel">字号自适应</span>
         <button class="switch ${u.optimize === false ? '' : 'on'}" id="opt-scale"></button>
-        <span class="dim">按窗口高度自动放大字号</span>
       </div>`)}
-    ${group('动效', '老机器可以关掉', `
+    ${group('动效', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">界面过渡动画</div>
@@ -280,7 +286,7 @@ function editorSection() {
             ${c.builtin ? 'readonly title="内置类别，不能改名"' : ''}>
           <span class="dim">${c.items.length} 块</span>
           <input type="color" class="ecolor" data-cat-color="${c.id}"
-            value="${esc(catHex(c.color))}" title="这一类的颜色，随便挑">
+            value="${esc(catHex(c.color))}" title="类别颜色">
           ${c.builtin
             ? '<span class="builtin-tag" title="内置类别，不能删">内置</span>'
             : `<button class="icon-btn" data-cat-del="${c.id}" title="删掉这个类别">×</button>`}
@@ -288,7 +294,7 @@ function editorSection() {
         ${chipListEditor(c.id, c.items)}
       </div>`).join('')}
       <div class="erow add">
-        <input class="einput" id="new-cat" placeholder="新类别名字，比如「实验」">
+        <input class="einput" id="new-cat" placeholder="新类别名">
         <button class="btn small" data-cat-add>添加类别</button>
       </div>`)}
     ${group('范围', '', prefixEditor())}
@@ -297,7 +303,7 @@ function editorSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">非中文字符自动加空格</div>
-          <div class="setting-desc">块以字母或数字开头时，和前面隔开一个空格</div>
+          <div class="setting-desc">字母或数字开头的块，前面留一个空格</div>
         </div>
         <button class="switch ${editor().spaceLatin === false ? '' : 'on'}" id="space-latin"></button>
       </div>
@@ -350,33 +356,29 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">用时</span>
         <button class="switch ${d.showMinutes ? 'on' : ''}" data-disp-toggle="showMinutes"></button>
-        <span class="dim">卡片与底部都显示</span>
       </div>`)}
     ${group('显示', '', `
       <div class="erow pfx">
         <span class="elabel">今日必交</span>
         <button class="switch ${d.showToday === false ? '' : 'on'}" data-disp-toggle="showToday"></button>
-        <span class="dim">展示页顶部横幅</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">跨天作业</span>
         <button class="switch ${d.showCrossDay === false ? '' : 'on'}" data-disp-toggle="showCrossDay"></button>
-        <span class="dim">显示之前布置、今天要交的作业</span>
+        <span class="dim">前几天布置、今天要交</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">只看未交</span>
         <button class="switch ${d.onlyUndone ? 'on' : ''}" data-disp-toggle="onlyUndone"></button>
-        <span class="dim">隐藏展示页里已勾选的条目</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">缩小标题</span>
         <button class="switch ${d.compactCards ? 'on' : ''}" data-disp-toggle="compactCards"></button>
-        <span class="dim">卡片标题变小，突出作业正文</span>
       </div>
       <div class="erow pfx">
-        <span class="elabel">轮播</span>
+        <span class="elabel">自动分页</span>
         <button class="switch ${state().settings.display.showPager ? 'on' : ''}" id="pager-on"></button>
-        <span class="dim">放不下时自动分页</span>
+        <span class="dim">放不下时翻页</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">间隔</span>
@@ -384,12 +386,11 @@ function boardSection() {
           ${[[0, '关'], [10, '10s'], [15, '15s'], [20, '20s'], [30, '30s'], [60, '60s']].map(([v, n]) =>
     `<button data-pager-sec="${v}" class="${Number(d.pagerSeconds) === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">关＝手动翻页</span>
+        <span class="dim">关＝手动</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">时钟</span>
         <button class="switch ${state().settings.display.showClock === false ? '' : 'on'}" id="clock-on"></button>
-        <span class="dim">日期始终显示</span>
       </div>`)}
     ${group('跨天过期', '只在指定时刻前显示', `
       ${[['', '未确定'], ['课前', '课前'], ['早晨', '早晨'], ['上午', '上午'], ['中午', '中午'], ['下午', '下午'], ['傍晚', '傍晚'], ['晚上', '晚上']].map(([key, label]) =>
@@ -397,14 +398,14 @@ function boardSection() {
        <span class="elabel">${label}</span>
        <input type="time" class="einput w-name" data-cross-time="${key}" value="${esc((d.crossDayCutoff || {})[key] || '07:00')}">
      </div>`).join('')}`)}
-    ${group('布局模式', '手动指定列宽', `
+    ${group('布局模式', '', `
       <div class="erow pfx">
         <div class="seg" data-seg="layoutmode">
           ${[['auto', '自动'], ['duo', '双列'], ['left', '靠左'], ['right', '靠右'], ['trio', '三列']].map(([v, n]) =>
     `<button data-layout-mode="${v}" class="${(d.layoutMode || 'auto') === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
       </div>
-      <div class="dim" style="font-size:.8rem">自动按科目数判断；双列/三列等宽；靠左左宽右窄，靠右左窄右宽。</div>`)}
+      <div class="dim" style="font-size:.8rem">自动按科目数定列数；靠左＝左宽右窄。</div>`)}
     ${group('排布方式', '手动排布可直接拖动卡片换位', `
       <div class="erow pfx">
         <div class="seg" data-seg="layout">
@@ -415,9 +416,8 @@ function boardSection() {
       <div class="erow pfx">
         <span class="elabel">填充</span>
         <button class="switch ${state().settings.display.fill ? 'on' : ''}" id="fill-on"></button>
-        <span class="dim">拉伸铺满</span>
       </div>`)}
-    ${group('退出密码', '不设就不问', `
+    ${group('退出密码', '不设则直接解锁', `
       <div class="erow pfx">
         <span class="elabel">密码</span>
         <span class="dim" id="pin-state">${state().settings.pin ? `已设置 ${pinVisible ? state().settings.pin : '●'.repeat(String(state().settings.pin).length)}` : '未设置'}</span>
@@ -437,19 +437,24 @@ function readSection() {
       <div class="erow pfx">
         <span class="elabel">启用早读</span>
         <button class="switch ${r.on === false ? '' : 'on'}" data-read-toggle="on"></button>
-        <span class="dim">关掉后首页与展示页都不出现「早读」</span>
+        <span class="dim">关掉后不显示切换条</span>
       </div>`)}
     ${group('励志语', '每天一句，同一天不变', `
       <div class="erow pfx">
         <span class="elabel">显示励志语</span>
         <button class="switch ${r.quote ? 'on' : ''}" data-read-toggle="quote"></button>
-        <span class="dim">句库 917 句，读过的不重复</span>
+      </div>`)}
+    ${group('句库', `${quoteCats().reduce((n, c) => n + catCount(c), 0)} 句 · 启用 ${poolSize()}`, `
+      <div class="erow-list" id="ed-quote-cats">${quoteCatRows()}</div>
+      <div class="erow add">
+        <input class="einput" id="new-qcat" placeholder="新类别名">
+        <button class="btn small" data-act="qcat-add">添加类别</button>
       </div>`)}
     ${group('倒计时', '', `
       <div class="erow pfx">
         <span class="elabel">显示倒计时</span>
         <button class="switch ${r.countdown ? 'on' : ''}" data-read-toggle="countdown"></button>
-        <span class="dim">排在励志语与任务之后，放不下时先收它</span>
+        <span class="dim">放不下时先收它</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">入学年份</span>
@@ -460,7 +465,6 @@ function readSection() {
       <div class="erow pfx">
         <span class="elabel">节日节气</span>
         <button class="switch ${r.holidays ? 'on' : ''}" data-read-toggle="holidays"></button>
-        <span class="dim">再显示下一个节日与节气</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">样式</span>
@@ -469,11 +473,11 @@ function readSection() {
     `<button data-read-style="${v}" class="${(r.cdStyle || 'ring') === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
       </div>`)}
-    ${group('今日检查横幅', '', `
+    ${group('今日检查', '', `
       <div class="erow pfx">
-        <span class="elabel">显示横幅</span>
+        <span class="elabel">顶部横幅</span>
         <button class="switch ${r.banner === false ? '' : 'on'}" data-read-toggle="banner"></button>
-        <span class="dim">汇总带「检查」处置的早读条目</span>
+        <span class="dim">只数「检查」的条目</span>
       </div>`)}
     ${group('页面样式', '', `
       <div class="erow pfx">
@@ -482,7 +486,7 @@ function readSection() {
           ${[['follow', '跟随全局'], ['classic', '经典样式']].map(([v, n]) =>
     `<button data-read-theme="${v}" class="${(r.theme || 'follow') === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">经典样式＝暖色深底 + 宋体</span>
+        <span class="dim">暖色深底 + 宋体</span>
       </div>
       <div class="erow pfx${classic ? ' is-off' : ''}">
         <span class="elabel">背景</span>
@@ -494,12 +498,157 @@ function readSection() {
       ${r.bgMode === 'own' ? `<div class="erow pfx${classic ? ' is-off' : ''}">
         <span class="elabel">图片</span>
         <button class="btn small" data-act="read-bg-pick"${classic ? ' disabled' : ''}>管理背景图…</button>
-        <span class="dim" style="flex:1">${r.bgImage ? '已经选了一张' : '还没选'}</span>
+        <span class="dim" style="flex:1">${r.bgImage ? '已选' : '未选'}</span>
         <div class="seg" data-seg="readbgfit">
           ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
     `<button data-read-bg-fit="${v}" class="${(r.bgFit || 'cover') === v ? 'on' : ''}"${classic ? ' disabled' : ''}>${n}</button>`).join('')}
         </div>
       </div>` : ''}`)}`;
+}
+
+
+/** 句库分类：内置三类只能开关，自建的能改名、加句子、删掉 */
+function quoteCatRows() {
+  return quoteCats().map((c) => {
+    const on = c.on !== false;
+    const count = `<span class="dim">${catCount(c)} 句</span>`;
+    const toggle = `<button class="switch ${on ? 'on' : ''}" data-qcat-toggle="${esc(c.id)}"></button>`;
+    if (c.builtin) {
+      return `<div class="erow" data-qcat="${esc(c.id)}">
+        <span class="elabel w-name">${esc(c.name)}</span>
+        ${count}
+        <span style="flex:1"></span>
+        ${toggle}
+      </div>`;
+    }
+    return `<div class="erow" data-qcat="${esc(c.id)}">
+      <input class="einput w-name" data-qcat-name="${esc(c.id)}" value="${esc(c.name)}">
+      ${count}
+      <span style="flex:1"></span>
+      <button class="btn small" data-act="qcat-manage" data-qcat="${esc(c.id)}">管理</button>
+      ${toggle}
+      <button class="icon-btn" data-qcat-del="${esc(c.id)}" title="删掉这个类别">×</button>
+    </div>`;
+  }).join('');
+}
+
+/** 弹窗里的句子行 */
+function quoteItemRows(cat) {
+  return (cat.items || []).map((t, i) => `<div class="tpl-manage-row">
+      <input class="einput" data-qitem="${i}" value="${esc(t)}">
+      <button class="icon-btn" data-qitem-del="${i}" title="删掉这句">×</button>
+    </div>`).join('');
+}
+
+/** 自建类别的句子管理：加、删、改，导入 / 导出 TXT */
+function openQuoteCat(id) {
+  const cat = catById(id);
+  if (!cat || cat.builtin) return;
+
+  const paint = (box) => {
+    const host = box.querySelector('#qcat-items');
+    if (host) host.innerHTML = quoteItemRows(cat);
+    const tag = box.querySelector('#qcat-count');
+    if (tag) tag.textContent = `${(cat.items || []).length} 句`;
+  };
+
+  const addLines = (box, raw) => {
+    const have = new Set((cat.items || []).map((t) => t.trim()));
+    const fresh = String(raw || '')
+      .split(/\r?\n/)
+      .map((t) => t.trim())
+      .filter((t) => t && !have.has(t));
+    if (!fresh.length) { toast('没有新句子'); return; }
+    for (const t of fresh) { have.add(t); cat.items.push(t); }
+    save();
+    paint(box);
+    toast(`加了 ${fresh.length} 句`);
+  };
+
+  openModal(
+    `<h3>「${esc(cat.name)}」的句子<span class="dim" id="qcat-count" style="margin-left:.6em">${(cat.items || []).length} 句</span></h3>
+     <div class="tpl-manage" id="qcat-items">${quoteItemRows(cat)}</div>
+     <div class="erow add">
+       <input class="einput" id="new-qitem" placeholder="加一句，回车即可">
+       <button class="btn small" data-act="qitem-add">添加</button>
+     </div>
+     <div class="modal-actions">
+       <button class="btn ghost" data-act="qitem-import">导入 TXT</button>
+       <button class="btn ghost" data-act="qitem-export">导出 TXT</button>
+       <button class="btn primary" data-k="ok">完成</button>
+     </div>`,
+    (box, close) => {
+      const input = box.querySelector('#new-qitem');
+      const submit = () => {
+        addLines(box, input.value);
+        input.value = '';
+        input.focus();
+      };
+
+      box.querySelector('[data-act="qitem-add"]').onclick = submit;
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+      });
+
+      // 句子的增删改都在弹窗里就地处理
+      box.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-qitem-del]');
+        if (del) {
+          cat.items.splice(Number(del.dataset.qitemDel), 1);
+          save();
+          paint(box);
+          return;
+        }
+        if (e.target.closest('[data-act="qitem-import"]')) {
+          const picker = document.createElement('input');
+          picker.type = 'file';
+          picker.accept = '.txt,text/plain';
+          picker.style.display = 'none';
+          picker.addEventListener('change', () => {
+            const file = picker.files && picker.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              addLines(box, reader.result);
+              const tag = box.querySelector('#qcat-count');
+              if (tag) tag.textContent = `${(cat.items || []).length} 句`;
+            };
+            reader.readAsText(file, 'utf-8');
+          });
+          picker.click();
+          return;
+        }
+        if (e.target.closest('[data-act="qitem-export"]')) {
+          const text = (cat.items || []).join('\n');
+          if (!text) { toast('这个类别还没有句子'); return; }
+          saveExport(`quotes-${cat.id}.txt`, `${text}\n`).then((p) => {
+            if (!p) { toast('导出失败'); return; }
+            openExports();
+            toast('已导出 TXT，正在打开文件夹');
+          });
+        }
+      });
+
+      box.addEventListener('input', (e) => {
+        const el = e.target.closest('[data-qitem]');
+        if (!el) return;
+        const i = Number(el.dataset.qitem);
+        if (!Number.isInteger(i) || i < 0 || i >= cat.items.length) return;
+        cat.items[i] = el.value.trim();
+        save();
+      });
+
+      // 「完成」＝关掉弹窗并刷新分区
+      box.querySelector('[data-k="ok"]').onclick = () => {
+        close();
+        later(() => rerender(['read']));
+      };
+
+      setTimeout(() => input.focus(), 40);
+    },
+    // 关掉弹窗后刷新一次分区，句数和「启用 N」跟着更新
+    () => later(() => rerender(['read']))
+  );
 }
 
 /** 科目：首页九宫格、编辑台和展示页都用这份清单 */
@@ -521,7 +670,6 @@ function systemSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">随系统启动</div>
-          <div class="setting-desc">开机时自动运行</div>
         </div>
         <button class="switch" id="autostart"></button>
       </div>
@@ -531,13 +679,13 @@ function systemSection() {
           <button data-start="0" class="${u.startHidden ? '' : 'on'}">显示主页</button>
           <button data-start="1" class="${u.startHidden ? 'on' : ''}">缩到托盘</button>
         </div>
-        <span class="dim">只影响开机自启那一次</span>
+        <span class="dim">只对自启生效</span>
       </div>`)}
     ${group('快捷键', '', `
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">Ctrl + Alt + H</div>
-          <div class="setting-desc">随时叫到最前面；关窗只是缩到托盘，退出在托盘菜单</div>
+          <div class="setting-desc">随时叫到最前面</div>
         </div>
         <button class="switch ${u.hotkey === false ? '' : 'on'}" id="hotkey-on"></button>
       </div>`)}`;
@@ -554,7 +702,7 @@ function noticeSection() {
         <div class="seg" data-notice="pos">
           ${pos.map(([v, label]) => `<button data-notice-pos="${v}" class="${n.pos === v ? 'on' : ''}">${label}</button>`).join('')}
         </div>
-        <span class="dim">在「班级通知」页编辑</span>
+
       </div>`)}
     ${group('字号', '', `
       <div class="erow pfx">
@@ -571,12 +719,11 @@ function noticeSection() {
       <div class="erow pfx">
         <span class="elabel">折叠</span>
         <button class="switch ${n.fold ? 'on' : ''}" id="notice-fold"></button>
-        <span class="dim">只显示一条，可点「还有 N 条」手动切换</span>
+        <span class="dim">点「还有 N 条」切换</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">轮播</span>
         <button class="switch ${n.carousel ? 'on' : ''}" id="notice-carousel"></button>
-        <span class="dim">多条通知在单个位置自动循环</span>
       </div>
       <div class="erow pfx">
         <span class="elabel">间隔</span>
@@ -630,7 +777,7 @@ function dataSection() {
           ${[[7, '7 天'], [14, '14 天'], [30, '30 天']].map(([v, n]) =>
     `<button data-snap-keep="${v}" class="${Number(state().settings.snapshotKeep) === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
-        <span class="dim">超出的自动删</span>
+
       </div>
       <div class="snap-list" id="snap-list"></div>`)}
     ${group('数据迁移', '', `
@@ -658,7 +805,7 @@ function dataSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">恢复备份</div>
-          <div class="setting-desc">从下面最近 5 份 JSON 备份恢复；覆盖前会自动备份当前数据</div>
+          <div class="setting-desc">最近 5 份；覆盖前自动备份</div>
         </div>
         <button class="btn" data-act="refresh-backups">刷新</button>
       </div>
@@ -1032,6 +1179,16 @@ export function onInput(e) {
     if (!st.settings.display.crossDayCutoff) st.settings.display.crossDayCutoff = {};
     st.settings.display.crossDayCutoff[d.crossTime] = el.value || '07:00';
     save();
+    return;
+  }
+
+  if (d.qcatName) {
+    const cat = catById(d.qcatName);
+    if (cat && !cat.builtin) {
+      const v = (el.value || '').trim().slice(0, 20);
+      if (v) cat.name = v;
+      save();
+    }
     return;
   }
 
@@ -1497,6 +1654,58 @@ export function onClick(e) {
     r[key] = !r[key];
     readToggle.classList.toggle('on', !!r[key]);
     save();
+    return;
+  }
+
+  const qcatToggle = e.target.closest('[data-qcat-toggle]');
+  if (qcatToggle) {
+    const cat = catById(qcatToggle.dataset.qcatToggle);
+    if (cat) {
+      cat.on = cat.on === false;
+      save();
+      // 分组标题里的「启用 N 句」要跟着变
+      rerender(['read']);
+    }
+    return;
+  }
+
+  const qcatDel = e.target.closest('[data-qcat-del]');
+  if (qcatDel) {
+    const id = qcatDel.dataset.qcatDel;
+    const cat = catById(id);
+    if (!cat || cat.builtin) return;
+    confirmDialog({
+      title: `删掉「${cat.name}」？`,
+      message: `这一类里的 ${(cat.items || []).length} 句会一起删掉。`,
+      okText: '删掉',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      const r = state().settings.read;
+      r.cats = quoteCats().filter((c) => c.id !== id);
+      save();
+      rerender(['read']);
+      toast('已删掉这一类');
+    });
+    return;
+  }
+
+  const qcatAdd = e.target.closest('[data-act="qcat-add"]');
+  if (qcatAdd) {
+    const input = rootEl.querySelector('#new-qcat');
+    const name = (input?.value || '').trim().slice(0, 20);
+    if (!name) { input?.focus(); return; }
+    const r = state().settings.read;
+    r.cats = [...quoteCats(), { id: `u-${uid()}`, name, on: true, builtin: false, items: [] }];
+    save();
+    rerender(['read']);
+    toast(`已添加「${name}」`);
+    return;
+  }
+
+  const qcatManage = e.target.closest('[data-act="qcat-manage"]');
+  if (qcatManage) {
+    openQuoteCat(qcatManage.dataset.qcat);
     return;
   }
 
