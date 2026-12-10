@@ -34,6 +34,10 @@
                 "minutes": { "base": {}, "perChar": 0.45, "step": 5, "max": 90 } },
     "ui": { "scale": 1, "text": 1, "accent": "#185FA5" },
     "display": { "scale": 1, "layout": "manual", "layoutMode": "auto", "order": [], "fill": false },
+    "read": { "on": true, "quote": false, "countdown": false, "enrollYear": 0, "holidays": false,
+              "cdStyle": "ring", "banner": true, "theme": "follow",
+              "bgMode": "follow", "bgImage": "", "bgFit": "cover",
+              "pick": { "date": "2026-12-10", "idx": 42, "seen": [1, 7, 42] } },
     "notice": { "pos": "top", "scale": 1, "bg": "", "fold": false, "carousel": false },
     "update": { "auto": true, "lastCheck": 0 }
   },
@@ -61,6 +65,8 @@
 
 - `settings.mode` 是当前看的是哪一套：`homework` 作业 / `read` 早读。两套按天数据各存一个目录（`days/`、`reads/`），结构一模一样；`dayMap()` 按模式取对应的那一份，`getDay()` / `assignmentsOf()` / `putAssignment()` 都走它。
 - 班级通知**永远**在 `days/` 里：切到早读也不影响通知条。
+- `settings.read` 是早读页的开关与样式：`on` 总开关（关掉后整套早读隐藏，数据仍在）、`quote` 励志语、`countdown` 倒计时、`enrollYear` 入学年份（0＝按当前学年推算，高考年份 = +3）、`holidays` 节日节气、`cdStyle` 圆环/进度条/纯数字、`banner` 今日检查横幅、`theme` 跟随全局/经典样式、`bgMode` + `bgImage` + `bgFit` 早读页独立背景。
+- `settings.read.pick` 记今天的励志语：`date` + `idx`（同一天固定），`seen` 是已读序号（读完一轮清空重来）。
 - 作业按**科目 id 作键**存在 `subjects` 里：科目改名不影响数据，`items` 里也不用再重复写 `subjectId`。读的时候用 `assignmentOf(date, subjectId)` / `assignmentsOf(date)`。
 - `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
 - 科目可带 `color`（任意 hex），有它时优先于 `ramp`；`color.js` 负责从 hex 派生浅底/字色/强调色。

@@ -178,11 +178,12 @@ li { margin: .35em 0; }
 <a class="toc-h3" href="#111-个性化">11.1 个性化</a>
 <a class="toc-h3" href="#112-编辑器">11.2 编辑器</a>
 <a class="toc-h3" href="#113-展示页">11.3 展示页</a>
-<a class="toc-h3" href="#114-通知条">11.4 通知条</a>
-<a class="toc-h3" href="#115-科目">11.5 科目</a>
-<a class="toc-h3" href="#116-系统">11.6 系统</a>
-<a class="toc-h3" href="#117-数据">11.7 数据</a>
-<a class="toc-h3" href="#118-关于">11.8 关于</a>
+<a class="toc-h3" href="#114-早读">11.4 早读</a>
+<a class="toc-h3" href="#115-通知条">11.5 通知条</a>
+<a class="toc-h3" href="#116-科目">11.6 科目</a>
+<a class="toc-h3" href="#117-系统">11.7 系统</a>
+<a class="toc-h3" href="#118-数据">11.8 数据</a>
+<a class="toc-h3" href="#119-关于">11.9 关于</a>
 </div>
 <div class="toc-group"><a class="toc-h2" href="#12-数据备份与恢复">12. 数据、备份与恢复</a>
 <div class="toc-sub">
@@ -278,7 +279,7 @@ li { margin: .35em 0; }
 <p>首页左下角「导出」提供三种方式：</p>
 <div class="table-wrap"><table><thead><tr><th>方式</th><th>结果</th></tr></thead><tbody><tr><td>图片</td><td>把当天作业画成 PNG 图片，存到数据目录的 <code>exports\</code> 并打开文件夹</td></tr><tr><td>HTML</td><td>生成一个可分享的网页文件，存到 <code>exports\</code></td></tr><tr><td>文字</td><td>把当天作业复制到剪贴板，可以直接粘贴到群聊</td></tr></tbody></table></div>
 <h3 id="54-首页底栏"><a class="anchor" href="#54-首页底栏" aria-label="锚点">#</a>5.4 首页底栏</h3>
-<ul><li><code>共 N 项</code>：当前查看日期的作业总数。</li><li><code>今日必交 N 项</code>：当前日期带「上交」标记的条数；早读模式下写作「今日必读 N 项」，算的是当天全部早读任务。</li><li><code>本周</code> / <code>统计</code>：进入对应页面。</li><li>五个日期按钮：切换查看日期。</li></ul>
+<ul><li><code>共 N 项</code>：当前查看日期的作业总数。</li><li><code>今日必交 N 项</code>：当前日期带「上交」标记的条数；早读模式下写作「今日检查 N 项」，只数带「检查」处置的条目。</li><li><code>本周</code> / <code>统计</code>：进入对应页面。</li><li>五个日期按钮：切换查看日期。</li></ul>
 <h3 id="55-作业与早读"><a class="anchor" href="#55-作业与早读" aria-label="锚点">#</a>5.5 作业与早读</h3>
 <p>底栏上方有一条切换：<code>作业</code> / <code>早读</code>，默认停在<code>作业</code>。</p>
 <ul><li>两边是两套独立的数据：作业存 <code>days\</code>，早读存 <code>reads\</code>，互不影响；切过去看到的是同一天的另一套内容。</li><li>切到<code>早读</code>后，点科目卡片布置的就是这一天的早读任务；布置方式和作业完全一样，只是编辑器里的<strong>类型默认选「读背」</strong>（作业模式仍默认「书面」）。</li><li>科目不区分，数学这类科目也能布置早读，程序不做判断。</li><li>班级通知只有一份，切到早读也照常显示在首页和展示页。</li><li>展示页底栏最右边也有同一个切换，点一下整页重绘并重放一次入场动效；展示页锁定时这个切换不给点。</li></ul>
@@ -346,7 +347,7 @@ li { margin: .35em 0; }
 <p><img loading="lazy" src="images/display.webp" alt="展示页"></p>
 <p><em>展示页：今日必交、按科目分组的作业卡片、底部汇总。</em></p>
 <h3 id="81-展示页结构"><a class="anchor" href="#81-展示页结构" aria-label="锚点">#</a>8.1 展示页结构</h3>
-<ul><li><strong>顶部</strong>：日期、可选时钟、通知条。</li><li><strong>今日必交</strong>：黄色横条，汇总所有带「上交」且截止在今天的条目，包括前几天布置、今天交的作业；可在设置 → 展示页关闭。早读模式下这条变成「今日必读」，算的是当天全部早读任务。</li><li><strong>跨天作业</strong>：前几天布置、截止日还没过的条目会接在科目卡片下方，用虚线分隔，并按截止时点写「今天下午」「明天课前」；不再显示「之前布置」。周五布置三条（周五 / 周六 / 周日交），周六只显示周六和周日，周日只显示周日。</li><li><strong>只看未交</strong>：设置 → 展示页打开后，已勾掉的条目会从展示页隐藏。</li><li><strong>主体</strong>：每科一张卡片，显示科目名、条数、预计用时。</li><li><strong>卡片内</strong>：按「截止日 + 时点」分组；条目按截止、时点、类型排序。</li><li><strong>处置标签</strong>：上交 / 自纠 / 检查 / 互批浮在首行右侧，不占正文宽度。</li><li><strong>底部</strong>：总科目数、总项数、总用时、今晚必交数；最右边是「作业 / 早读」切换，点一下整页重绘并重放一次入场动效（锁定时不给点）。</li></ul>
+<ul><li><strong>顶部</strong>：日期、可选时钟、通知条。</li><li><strong>今日必交</strong>：黄色横条，汇总所有带「上交」且截止在今天的条目，包括前几天布置、今天交的作业；可在设置 → 展示页关闭；早读模式下这条变成「今日检查」，只数带「检查」处置的条目，开关在设置 → 早读。</li><li><strong>跨天作业</strong>：前几天布置、截止日还没过的条目会接在科目卡片下方，用虚线分隔，并按截止时点写「今天下午」「明天课前」；不再显示「之前布置」。周五布置三条（周五 / 周六 / 周日交），周六只显示周六和周日，周日只显示周日。</li><li><strong>只看未交</strong>：设置 → 展示页打开后，已勾掉的条目会从展示页隐藏。</li><li><strong>主体</strong>：每科一张卡片，显示科目名、条数、预计用时。</li><li><strong>卡片内</strong>：按「截止日 + 时点」分组；条目按截止、时点、类型排序。</li><li><strong>处置标签</strong>：上交 / 自纠 / 检查 / 互批浮在首行右侧，不占正文宽度。</li><li><strong>底部</strong>：总科目数、总项数、总用时、今晚必交数；最右边是「作业 / 早读」切换，点一下整页重绘并重放一次入场动效（锁定时不给点）。</li></ul>
 <p>今日必交位置不够时会收成「语文 2 · 数学 1」这样的简写；没有必交作业时显示「今天没有必交作业」。</p>
 <h3 id="82-勾选完成"><a class="anchor" href="#82-勾选完成" aria-label="锚点">#</a>8.2 勾选完成</h3>
 <ul><li>点一条作业，可以划掉，表示课堂上已处理。</li><li>勾选状态会写进当天数据，关闭再打开仍然保留。</li><li>锁定时不能勾选。</li></ul>
@@ -398,17 +399,20 @@ li { margin: .35em 0; }
 <p><img loading="lazy" src="images/settings-board.webp" alt="展示页设置"></p>
 <p><em>设置 → 展示页：字号、背景、轮播、排布与 PIN。</em></p>
 <ul><li><strong>字号</strong>：滑块或小 / 标准 / 大 / 超大。</li><li><strong>背景</strong>：跟随全局 / 纯色 / 独立图片。</li><li><strong>今日必交</strong>：顶部黄色横幅是否显示，默认开启。</li><li><strong>跨天作业</strong>：是否显示前几天布置、还没到期的条目，默认开启。</li><li><strong>缩小标题</strong>：卡片顶部科目名和条数变小，突出作业正文，默认关闭。</li><li><strong>跨天过期</strong>：分别设置未确定 / 课前 / 早晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上八个截止时刻，到点后不再显示跨天作业。</li><li><strong>只看未交</strong>：是否隐藏已经勾掉的条目，默认关闭。</li><li><strong>用时</strong>：卡片与底部是否显示预计时间。</li><li><strong>轮播</strong>：开关与间隔，见 <a href="#85-排布填充与轮播">8.5 布局、排布、填充与轮播</a>。</li><li><strong>时钟</strong>：可关闭；日期始终显示。</li><li><strong>布局模式</strong>：自动 / 双列 / 靠左 / 靠右 / 三列。</li><li><strong>排布方式</strong>：手动排布可直接拖动卡片换位；智能排布按条数自动排，不能拖。</li><li><strong>填充</strong>：卡片是否拉伸铺满。</li><li><strong>退出密码</strong>：4 位 PIN，可显示、修改、清除。</li></ul>
-<h3 id="114-通知条"><a class="anchor" href="#114-通知条" aria-label="锚点">#</a>11.4 通知条</h3>
+<h3 id="114-早读"><a class="anchor" href="#114-早读" aria-label="锚点">#</a>11.4 早读</h3>
+<p>这一页只影响早读展示页，作业模式不受影响。</p>
+<ul><li><strong>启用早读</strong>：默认开启。关掉后首页和展示页都不再出现「作业 / 早读」切换，数据仍留在 <code>reads\</code> 里。</li><li><strong>显示励志语</strong>：默认关闭。开启后每天一句，同一天固定不变；句库 917 句（古文名句 / 名人名言 / 现代心语），读过的不重复，读完一轮再洗牌。</li><li><strong>显示倒计时</strong>：默认关闭。按「励志语 → 早读任务 → 倒计时」排优先级，屏幕放不下时先收倒计时。</li><li><strong>入学年份</strong>：填高一入学年份，高考年份按 +3 自动算；留空按当前学年推算。</li><li><strong>节日节气</strong>：再显示下一个节日与下一个节气。</li><li><strong>样式</strong>：圆环 / 进度条 / 纯数字。</li><li><strong>今日检查横幅</strong>：汇总带「检查」处置的早读条目，默认开启。</li><li><strong>主题</strong>：跟随全局 / 经典样式（暖色深底 + 宋体，取自「每日晨读」那套版式）。</li><li><strong>背景</strong>：只在「跟随全局」主题下可选跟随全局或独立图片。</li></ul>
+<h3 id="115-通知条"><a class="anchor" href="#115-通知条" aria-label="锚点">#</a>11.5 通知条</h3>
 <ul><li>位置：顶部 / 底部 / 不显示。</li><li>字号：80%–150%。</li><li>背景色：自定义，文字自动选择易读颜色。</li><li>预设管理：与通知页是同一份数据。</li><li>折叠：多条通知只显示一条，点「还有 N 条」切换。</li><li>轮播：多条通知在单个位置按 5 / 8 / 12 / 20 秒自动切换，可带动效。</li></ul>
-<h3 id="115-科目"><a class="anchor" href="#115-科目" aria-label="锚点">#</a>11.5 科目</h3>
+<h3 id="116-科目"><a class="anchor" href="#116-科目" aria-label="锚点">#</a>11.6 科目</h3>
 <ul><li>改名、改色：自带科目可以改颜色，不能改名。</li><li>停用：停用的科目不出现在编辑台和展示页，历史作业仍保留。</li><li>删除：只能删自建科目；删除后该科历史作业不再显示。</li><li>新增：底部输入科目名，点「添加科目」。</li></ul>
-<h3 id="116-系统"><a class="anchor" href="#116-系统" aria-label="锚点">#</a>11.6 系统</h3>
+<h3 id="117-系统"><a class="anchor" href="#117-系统" aria-label="锚点">#</a>11.7 系统</h3>
 <ul><li><strong>随系统启动</strong>：开机自动启动，默认关闭。</li><li><strong>启动后</strong>：显示主页或缩到托盘；只影响开机自启那一次。</li><li><strong>快捷键</strong>：<code>Ctrl+Alt+H</code> 默认开启；关闭后立即失效，重启也不再注册。</li></ul>
-<h3 id="117-数据"><a class="anchor" href="#117-数据" aria-label="锚点">#</a>11.7 数据</h3>
+<h3 id="118-数据"><a class="anchor" href="#118-数据" aria-label="锚点">#</a>11.8 数据</h3>
 <p><img loading="lazy" src="images/settings-data.webp" alt="数据设置"></p>
 <p><em>设置 → 数据：概况、目录、快照、迁移与清理。</em></p>
 <ul><li><strong>数据概况</strong>：作业天数、早读天数、占用空间、快照数量。</li><li><strong>本机数据</strong>：显示数据目录，点「打开文件夹」直接打开。</li><li><strong>历史快照</strong>：每天首次改动前留一份；保留 7 / 14 / 30 天；最多列出 7 份，可点「恢复」。</li><li><strong>数据迁移</strong>：导出 ZIP、从 ZIP 恢复。</li><li><strong>导出备份</strong>：生成 JSON 备份到 <code>backups\</code>。</li><li><strong>恢复备份</strong>：列出最近 5 份 JSON 备份，可一键恢复；当前数据会先自动备份。</li><li><strong>清空今天的内容</strong>：删除当天的作业、早读任务和通知，历史记录不受影响；清空前会自动备份。</li><li><strong>清除全部数据</strong>：作业、通知、设置、快照和背景图一起清除；清空前会自动备份，并重新加载程序。</li></ul>
-<h3 id="118-关于"><a class="anchor" href="#118-关于" aria-label="锚点">#</a>11.8 关于</h3>
+<h3 id="119-关于"><a class="anchor" href="#119-关于" aria-label="锚点">#</a>11.9 关于</h3>
 <ul><li>显示版本、作者头像、项目说明、MIT 开源协议和 GitHub 仓库入口。</li><li><strong>自动检测更新</strong>：默认开启，启动 3 秒后检查一次；发现新版本会在右上角弹出通知卡。</li><li><strong>检测更新</strong>：手动检查；只提示并打开 Release 页面，不会自动下载或安装。</li></ul>
 <hr>
 <h2 id="12-数据备份与恢复"><a class="anchor" href="#12-数据备份与恢复" aria-label="锚点">#</a>12. 数据、备份与恢复</h2>
