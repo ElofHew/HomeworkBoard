@@ -430,6 +430,7 @@ function boardSection() {
 /** 早读：只在早读展示页上生效的几项，跟着早读模式一起用 */
 function readSection() {
   const r = state().settings.read;
+  const classic = (r.theme || 'follow') === 'classic';
   const gkYear = enrollYear() + 3;
   return `
     ${group('早读', '', `
@@ -483,20 +484,20 @@ function readSection() {
         </div>
         <span class="dim">经典样式＝暖色深底 + 宋体</span>
       </div>
-      ${(r.theme || 'follow') === 'follow' ? `<div class="erow pfx">
+      <div class="erow pfx${classic ? ' is-off' : ''}">
         <span class="elabel">背景</span>
         <div class="seg" data-seg="readbg">
           ${[['follow', '跟随全局'], ['own', '独立图片']].map(([v, n]) =>
-    `<button data-read-bg="${v}" class="${(r.bgMode || 'follow') === v ? 'on' : ''}">${n}</button>`).join('')}
+    `<button data-read-bg="${v}" class="${(r.bgMode || 'follow') === v ? 'on' : ''}"${classic ? ' disabled' : ''}>${n}</button>`).join('')}
         </div>
-      </div>` : ''}
-      ${(r.theme || 'follow') === 'follow' && r.bgMode === 'own' ? `<div class="erow pfx">
+      </div>
+      ${r.bgMode === 'own' ? `<div class="erow pfx${classic ? ' is-off' : ''}">
         <span class="elabel">图片</span>
-        <button class="btn small" data-act="read-bg-pick">管理背景图…</button>
+        <button class="btn small" data-act="read-bg-pick"${classic ? ' disabled' : ''}>管理背景图…</button>
         <span class="dim" style="flex:1">${r.bgImage ? '已经选了一张' : '还没选'}</span>
         <div class="seg" data-seg="readbgfit">
           ${[['cover', '填充'], ['fill', '拉伸'], ['contain', '适应']].map(([v, n]) =>
-    `<button data-read-bg-fit="${v}" class="${(r.bgFit || 'cover') === v ? 'on' : ''}">${n}</button>`).join('')}
+    `<button data-read-bg-fit="${v}" class="${(r.bgFit || 'cover') === v ? 'on' : ''}"${classic ? ' disabled' : ''}>${n}</button>`).join('')}
         </div>
       </div>` : ''}`)}`;
 }
@@ -744,8 +745,8 @@ const SECTIONS = [
   ['personal', '个性化', personalSection],
   ['editor', '编辑器', editorSection],
   ['board', '展示页', boardSection],
-  ['read', '早读', readSection],
-  ['notice', '通知条', noticeSection],
+  ['read', '每日晨读', readSection],
+  ['notice', '班级通知', noticeSection],
   ['subjects', '科目', subjectsSection],
   ['system', '系统', systemSection],
   ['data', '数据', dataSection],

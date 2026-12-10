@@ -55,6 +55,36 @@ export function todayQuote(date = todayStr()) {
   return { ...list[idx], idx, cat: list[idx].c };
 }
 
+/**
+ * 「换一换」：手动换一句。同样避开已经读过的，池子空了就整库重来，
+ * 换完这句在今天之内就固定下来，和自动选出来的没区别。
+ */
+export function nextQuote(date = todayStr()) {
+  const list = allQuotes();
+  const r = state().settings.read;
+  const pick = r.pick && typeof r.pick === 'object' ? r.pick : {};
+  const n = list.length;
+  if (n < 2) return todayQuote(date);
+
+  const cur = Number.isInteger(pick.idx) ? pick.idx : -1;
+  const seen = new Set(
+    (Array.isArray(pick.seen) ? pick.seen : []).filter((i) => Number.isInteger(i) && i >= 0 && i < n)
+  );
+
+  let pool = [];
+  for (let i = 0; i < n; i += 1) if (!seen.has(i) && i !== cur) pool.push(i);
+  if (!pool.length) {
+    seen.clear();
+    for (let i = 0; i < n; i += 1) if (i !== cur) pool.push(i);
+  }
+
+  const idx = pool[Math.floor(Math.random() * pool.length)];
+  seen.add(idx);
+  r.pick = { date, idx, seen: [...seen].sort((a, b) => a - b) };
+  save();
+  return { ...list[idx], idx, cat: list[idx].c };
+}
+
 /* ---------- 日期工具 ---------- */
 
 function dayNo(d) {

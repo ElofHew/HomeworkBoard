@@ -10,7 +10,7 @@ import { askPin, setAwake, goFullscreen, exitFullscreen, toast, replayEnter } fr
 import { icon } from '../icons.js';
 import { displayTpl, displayControls } from './tpl/display.tpl.js';
 import { estimateMinutes } from '../compose.js';
-import { todayQuote, countdowns } from '../read.js';
+import { todayQuote, nextQuote, countdowns } from '../read.js';
 
 let timer = null;
 let boardEl = null;
@@ -32,6 +32,19 @@ let noticeTimer = null;
 let renderDate = '';
 /* 早读「经典样式」：卡片按深色取色，背景交给 CSS 的暖色渐变 */
 let classicMode = false;
+/* 经典样式在早读页强制暗色，离开时把原来的主题放回去 */
+let themeBeforeClassic = null;
+
+function forceDark(on) {
+  const root = document.documentElement;
+  if (on) {
+    if (themeBeforeClassic === null) themeBeforeClassic = root.dataset.theme || 'light';
+    root.dataset.theme = 'dark';
+  } else if (themeBeforeClassic !== null) {
+    root.dataset.theme = themeBeforeClassic;
+    themeBeforeClassic = null;
+  }
+}
 
 function rampOf(ramp) {
   return RAMPS[ramp] || RAMPS.gray;
@@ -212,13 +225,18 @@ function highlightQuote(text) {
   return esc(raw);
 }
 
+/** 一句励志语的正文（不含外框），换一换时原地替换用 */
+function quoteInner(q) {
+  return `<div class="q-head">
+      <span class="q-eyebrow">每日晨读 · ${esc(q.c)}</span>
+      ${locked ? '' : '<button class="q-shuffle" data-act="quote-next">换一换</button>'}
+    </div>
+    <div class="q-text">${highlightQuote(q.t)}</div>
+    ${q.s ? `<div class="q-src">—— ${esc(q.s)}</div>` : ''}`;
+}
+
 function quoteHTML() {
-  const q = todayQuote();
-  return `<div class="dsp-quote">
-      <div class="q-eyebrow">每日晨读 · ${esc(q.c)}</div>
-      <div class="q-text">${highlightQuote(q.t)}</div>
-      ${q.s ? `<div class="q-src">—— ${esc(q.s)}</div>` : ''}
-    </div>`;
+  return `<div class="dsp-quote">${quoteInner(todayQuote())}</div>`;
 }
 
 /** 圆环周长：r = 44 */
@@ -269,6 +287,7 @@ export function render(root) {
   const read = isReadMode();
   // 早读经典样式：卡片按深色取色，背景交给 CSS
   classicMode = read && state().settings.read.theme === 'classic';
+  forceDark(classicMode);
   const day = getDay(today);
   const sum = daySummary(today);
   const disp = state().settings.display;
@@ -366,7 +385,12 @@ export function render(root) {
     style,
     dateLabel: dateLabel(today),
     weekday: weekday(today),
-    controls: displayControls({ locked, icon, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' }),
+    controls: displayControls({
+      locked,
+      icon,
+      showTheme: !classicMode,
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    }),
     layoutMenu: layoutMenuHTML(mode),
     clock: disp.showClock === false ? '' : '<div class="dsp-clock" id="clock">--:--</div>',
     quote,
@@ -402,6 +426,7 @@ export function render(root) {
 }
 
 export function destroy() {
+  forceDark(false);
   clearInterval(timer);
   timer = null;
   clearInterval(pageTimer);
@@ -434,6 +459,10 @@ export function destroy() {
 }
 
 function tick() {
+  // 自动深浅色可能在展示期间触发，经典样式下按住不放
+  if (classicMode && document.documentElement.dataset.theme !== 'dark') {
+    document.documentElement.dataset.theme = 'dark';
+  }
   const d = new Date();
   const el = document.getElementById('clock');
   const txt = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -823,6 +852,16 @@ export async function onClick(e) {
     if (menu) menu.hidden = !menu.hidden;
     return;
   }
+  if (act === 'quote-next') {
+    const box = document.querySelector('.dsp-quote');
+    if (box && !locked) {
+      box.innerHTML = quoteInner(nextQuote());
+      box.classList.remove('is-switching');
+      void box.offsetWidth;
+      box.classList.add('is-switching');
+    }
+    return;
+  }
   if (act === 'notice-next') {
     noticeIndex += 1;
     render(document.getElementById('app'));
@@ -875,6 +914,7 @@ export async function onClick(e) {
       ctrl.innerHTML = displayControls({
         locked,
         icon,
+        showTheme: !classicMode,
         theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       });
     }
