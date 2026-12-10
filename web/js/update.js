@@ -45,13 +45,17 @@ export function vercodeOf(version) {
   return Number(`${main}${p.stage}${serial}`);
 }
 
-/** 界面上的短名字：1.6.0-alpha.1 → Alpha 1.6 */
+/** 界面上的短名字：1.6.0-alpha.1 → Alpha 1.6；2.1.1-stable → Stable 2.1.1 */
 export function vernameOf(version) {
   const p = parseVersion(version);
   const core = `${p.major}.${p.minor}`;
   if (p.stage === 1) return `Alpha ${core}`;
   if (p.stage === 2) return `${p.pre === 'rc' ? 'RC' : 'Beta'} ${core}`;
-  if (p.pre === 'stable') return p.serial ? `Stable ${core}.${p.serial}` : `Stable ${core}`;
+  if (p.pre === 'stable') {
+    // 修订号不为 0 才写出来：2.1.0 → Stable 2.1，2.1.1 → Stable 2.1.1
+    const patch = p.patch ? `.${p.patch}` : '';
+    return `Stable ${core}${patch}${p.serial ? `.${p.serial}` : ''}`;
+  }
   return core;
 }
 

@@ -1,5 +1,7 @@
 import { openModal, toast } from './ui.js';
 import { state, setSetting } from './state.js';
+import { appInfo } from './storage.js';
+import { vernameOf } from './update.js';
 
 const core = window.__TAURI__?.core;
 
@@ -25,16 +27,31 @@ function markWelcomeSeen() {
   setSetting('ui', { ...s.settings.ui, welcomeSeen: true });
 }
 
+/** 迎新标题里的版本名：从 exe 元数据读，发版不用手改；读不到就只写产品名 */
+async function welcomeKicker() {
+  try {
+    const info = await appInfo();
+    const v = String(info?.version || '');
+    if (!/^\d+\.\d+\.\d+/.test(v)) return '班级作业板';
+    return `班级作业板 · ${vernameOf(v)}`;
+  } catch {
+    return '班级作业板';
+  }
+}
+
 /** 数据里没有 welcomeSeen 记录时，启动后展示一次迎新说明 */
 export function maybeShowWelcome() {
   const s = state();
   if (!s || s.settings?.ui?.welcomeSeen !== false) return;
 
-  setTimeout(() => {
+  setTimeout(async () => {
+    if (s.settings.ui.welcomeSeen !== false) return;
+    const kicker = await welcomeKicker();
+    // 等版本的这一下里可能已经被关掉了
     if (s.settings.ui.welcomeSeen !== false) return;
     openModal(
       `<div class="welcome">
-         <div class="welcome-kicker">班级作业板 · Stable 2.1.1</div>
+         <div class="welcome-kicker">${kicker}</div>
          <h3>第一次使用，先认识一下</h3>
          <p>这个窗口可以放在教室大屏上。课代表布置作业，班长写通知，全班切到展示页就能看到。</p>
          <ul class="welcome-list">
