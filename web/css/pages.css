@@ -69,7 +69,7 @@
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr);
   gap: 0.9rem;
-  padding: 0.9rem 1.15rem 0;
+  padding: 0 1.15rem 0;
   max-width: 96rem;
   width: 100%;
   margin: 0 auto;
@@ -80,6 +80,7 @@
   flex-direction: column;
   gap: 0.2rem;
   align-content: start;
+  padding-top: 0.9rem;
 }
 .set-nav button {
   text-align: left;
@@ -105,7 +106,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  padding-right: 0.25rem;
+  /* 上下留白都放在滚动容器里，滚起来内容才是贴着顶边被裁，而不是悬在半空 */
+  padding: 0.9rem 0.25rem 0 0;
 }
 /* 每个分区最后一张卡片与窗口底边留点距离，别贴得严丝合缝 */
 .set-pane { display: flex; flex-direction: column; gap: 0.7rem; padding-bottom: 1.4rem; }
@@ -130,6 +132,8 @@
 .egroup-title .dim { font-size: 0.72rem; }
 
 .erow { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+/* 当前用不了的设置项：变浅、点不动，不加任何文字说明 */
+.erow.is-off { opacity: 0.42; pointer-events: none; }
 .erow.pfx { flex-wrap: wrap; }
 .erow.add { margin-top: 0.3rem; }
 .erow-list { display: flex; flex-direction: column; gap: 0.35rem; }
