@@ -8,6 +8,13 @@
 #app.view-enter > * {
   animation: viewIn 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
+/* 顶栏、底栏和展示页的头尾是常驻框架，不参与入场动画 */
+#app.view-enter > .bar,
+#app.view-enter > .statusbar,
+#app.view-enter > .mode-bar,
+#app.view-enter > .view-display {
+  animation: none;
+}
 #app.view-enter > *:nth-child(2) { animation-delay: 30ms; }
 #app.view-enter > *:nth-child(3) { animation-delay: 55ms; }
 
