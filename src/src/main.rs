@@ -224,12 +224,6 @@ fn app_file(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(data_dir(app)?.join("app.json"))
 }
 
-fn days_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = data_dir(app)?.join("days");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir)
-}
-
 fn safe_day(day: &str) -> String {
     day.chars()
         .filter(|c| c.is_ascii_digit() || *c == '-')
@@ -258,7 +252,50 @@ fn pretty(payload: &str) -> Result<String, String> {
     Ok(serde_json::to_string_pretty(&v).unwrap_or_else(|_| payload.to_string()))
 }
 
-/// 把 app.json + days 组装成一份完整状态，快照和导出都用它
+/// 按天数据的两个集合：作业在 days，早读在 reads；别的值一律当 days
+fn kind_sub(kind: Option<&str>) -> &'static str {
+    match kind {
+        Some("reads") => "reads",
+        _ => "days",
+    }
+}
+
+/// 把某个按天子目录读成一个 { 日期: 数据 } 对象
+fn read_day_dir(dir: &Path) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.extension().map(|x| x == "json").unwrap_or(false) {
+                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                if let Some(v) = read_json(&path) {
+                    map.insert(name, v);
+                }
+            }
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
+/// 把 JSON 里的 { 日期: 数据 } 写进暂存目录的某个按天子目录
+fn write_day_map(staging: &Path, sub: &str, src: Option<&serde_json::Value>) -> Result<(), String> {
+    let Some(map) = src.and_then(|d| d.as_object()) else {
+        return Ok(());
+    };
+    for (day, data) in map {
+        let key = safe_day(day);
+        if key.is_empty() {
+            continue;
+        }
+        write_atomic(
+            &staging.join(sub).join(format!("{key}.json")),
+            &serde_json::to_string_pretty(data).unwrap_or_default(),
+        )?;
+    }
+    Ok(())
+}
+
+/// 把 app.json + days + reads 组装成一份完整状态，快照和导出都用它
 fn assemble(dir: &Path) -> serde_json::Value {
     let mut root = serde_json::Map::new();
     root.insert("schema".into(), serde_json::json!(SCHEMA));
@@ -273,20 +310,8 @@ fn assemble(dir: &Path) -> serde_json::Value {
     };
     root.insert("settings".into(), settings);
     root.insert("recent".into(), recent);
-
-    let mut days = serde_json::Map::new();
-    if let Ok(entries) = fs::read_dir(dir.join("days")) {
-        for e in entries.flatten() {
-            let path = e.path();
-            if path.extension().map(|x| x == "json").unwrap_or(false) {
-                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                if let Some(v) = read_json(&path) {
-                    days.insert(name, v);
-                }
-            }
-        }
-    }
-    root.insert("days".into(), serde_json::Value::Object(days));
+    root.insert("days".into(), read_day_dir(&dir.join("days")));
+    root.insert("reads".into(), read_day_dir(&dir.join("reads")));
     serde_json::Value::Object(root)
 }
 
@@ -294,11 +319,16 @@ fn assemble(dir: &Path) -> serde_json::Value {
 fn load_state(app: AppHandle) -> Result<serde_json::Value, String> {
     let dir = data_dir(&app)?;
     fs::create_dir_all(dir.join("days")).map_err(|e| e.to_string())?;
+    fs::create_dir_all(dir.join("reads")).map_err(|e| e.to_string())?;
 
     let app_json = dir.join("app.json");
-    let has_days = fs::read_dir(dir.join("days"))
-        .map(|it| it.flatten().any(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)))
-        .unwrap_or(false);
+    let has_any = |sub: &str| {
+        fs::read_dir(dir.join(sub))
+            .map(|it| it.flatten().any(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)))
+            .unwrap_or(false)
+    };
+    // 只有早读、没有作业时也算「有数据」，别把老用户当成全新安装
+    let has_days = has_any("days") || has_any("reads");
 
     if !app_json.exists() {
         // 没有设置文件时按默认关闭处理：不继承旧安装或异常退出留下的自启项
@@ -354,15 +384,17 @@ fn save_settings(app: AppHandle, payload: String, today: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn save_day(app: AppHandle, date: String, payload: String, today: String) -> Result<(), String> {
+fn save_day(app: AppHandle, date: String, payload: String, today: String, kind: Option<String>) -> Result<(), String> {
     let payload = pretty(&payload)?;
     let name = safe_day(&date);
     if name.is_empty() {
         return Err("日期不对".into());
     }
+    let sub = kind_sub(kind.as_deref());
     let dir = data_dir(&app)?;
+    fs::create_dir_all(dir.join(sub)).map_err(|e| e.to_string())?;
     snapshot_once_per_day(&dir, &today)?;
-    write_atomic(&dir.join("days").join(format!("{name}.json")), &payload)?;
+    write_atomic(&dir.join(sub).join(format!("{name}.json")), &payload)?;
     prune_snapshots(&dir);
     Ok(())
 }
@@ -390,6 +422,7 @@ fn restore_backup(app: AppHandle, name: String, today: Option<String>) -> Result
     let staging = dir.join("import-tmp");
     let _ = fs::remove_dir_all(&staging);
     fs::create_dir_all(staging.join("days")).map_err(|e| e.to_string())?;
+    fs::create_dir_all(staging.join("reads")).map_err(|e| e.to_string())?;
     let payload = serde_json::json!({
         "schema": SCHEMA,
         "settings": settings.clone(),
@@ -399,18 +432,8 @@ fn restore_backup(app: AppHandle, name: String, today: Option<String>) -> Result
         &staging.join("app.json"),
         &serde_json::to_string_pretty(&payload).unwrap_or_default(),
     )?;
-    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
-        for (day, data) in days {
-            let key = safe_day(day);
-            if key.is_empty() {
-                continue;
-            }
-            write_atomic(
-                &staging.join("days").join(format!("{key}.json")),
-                &serde_json::to_string_pretty(data).unwrap_or_default(),
-            )?;
-        }
-    }
+    write_day_map(&staging, "days", v.get("days"))?;
+    write_day_map(&staging, "reads", v.get("reads"))?;
     let result = commit_staging_tree(&dir, &staging);
     let _ = fs::remove_dir_all(&staging);
     result?;
@@ -441,6 +464,7 @@ fn restore_snapshot(app: AppHandle, name: String, today: Option<String>) -> Resu
     let staging = dir.join("import-tmp");
     let _ = fs::remove_dir_all(&staging);
     fs::create_dir_all(staging.join("days")).map_err(|e| e.to_string())?;
+    fs::create_dir_all(staging.join("reads")).map_err(|e| e.to_string())?;
     let payload = serde_json::json!({
         "schema": SCHEMA,
         "settings": settings.clone(),
@@ -450,18 +474,8 @@ fn restore_snapshot(app: AppHandle, name: String, today: Option<String>) -> Resu
         &staging.join("app.json"),
         &serde_json::to_string_pretty(&payload).unwrap_or_default(),
     )?;
-    if let Some(days) = v.get("days").and_then(|d| d.as_object()) {
-        for (day, data) in days {
-            let key = safe_day(day);
-            if key.is_empty() {
-                continue;
-            }
-            write_atomic(
-                &staging.join("days").join(format!("{key}.json")),
-                &serde_json::to_string_pretty(data).unwrap_or_default(),
-            )?;
-        }
-    }
+    write_day_map(&staging, "days", v.get("days"))?;
+    write_day_map(&staging, "reads", v.get("reads"))?;
     let result = commit_staging_tree(&dir, &staging);
     let _ = fs::remove_dir_all(&staging);
     result?;
@@ -558,7 +572,7 @@ fn commit_staging_tree(dir: &Path, staging: &Path) -> Result<(), String> {
     };
 
     let result = (|| -> Result<(), String> {
-        for sub in ["days", "backgrounds", "snapshots"] {
+        for sub in ["days", "reads", "backgrounds", "snapshots"] {
             let from = staging.join(sub);
             if from.exists() {
                 move_into(&from, &dir.join(sub))?;
@@ -843,13 +857,16 @@ fn data_stats(app: AppHandle) -> Result<serde_json::Value, String> {
             .unwrap_or(0)
     };
     let mut bytes = fs::metadata(dir.join("app.json")).map(|m| m.len()).unwrap_or(0);
-    if let Ok(it) = fs::read_dir(dir.join("days")) {
-        for e in it.flatten() {
-            bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+    for sub in ["days", "reads"] {
+        if let Ok(it) = fs::read_dir(dir.join(sub)) {
+            for e in it.flatten() {
+                bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            }
         }
     }
     Ok(serde_json::json!({
         "days": count_json("days"),
+        "reads": count_json("reads"),
         "snapshots": count_json("snapshots"),
         "bytes": bytes,
     }))
@@ -880,8 +897,8 @@ fn clear_all(app: AppHandle, today: Option<String>) -> Result<String, String> {
     let backup = export_backup(app.clone(), today).unwrap_or_default();
     let dir = data_dir(&app)?;
     let _ = fs::remove_file(dir.join("app.json"));
-    // 按天数据、快照、壁纸一起清：这三样都算「全部数据」
-    for sub in ["days", "snapshots", "backgrounds"] {
+    // 按天数据、快照、壁纸一起清：这些都算「全部数据」
+    for sub in ["days", "reads", "snapshots", "backgrounds"] {
         let _ = fs::remove_dir_all(dir.join(sub));
         let _ = fs::create_dir_all(dir.join(sub));
     }
@@ -889,12 +906,12 @@ fn clear_all(app: AppHandle, today: Option<String>) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn delete_day(app: AppHandle, date: String) -> Result<(), String> {
+fn delete_day(app: AppHandle, date: String, kind: Option<String>) -> Result<(), String> {
     let name = safe_day(&date);
     if name.is_empty() {
         return Ok(());
     }
-    let path = days_dir(&app)?.join(format!("{name}.json"));
+    let path = data_dir(&app)?.join(kind_sub(kind.as_deref())).join(format!("{name}.json"));
     match fs::remove_file(path) {
         Ok(_) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

@@ -2,9 +2,13 @@
  * 存储层：
  * - app.json 存 schema、设置与最近用过的句子
  * - days/YYYY-MM-DD.json 存每一天的通知与作业
+ * - reads/YYYY-MM-DD.json 存每一天的早读任务，结构和 days 一样
  * 页面侧只维护内存副本，改动合并成一次落盘；落盘时按天做 diff，只写变化的文件。
  */
 const FLUSH_DELAY = 300;
+
+/** 两份按天数据：作业在 days，早读在 reads */
+const KINDS = ['days', 'reads'];
 
 const core = window.__TAURI__.core;
 
@@ -14,15 +18,23 @@ let timer = null;
 let flushing = false;
 /** 上一次落盘的内容，用来做 diff */
 let lastSettings = null;
+/** 每个集合上一次落盘的内容：日期 → JSON 字符串 */
 let lastDays = new Map();
-/** 改动过的日期；落盘时只 stringify / 写入这些天 */
+let lastReads = new Map();
+/** 每个集合改动过的日期；落盘时只 stringify / 写入这些天 */
 let dirtyDays = new Set();
+let dirtyReads = new Set();
 let retryDelay = 1000;
 let loadIssue = null;
 
-/** 标记某一天的作业 / 通知有改动 */
-export function markDay(date) {
-  if (date) dirtyDays.add(String(date));
+/**
+ * 标记某一天的作业 / 通知有改动。
+ * kind 省略时按 days 算；早读要显式传 'reads'。
+ */
+export function markDay(date, kind) {
+  if (!date) return;
+  const key = String(date);
+  if (kind === 'reads') dirtyReads.add(key); else dirtyDays.add(key);
 }
 
 function localDateStamp() {
@@ -42,6 +54,7 @@ function settingsPayload(obj) {
 function seedLast(obj) {
   lastSettings = settingsPayload(obj);
   lastDays = new Map(Object.entries(obj.days || {}).map(([k, v]) => [k, JSON.stringify(v)]));
+  lastReads = new Map(Object.entries(obj.reads || {}).map(([k, v]) => [k, JSON.stringify(v)]));
 }
 
 /** 启动时调用一次，把数据读进内存 */
@@ -99,22 +112,30 @@ export async function flush() {
       lastSettings = sp;
     }
 
-    const days = obj.days || {};
-    for (const date of dirtyDays) {
-      const data = days[date];
-      if (!data) continue;
-      const str = JSON.stringify(data);
-      if (lastDays.get(date) === str) continue;
-      await core.invoke('save_day', { date, payload: str, today: stamp });
-      lastDays.set(date, str);
-    }
+    // 作业与早读各一份，各自 diff、各自落盘
+    const sets = {
+      days: { src: obj.days || {}, last: lastDays, dirty: dirtyDays },
+      reads: { src: obj.reads || {}, last: lastReads, dirty: dirtyReads },
+    };
+    for (const kind of KINDS) {
+      const { src, last, dirty } = sets[kind];
+      for (const date of dirty) {
+        const data = src[date];
+        if (!data) continue;
+        const str = JSON.stringify(data);
+        if (last.get(date) === str) continue;
+        await core.invoke('save_day', { date, payload: str, today: stamp, kind });
+        last.set(date, str);
+      }
 
-    for (const date of [...lastDays.keys()]) {
-      if (date in days) continue;
-      await core.invoke('delete_day', { date });
-      lastDays.delete(date);
+      for (const date of [...last.keys()]) {
+        if (date in src) continue;
+        await core.invoke('delete_day', { date, kind });
+        last.delete(date);
+      }
     }
     dirtyDays.clear();
+    dirtyReads.clear();
     retryDelay = 1000;
   } catch (e) {
     console.warn('落盘失败', e);
@@ -140,10 +161,12 @@ export function dropPending() {
   pending = null;
   flushing = false;
   dirtyDays.clear();
+  dirtyReads.clear();
   retryDelay = 1000;
   cache = null;
   lastSettings = null;
   lastDays = new Map();
+  lastReads = new Map();
 }
 
 export const store = { read, write, clear };

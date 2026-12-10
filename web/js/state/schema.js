@@ -46,6 +46,8 @@ export function defaults() {
     settings: {
       theme: 'light',
       pin: '0000',
+      // 当前看的是作业还是早读：'homework' | 'read'，作业与早读各存一套按天数据
+      mode: 'homework',
       subjects: clone(DEFAULT_SUBJECTS),
       editor: defaultEditor(),
       ui: {
@@ -66,6 +68,8 @@ export function defaults() {
       snapshotKeep: 30,
     },
     days: {},
+    // 早读任务，结构和 days 一样，存在数据目录的 reads/
+    reads: {},
     recent: [],
   };
 }

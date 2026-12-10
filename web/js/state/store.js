@@ -91,14 +91,19 @@ export function load() {
 
   // 退出密码固定 4 位
   S.settings.pin = String(S.settings.pin || '').replace(/\D/g, '').slice(0, 4);
+  S.settings.mode = S.settings.mode === 'read' ? 'read' : 'homework';
 
-  // 按天数据：只留 2000-01-01 这种键，其它键一律不当数据
-  const days = {};
-  for (const [date, day] of Object.entries(S.days || {})) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-    days[date] = normalizeDay(date, day);
-  }
-  S.days = days;
+  // 按天数据：作业与早读各一份，只留 2000-01-01 这种键，其它键一律不当数据
+  const cleanDays = (src) => {
+    const out = {};
+    for (const [date, day] of Object.entries(src || {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      out[date] = normalizeDay(date, day);
+    }
+    return out;
+  };
+  S.days = cleanDays(S.days);
+  S.reads = cleanDays(S.reads);
   S.recent = Array.isArray(S.recent) ? S.recent.slice(0, 24) : [];
   prune();
   return S;
@@ -116,11 +121,13 @@ export function save() {
 /* ---------- 历史 ---------- */
 
 function prune() {
-  const keys = Object.keys(S.days).sort();
   const limit = addDays(todayStr(), -KEEP_DAYS);
-  for (const k of keys) {
-    if (k < limit) delete S.days[k];
+  for (const coll of [S.days, S.reads]) {
+    if (!coll) continue;
+    for (const k of Object.keys(coll).sort()) {
+      if (k < limit) delete coll[k];
+    }
+    const all = Object.keys(coll).sort();
+    while (all.length > 200) delete coll[all.shift()];
   }
-  const all = Object.keys(S.days).sort();
-  while (all.length > 200) delete S.days[all.shift()];
 }

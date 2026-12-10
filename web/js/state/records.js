@@ -33,10 +33,34 @@ export function enabledSubjects() {
   return subjects().filter((s) => s.on);
 }
 
+/* ---------- 模式：作业 / 早读 ---------- */
+
+/** 当前模式：'homework' 作业，'read' 早读 */
+export function mode() {
+  return state().settings.mode === 'read' ? 'read' : 'homework';
+}
+
+export function setMode(m) {
+  state().settings.mode = m === 'read' ? 'read' : 'homework';
+  save();
+}
+
+export const isReadMode = () => mode() === 'read';
+
+/** 当前模式对应的按天数据；作业在 days，早读在 reads */
+export function dayMap() {
+  return isReadMode() ? (state().reads || {}) : (state().days || {});
+}
+
+/** 标记当前模式对应的那一天有改动，交给存储层落盘 */
+function markCurrent(date) {
+  markDay(date, isReadMode() ? 'reads' : 'days');
+}
+
 /* ---------- 按天存取 ---------- */
 
 export function getDay(date) {
-  const day = state().days[date];
+  const day = dayMap()[date];
   if (!day) return emptyDay(date);
   if (!Array.isArray(day.checks)) day.checks = [];
   return day;
@@ -101,14 +125,15 @@ export function toggleCheck(date, id) {
   if (!Array.isArray(day.checks)) day.checks = [];
   const i = day.checks.indexOf(id);
   if (i >= 0) day.checks.splice(i, 1); else day.checks.push(id);
-  markDay(date);
+  markCurrent(date);
   save();
   return day.checks.includes(id);
 }
 
 function dayOf(date, create = false) {
-  if (!state().days[date] && create) state().days[date] = emptyDay(date);
-  return state().days[date];
+  const coll = dayMap();
+  if (!coll[date] && create) coll[date] = emptyDay(date);
+  return coll[date];
 }
 
 export function getAssignment(date, subjectId) {
@@ -127,16 +152,20 @@ export function putAssignment(date, subjectId, items) {
   } else {
     day.subjects[subjectId] = { updatedAt: new Date().toISOString(), items };
   }
-  markDay(date);
+  markCurrent(date);
   save();
 }
 
+/** 班级通知跟作业/早读无关，永远存在 days 里，切模式也不影响通知条 */
 export function getNotices(date) {
-  return getDay(date).notices;
+  const day = state().days[date];
+  return day && Array.isArray(day.notices) ? day.notices : [];
 }
 
 export function setNotices(date, list) {
-  const day = dayOf(date, true);
+  const days = state().days;
+  if (!days[date]) days[date] = emptyDay(date);
+  const day = days[date];
   const clean = (list || [])
     .map((n) => ({
       id: n.id || uid(),
@@ -146,7 +175,7 @@ export function setNotices(date, list) {
     }))
     .filter((n) => n.text);
   day.notices = clean;
-  markDay(date);
+  markDay(date, 'days');
   save();
 }
 
@@ -163,7 +192,7 @@ export function itemMarks(it) {
 export function assignmentsDueOn(date, lookback = 7) {
   const from = addDays(date, -Math.max(0, lookback));
   const out = [];
-  for (const [sourceDate, day] of Object.entries(state().days || {})) {
+  for (const [sourceDate, day] of Object.entries(dayMap())) {
     if (sourceDate < from || sourceDate > date) continue;
     for (const [subjectId, rec] of Object.entries(day.subjects || {})) {
       const subj = subjectById(subjectId);
@@ -179,7 +208,7 @@ export function assignmentsDueOn(date, lookback = 7) {
 export function assignmentsPendingOn(date, lookback = 7) {
   const from = addDays(date, -Math.max(0, lookback));
   const out = [];
-  for (const [sourceDate, day] of Object.entries(state().days || {})) {
+  for (const [sourceDate, day] of Object.entries(dayMap())) {
     if (sourceDate < from || sourceDate >= date) continue;
     for (const [subjectId, rec] of Object.entries(day.subjects || {})) {
       const subj = subjectById(subjectId);
@@ -194,19 +223,24 @@ export function assignmentsPendingOn(date, lookback = 7) {
 export function daySummary(date) {
   const list = assignmentsOf(date);
   const items = list.reduce((n, a) => n + a.items.length, 0);
-  // 只有带「上交」的才算今天必交；包括前几天布置、今天交的条目
+  // 作业模式只算带「上交」的，早读模式算今天全部任务；包括前几天布置、今天交的条目
   const tonight = tonightItems(date).length;
   return { subjects: list.length, items, tonight };
 }
 
+/** 「今日必交」在早读模式下换成「今日必读」 */
+export const hotLabel = () => (isReadMode() ? '今日必读' : '今日必交');
+
 export function tonightItems(date) {
   const out = [];
   const shown = new Set(enabledSubjects().map((s) => s.id));
+  const read = isReadMode();
   for (const rec of assignmentsDueOn(date)) {
     // 停用科目在首页和展示页都不该出现，今日必交自然也不能算它
     if (!shown.has(rec.subjectId)) continue;
     for (const it of rec.items) {
-      if (itemMarks(it).includes('submit')) out.push({ subject: rec.subject, item: it });
+      // 早读没有「上交」这一说，今天要读的全都算
+      if (read || itemMarks(it).includes('submit')) out.push({ subject: rec.subject, item: it });
     }
   }
   return out;
@@ -224,7 +258,7 @@ export function pushRecent(text) {
 
 /** 找该科目最近一次（今天之前 60 天内）的布置，用于「沿用上次」 */
 export function lastAssignments(subjectId, before) {
-  const days = Object.keys(state().days).sort().reverse();
+  const days = Object.keys(dayMap()).sort().reverse();
   for (const d of days) {
     if (d >= before) continue;
     const a = assignmentOf(d, subjectId);
@@ -237,13 +271,16 @@ export function lastAssignments(subjectId, before) {
 
 export function plainText(date) {
   const day = getDay(date);
-  const lines = [`【${dateLabel(date)} 作业】`];
+  const read = isReadMode();
+  const lines = [`【${dateLabel(date)} ${read ? '早读' : '作业'}】`];
   const notes = getNotices(date);
   if (notes.length) {
     for (const n of notes) lines.push(`通知：${n.text}`);
     lines.push('');
   }
   const order = types().map((t) => t.id);
+  // 早读的默认类型是「读背」，作业是「书面」；和默认一样就不重复标注
+  const defaultType = read ? 'recite' : types()[0]?.id;
   for (const a of assignmentsOf(date)) {
     const subj = subjectById(a.subjectId);
     if (!subj) continue;
@@ -261,8 +298,9 @@ export function plainText(date) {
           const m = markById(id);
           if (m) tags.push(m.name);
         }
-        if (!ms.length) tags.push('不用交');
-        if (it.type !== types()[0]?.id) tags.push(typeById(it.type).name);
+        // 早读没有「交」这一说，不标「不用交」
+        if (!ms.length && !read) tags.push('不用交');
+        if (it.type !== defaultType) tags.push(typeById(it.type).name);
         if (it.minutes && estimateOn()) tags.push(`约${it.minutes}分钟`);
         lines.push(`  · ${it.text}${tags.length ? `（${tags.join('，')}）` : ''}`);
       }
