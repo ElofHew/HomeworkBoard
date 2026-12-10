@@ -14,5 +14,11 @@ export function homeTpl(p) {
       ${p.noticeCard}
       <div class="grid-subjects">${p.cards}</div>
     </div>
+    <div class="mode-bar">
+      <div class="seg">
+        <button data-mode="homework" class="${p.readMode ? '' : 'on'}">作业</button>
+        <button data-mode="read" class="${p.readMode ? 'on' : ''}">早读</button>
+      </div>
+    </div>
     ${p.foot}`;
 }

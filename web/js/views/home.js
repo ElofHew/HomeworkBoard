@@ -1,4 +1,4 @@
-import { assignmentOf, enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText } from '../state.js';
+import { assignmentOf, enabledSubjects, getDay, estimateOn, viewDate, setViewDate, getNotices, toggleTheme, plainText, isReadMode, setMode } from '../state.js';
 import { RAMPS } from '../palette.js';
 import { subjectVars } from '../color.js';
 import { homeTpl } from './tpl/home.tpl.js';
@@ -36,7 +36,7 @@ export function render(root) {
       : 0;
     const foot = filled
       ? `${items.length} 项 · ${keys.map((k) => dueText(...k.split('|'), date)).join(' / ')}${mins ? ` · 约 ${mins} 分` : ''}`
-      : '点一下开始布置';
+      : (isReadMode() ? '点一下添加早读' : '点一下开始布置');
 
     return `
       <button class="subj-card ${filled ? 'filled' : ''}" style="${subjVars(s)}"
@@ -60,6 +60,7 @@ export function render(root) {
     : '';
   root.innerHTML = homeTpl({
     dateSub, cards, noticeCard,
+    readMode: isReadMode(),
     foot: footHTML({ showExport: true }),
     bell: icon('bell', '1.35em'),
     help: icon('help', '1.35em'),
@@ -79,6 +80,17 @@ export function onClick(e) {
     const next = toggleTheme();
     toast(next === 'dark' ? '已切到深色' : '已切到浅色');
     render(rootEl);
+    return;
+  }
+
+  // 作业 / 早读切换：只换看的那一套数据，科目卡片原地重绘
+  const modeBtn = e.target.closest('[data-mode]');
+  if (modeBtn) {
+    const next = modeBtn.dataset.mode === 'read' ? 'read' : 'homework';
+    if (next !== (isReadMode() ? 'read' : 'homework')) {
+      setMode(next);
+      render(rootEl);
+    }
     return;
   }
 
@@ -103,7 +115,7 @@ export function onClick(e) {
       return;
     }
     if (kind === 'html') {
-      saveExport(`homework-${date}.html`, buildDayHTML(date)).then((p) => {
+      saveExport(`${isReadMode() ? 'read' : 'homework'}-${date}.html`, buildDayHTML(date)).then((p) => {
         if (!p) { toast('导出失败'); return; }
         openExports();
         toast('HTML 已导出，正在打开文件夹');

@@ -88,6 +88,28 @@
   gap: 1rem;
 }
 
+/* 作业 / 早读切换条：贴在底栏上沿，靠左 */
+.mode-bar {
+  flex: none;
+  display: flex;
+  padding: 0 1.15rem 0.5rem;
+}
+/* 底栏底色就是页面底色，所以这里给它一块实体，别和背景糊在一起 */
+.mode-bar .seg {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.mode-bar .seg button {
+  min-height: 1.9rem;
+  padding: 0 1.05rem;
+  font-size: 0.85rem;
+}
+.mode-bar .seg button.on {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
 /* ============ 造句机 ============ */
 .composer {
   flex: 1;

@@ -1,16 +1,17 @@
 import { uid } from './util.js';
-import { prefixes, editor } from './state.js';
+import { prefixes, editor, isReadMode } from './state.js';
 import { LIMITS } from './palette.js';
 
 /**
  * 造句草稿：一个有序的积木序列。
  * 点一次积木就往后追加一块，同一块可以反复用，预览按追加顺序排列。
+ * 类型跟着模式走：作业默认「书面」，早读默认「读背」。
  */
 export function emptyDraft(due) {
   return {
     tokens: [],
     lastPrefix: prefixes()[0]?.id || 'p',
-    type: 'written',
+    type: isReadMode() ? 'recite' : 'written',
     marks: [],
     due,
     slot: '',

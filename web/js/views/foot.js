@@ -2,7 +2,7 @@
  * 主页底栏：本周 / 统计 / 导出（首页）或 主页（子页），加上近五天时间线。
  * 首页、本周、统计三处共用同一份，避免各写一遍。
  */
-import { daySummary, viewDate } from '../state.js';
+import { daySummary, viewDate, hotLabel } from '../state.js';
 import { todayStr, addDays } from '../util.js';
 import { icon } from '../icons.js';
 
@@ -42,7 +42,7 @@ export function footHTML({ active = '', showExport = false } = {}) {
       ${nav('stats', '统计', 'chart', '#/stats')}
       ${third}
       <span>共 <b>${sum.items}</b> 项</span>
-      <span>今日必交 <b>${sum.tonight}</b> 项</span>
+      <span>${hotLabel()} <b>${sum.tonight}</b> 项</span>
       <div class="day-bar">${dayBar}</div>
     </footer>`;
 }
