@@ -11,7 +11,8 @@
 | 文件 | 内容 |
 |---|---|
 | `app.json` | `{ schema, settings, recent }`：设置、词表、科目、最近用过的句子 |
-| `days/YYYY-MM-DD.json` | `{ date, notices, subjects, checks }`，一天一个文件 |
+| `days/YYYY-MM-DD.json` | `{ date, notices, subjects, checks }`，一天一个文件：作业与班级通知 |
+| `reads/YYYY-MM-DD.json` | 结构和 `days` 完全一样，存这一天的**早读任务** |
 | `snapshots/board-YYYY-MM-DD.json` | 每天首次改动前把完整状态存一份；保留天数读 `settings.snapshotKeep`（7 / 14 / 30） |
 | `backgrounds/<时间戳>.<ext>` | 导入的壁纸，最多 30 张 |
 | `backups/` | 备份 JSON、导入前的保险 ZIP（打包数据包时跳过） |
@@ -19,7 +20,7 @@
 
 **`schema` 固定为 2。** 读到的 `schema` 不等于 2 就当没有数据，**不做任何转换或迁移**——本项目不保证跨大版本兼容，换新版就是全新开始。
 
-写入都是 `.tmp` + rename；`storage.js` 维护 `lastSettings` / `lastDays` 快照，落盘时只写变化的文件（`save_settings` / `save_day` / `delete_day`）。
+写入都是 `.tmp` + rename；`storage.js` 维护 `lastSettings` / `lastDays` / `lastReads` 快照，落盘时只写变化的文件（`save_settings` / `save_day` / `delete_day`，后两个带 `kind` 参数：省略或 `days` 写 `days/`，`reads` 写 `reads/`）。
 
 ```jsonc
 // app.json
@@ -27,11 +28,12 @@
   "schema": 2,
   "settings": {
     "theme": "light", "pin": "0000",
+    "mode": "homework",
     "subjects": [{ "id": "chinese", "name": "语文", "ramp": "red", "color": "", "on": true, "builtin": true }],
     "editor": { "cats": [], "prefixes": [], "types": [], "marks": [], "colors": {},
                 "minutes": { "base": {}, "perChar": 0.45, "step": 5, "max": 90 } },
     "ui": { "scale": 1, "text": 1, "accent": "#185FA5" },
-    "display": { "scale": 1, "layout": "manual", "layoutMode": "auto", "order": [], "drag": true, "fill": false },
+    "display": { "scale": 1, "layout": "manual", "layoutMode": "auto", "order": [], "fill": false },
     "notice": { "pos": "top", "scale": 1, "bg": "", "fold": false, "carousel": false },
     "update": { "auto": true, "lastCheck": 0 }
   },
@@ -57,6 +59,8 @@
 }
 ```
 
+- `settings.mode` 是当前看的是哪一套：`homework` 作业 / `read` 早读。两套按天数据各存一个目录（`days/`、`reads/`），结构一模一样；`dayMap()` 按模式取对应的那一份，`getDay()` / `assignmentsOf()` / `putAssignment()` 都走它。
+- 班级通知**永远**在 `days/` 里：切到早读也不影响通知条。
 - 作业按**科目 id 作键**存在 `subjects` 里：科目改名不影响数据，`items` 里也不用再重复写 `subjectId`。读的时候用 `assignmentOf(date, subjectId)` / `assignmentsOf(date)`。
 - `due` 挂在**单条作业**上，这是「分天交」的基础；`slot` 取值 课前 / 早读 / 午后 / 饭后 / 晚上。
 - 科目可带 `color`（任意 hex），有它时优先于 `ramp`；`color.js` 负责从 hex 派生浅底/字色/强调色。

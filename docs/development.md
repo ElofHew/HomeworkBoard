@@ -107,7 +107,7 @@ HomeworkBoard/
 │       ├── state/            实现拆成四块
 │       │   ├── schema.js     数据形状、默认值、schema 号
 │       │   ├── store.js      内存状态与读写
-│       │   ├── records.js    词表/科目/内置项、按天的作业与通知、汇总
+│       │   ├── records.js    词表/科目/内置项、作业/早读模式、按天的数据与通知、汇总
 │       │   └── appearance.js 主题、配色、缩放、背景、字体
 │       ├── compose.js        造句机：积木序列、数字键、范围、估时
 │       ├── palette.js        色板与全部默认值（可被设置覆盖）
@@ -115,7 +115,7 @@ HomeworkBoard/
 │       ├── update.js         检测更新：比对远程 meta.json 的 vercode
 │       ├── export-image.js   把一天作业画成 PNG（canvas）
 │       ├── util.js           日期、转义、中文连写规则
-│       ├── ui.js             toast / 右上角通知卡 / 弹窗 / PIN / 全屏 / 防息屏
+│       ├── ui.js             toast / 右上角通知卡 / 弹窗 / PIN / 全屏 / 防息屏 / 重放进场动画
 │       └── views/            home · subject · display · notice · settings · week · stats
 │           ├── foot.js       主页/本周/统计共用的底栏
 │           ├── bgpicker.js   背景图库弹窗
@@ -236,7 +236,7 @@ Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
 
 - Rust 侧有单元测试（数据包的导入/校验/打包）：`cargo test --manifest-path src/Cargo.toml`。
 - `.workbuddy/` 整个不进仓库，本地脚本在 `.workbuddy/scripts/`：
-  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置八个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。默认会备份 `app.json`/`days`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
+  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置八个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限、落盘与早读（切换、默认类型、`reads/` 落盘、展示页切换与重放动画）。默认会备份 `app.json`/`days`/`reads`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
     ```bash
     HW_DATA_DIR=/tmp/hwb-test-data node .workbuddy/scripts/check-run-tests.mjs --exe target/release/homework-board.exe
     ```
