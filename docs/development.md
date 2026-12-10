@@ -236,7 +236,7 @@ Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
 
 - Rust 侧有单元测试（数据包的导入/校验/打包）：`cargo test --manifest-path src/Cargo.toml`。
 - `.workbuddy/` 整个不进仓库，本地脚本在 `.workbuddy/scripts/`：
-  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置七个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。默认会备份 `app.json`/`days`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
+  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置八个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限与落盘。默认会备份 `app.json`/`days`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
     ```bash
     HW_DATA_DIR=/tmp/hwb-test-data node .workbuddy/scripts/check-run-tests.mjs --exe target/release/homework-board.exe
     ```
