@@ -1,4 +1,4 @@
-import { getDay, enabledSubjects, viewDate, setViewDate, itemMarks } from '../state.js';
+import { getDay, enabledSubjects, viewDate, setViewDate, itemMarks, isReadMode } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { weekTpl } from './tpl/week.tpl.js';
 import { footHTML, pickDay } from './foot.js';
@@ -17,6 +17,7 @@ let rootEl = null;
 
 export function render(root) {
   rootEl = root;
+  const read = isReadMode();
   const today = todayStr();
   const cur = viewDate();
   const monday = mondayOf(today);
@@ -29,7 +30,8 @@ export function render(root) {
         const a = day.subjects[s.id];
         const items = a?.items || [];
         if (!items.length) return '';
-        const hot = items.filter((i) => itemMarks(i).includes('submit')).length;
+        // 早读没有「上交」，不标必交数
+        const hot = read ? 0 : items.filter((i) => itemMarks(i).includes('submit')).length;
         return `<div class="week-row">
             <span class="week-subj" style="--c-fg:${subjectAccent(s, (r) => RAMPS[r] || RAMPS.gray)}">${esc(s.name)}</span>
             <span class="week-n">${items.length} 项${hot ? `<i class="week-hot">${hot}</i>` : ''}</span>
@@ -47,12 +49,13 @@ export function render(root) {
 
     return `<button class="${cls}" data-day="${d}">
         <span class="week-head">${weekday(d)}<small>${dateLabel(d)}</small></span>
-        <span class="week-body">${rows || '<span class="week-empty">没有作业</span>'}</span>
+        <span class="week-body">${rows || `<span class="week-empty">没有${read ? '早读' : '作业'}</span>`}</span>
         <span class="week-dow">${weekday(d).slice(-1)}</span>
       </button>`;
   }).join('');
 
   root.innerHTML = weekTpl({
+    title: read ? '本周早读' : '本周作业',
     range: `${dateLabel(monday)} — ${dateLabel(addDays(monday, 6))}`,
     columns,
     foot: footHTML({ active: 'week' }),

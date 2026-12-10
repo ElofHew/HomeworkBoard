@@ -1,7 +1,7 @@
 import {
   getItems, putAssignment, lastAssignments, pushRecent,
   subjectById, types, marks, prefixes, editor, itemMarks, estimateOn, viewDate, save, state,
-  isBuiltinPreset,
+  isBuiltinPreset, isReadMode,
 } from '../state.js';
 import { RAMPS, LIMITS } from '../palette.js';
 import { subjectAccent, catInk, catVars } from '../color.js';
@@ -199,7 +199,7 @@ function hasUnsaved() {
 }
 
 function previewHTML() {
-  if (manual) return '<span class="ph">直接把作业写下来</span>';
+  if (manual) return `<span class="ph">直接把${isReadMode() ? '早读任务' : '作业'}写下来</span>`;
   const parts = partsOf(draft);
   if (!parts.length) return '<span class="ph">点上面的积木搭一句</span>';
   let out = '';
@@ -295,7 +295,7 @@ function templateModal() {
         if (e.target.closest('[data-k="save"]')) {
           const name = (box.querySelector('#tpl-name')?.value || '').trim();
           const items = getItems(date(), subjectId);
-          if (!items.length) { toast('这一科还没有作业'); return; }
+          if (!items.length) { toast(`这一科还没有${isReadMode() ? '早读任务' : '作业'}`); return; }
           if (!name) { box.querySelector('#tpl-name')?.focus(); return; }
           state().settings.templates = [
             ...(state().settings.templates || []),
@@ -427,7 +427,7 @@ function itemRow(it) {
 function listHTML() {
   const items = sortedItems();
   if (!items.length) {
-    return '<div class="empty-hint">这一科今天还没有作业<br>拼一句，点「加入这一条」</div>';
+    return `<div class="empty-hint">这一科今天还没有${isReadMode() ? '早读任务' : '作业'}<br>拼一句，点「加入这一条」</div>`;
   }
   const batchBar = batchMode
     ? `<div class="batch-bar">
@@ -1008,8 +1008,8 @@ async function copyLast() {
   if (!last) { toast('还没有历史记录'); return; }
   const delta = diffDays(date(), last.date);
   const ok = await confirmDialog({
-    title: `沿用 ${dateLabel(last.date)} 的作业？`,
-    message: `会复制 ${last.items.length} 项到今天，交作业日期整体顺延 ${delta} 天。复制完可以逐条删改。`,
+    title: `沿用 ${dateLabel(last.date)} 的${isReadMode() ? '早读任务' : '作业'}？`,
+    message: `会复制 ${last.items.length} 项到今天，截止日期整体顺延 ${delta} 天。复制完可以逐条删改。`,
     okText: '复制过来',
   });
   if (!ok) return;

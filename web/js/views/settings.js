@@ -590,8 +590,8 @@ function dataSection() {
     ${group('危险操作', '', `
       <div class="setting">
         <div class="setting-main">
-          <div class="setting-title" style="color:var(--danger)">清空今天的作业</div>
-          <div class="setting-desc">只删 ${dateLabel(today())} 这一天</div>
+          <div class="setting-title" style="color:var(--danger)">清空今天的内容</div>
+          <div class="setting-desc">作业、早读、通知一起删，只删 ${dateLabel(today())} 这一天</div>
         </div>
         <button class="btn danger" data-act="wipe">清空</button>
       </div>
@@ -771,7 +771,7 @@ export function render(root) {
     const mb = st.bytes >= 1024 * 1024
       ? `${(st.bytes / 1024 / 1024).toFixed(1)} MB`
       : `${Math.max(1, Math.round(st.bytes / 1024))} KB`;
-    el.textContent = `${st.days} 天记录 · ${mb} · ${st.snapshots} 份快照`;
+    el.textContent = `${st.days} 天作业 · ${st.reads} 天早读 · ${mb} · ${st.snapshots} 份快照`;
   });
 
   refreshSnaps();
@@ -1894,22 +1894,28 @@ export function onClick(e) {
 
   if (act === 'wipe') {
     confirmDialog({
-      title: '清空今天的全部作业？',
-      message: '这一天的科目作业和通知都会被删除，历史记录不受影响。',
+      title: '清空今天的内容？',
+      message: '这一天的作业、早读和通知都会被删除，历史记录不受影响。',
       okText: '清空',
       danger: true,
     }).then((ok) => {
       if (!ok) return;
-      const backup = state().days[today()];
-      if (!backup) { toast('今天没有可清空的内容'); return; }
-      delete state().days[today()];
-      markDay(today());
+      const d = today();
+      const dayBak = state().days[d];
+      const readBak = state().reads[d];
+      if (!dayBak && !readBak) { toast('今天没有可清空的内容'); return; }
+      delete state().days[d];
+      delete state().reads[d];
+      markDay(d);
+      markDay(d, 'reads');
       save();
-      toast('已清空今天的作业和通知', {
+      toast('已清空今天的内容', {
         label: '撤销',
         onClick: () => {
-          state().days[today()] = backup;
-          markDay(today());
+          if (dayBak) state().days[d] = dayBak;
+          if (readBak) state().reads[d] = readBak;
+          markDay(d);
+          markDay(d, 'reads');
           save();
           toast('已恢复');
         },

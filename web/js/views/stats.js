@@ -1,4 +1,4 @@
-import { assignmentsOf, getDay, enabledSubjects, itemMarks, estimateOn, state, viewDate, setViewDate, subjectById, typeById, markById } from '../state.js';
+import { assignmentsOf, getDay, dayMap, enabledSubjects, itemMarks, estimateOn, viewDate, setViewDate, subjectById, typeById, markById, isReadMode } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
@@ -33,7 +33,7 @@ function csvCell(v) {
 
 /** 把当前范围里的作业铺成一张表；带 BOM，Excel 直接打开不乱码 */
 function buildCSV(days) {
-  const rows = [['日期', '科目', '作业', '类型', '处置', '截止', '时点', '用时(分钟)']];
+  const rows = [['日期', '科目', isReadMode() ? '早读' : '作业', '类型', '处置', '截止', '时点', '用时(分钟)']];
   for (const d of days) {
     for (const a of assignmentsOf(d)) {
       const subj = subjectById(a.subjectId);
@@ -45,7 +45,7 @@ function buildCSV(days) {
           subj.name,
           it.text,
           typeById(it.type).name,
-          mk.length ? mk.join('、') : '无需处置',
+          mk.length ? mk.join('、') : (isReadMode() ? '' : '无需处置'),
           it.due,
           it.slot || '',
           estimateOn() ? minsOf(it) : '',
@@ -74,7 +74,7 @@ function daysOf(kind, today) {
     const n = Number(today.slice(8));
     return Array.from({ length: n }, (_, i) => addDays(first, i));
   }
-  const all = Object.keys(state().days || {}).filter((d) => d <= today).sort();
+  const all = Object.keys(dayMap()).filter((d) => d <= today).sort();
   const from = all[0] || today;
   const n = Math.round((new Date(`${today}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1;
   return Array.from({ length: Math.max(1, n) }, (_, i) => addDays(from, i));
@@ -82,6 +82,8 @@ function daysOf(kind, today) {
 
 export function render(root) {
   lastRoot = root;
+  const read = isReadMode();
+  const noun = read ? '早读' : '作业';
   const today = todayStr();
   const days = daysOf(range, today);
 
@@ -140,13 +142,13 @@ export function render(root) {
   }).join('');
 
   lastStats = {
-    title: '作业统计',
+    title: read ? '早读统计' : '作业统计',
     subtitle: `${dateLabel(days[0])} — ${dateLabel(days[days.length - 1])}`,
     cards: [
-      { value: totalItems, label: '项作业' },
+      { value: totalItems, label: `项${noun}` },
       { value: estimateOn() ? totalMins : '—', label: estimateOn() ? '分钟总计' : '用时已关闭' },
       { value: Math.round(totalItems / Math.max(1, days.length)), label: '项 / 天' },
-      { value: totalSubmit, label: '项要上交' },
+      { value: totalSubmit, label: read ? '项已标注' : '项要上交' },
     ],
     rows: list.map(({ s, st }) => ({
       name: s.name,
@@ -156,10 +158,10 @@ export function render(root) {
   };
 
   const cards = `
-      <div class="stat-card"><b>${totalItems}</b><span>项作业</span></div>
+      <div class="stat-card"><b>${totalItems}</b><span>项${noun}</span></div>
       <div class="stat-card"><b>${estimateOn() ? totalMins : '—'}</b><span>${estimateOn() ? '分钟总计' : '用时已关闭'}</span></div>
       <div class="stat-card"><b>${Math.round(totalItems / Math.max(1, days.length))}</b><span>项 / 天</span></div>
-      <div class="stat-card"><b>${totalSubmit}</b><span>项要上交</span></div>`;
+      <div class="stat-card"><b>${totalSubmit}</b><span>${read ? '项已标注' : '项要上交'}</span></div>`;
 
   const body = `
       <div class="stats-cards">${cards}</div>
@@ -168,11 +170,12 @@ export function render(root) {
         <div class="stats-bars">${daily}</div>
       </div>
       <div class="stats-block">
-        <div class="stats-title">各科累计${totalItems ? '' : ' · 这段时间还没有作业记录'}</div>
+        <div class="stats-title">各科累计${totalItems ? '' : ` · 这段时间还没有${noun}记录`}</div>
         <div class="stats-subject">${subjectRows}</div>
       </div>`;
 
   root.innerHTML = statsTpl({
+    title: read ? '早读统计' : '作业统计',
     range: `${dateLabel(days[0])} — ${dateLabel(days[days.length - 1])} · ${weekday(today)}`,
     body,
     foot: footHTML({ active: 'stats' }),

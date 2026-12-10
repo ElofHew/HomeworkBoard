@@ -3,7 +3,7 @@ export function weekTpl(p) {
   return `
     <header class="bar">
       <button class="bar-ico" data-go="#/" title="返回">${p.icon('back', '1.15em')}</button>
-      <div class="bar-title">本周作业<span class="bar-sub">${p.range}</span></div>
+      <div class="bar-title">${p.title}<span class="bar-sub">${p.range}</span></div>
       <div class="bar-spacer"></div>
     </header>
     <div class="week-wrap">

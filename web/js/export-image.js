@@ -2,7 +2,7 @@
  * 把某一天的作业画成一张 PNG，方便直接发到群里。
  * 纯 canvas，不引第三方库；文字按宽度自动折行。
  */
-import { assignmentOf, getDay, enabledSubjects, itemMarks, marks as markList, types as typeList, estimateOn } from './state.js';
+import { assignmentOf, getDay, enabledSubjects, itemMarks, marks as markList, types as typeList, estimateOn, isReadMode } from './state.js';
 import { dateLabel, weekday, dueText } from './util.js';
 import { estimateMinutes } from './compose.js';
 
@@ -14,6 +14,7 @@ function cssVar(name) {
 }
 
 export function drawDay(date) {
+  const read = isReadMode();
   const day = getDay(date);
   const subs = enabledSubjects()
     .map((s) => ({ s, a: assignmentOf(date, s.id) }))
@@ -52,7 +53,7 @@ export function drawDay(date) {
   ctx.fillStyle = cssVar('--text');
   ctx.font = font(44, 600);
   ctx.textBaseline = 'top';
-  ctx.fillText('今日作业', PAD, y);
+  ctx.fillText(read ? '今日早读' : '今日作业', PAD, y);
   ctx.fillStyle = cssVar('--text-3');
   ctx.font = font(24);
   ctx.fillText(`${dateLabel(date)} ${weekday(date)}`, PAD, y + 56);
@@ -65,7 +66,7 @@ export function drawDay(date) {
   if (!subs.length) {
     ctx.fillStyle = cssVar('--text-3');
     ctx.font = font(28);
-    ctx.fillText('这一天还没有布置作业', PAD, y + 20);
+    ctx.fillText(read ? '这一天还没有早读任务' : '这一天还没有布置作业', PAD, y + 20);
   }
 
   for (const { s, a } of subs) {
@@ -96,7 +97,7 @@ export function drawDay(date) {
     y += 26;
   }
 
-  const name = `homework-${date}.png`;
+  const name = `${read ? 'read' : 'homework'}-${date}.png`;
   return { name, blob: dataURLToBytes(canvas.toDataURL('image/png')) };
 }
 
@@ -121,6 +122,7 @@ function dataURLToBytes(url) {
 
 /** 同一天的 HTML 版本，直接能发到群里打开 */
 export function buildDayHTML(date) {
+  const read = isReadMode();
   const day = getDay(date);
   const subs = enabledSubjects()
     .map((s) => ({ s, a: assignmentOf(date, s.id) }))
@@ -136,7 +138,7 @@ export function buildDayHTML(date) {
 
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>${escHtml(dateLabel(date))} 作业</title>
+<title>${escHtml(dateLabel(date))} ${read ? '早读' : '作业'}</title>
 <style>
   body { margin: 0; padding: 40px 32px; background: #F4F3EF; color: #23252B;
          font-family: "Microsoft YaHei", system-ui, sans-serif; }
@@ -150,9 +152,9 @@ export function buildDayHTML(date) {
   em { font-style: normal; color: #7A7F8A; font-size: 13px; margin-left: 8px; }
 </style></head>
 <body>
-  <h1>今日作业</h1>
+  <h1>${read ? '今日早读' : '今日作业'}</h1>
   <div class="sub">${escHtml(dateLabel(date))} ${escHtml(weekday(date))}</div>
-  ${blocks || '<p class="sub">这一天还没有布置作业</p>'}
+  ${blocks || `<p class="sub">这一天还没有${read ? '早读任务' : '布置作业'}</p>`}
 </body></html>`;
 }
 
