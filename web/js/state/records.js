@@ -35,17 +35,27 @@ export function enabledSubjects() {
 
 /* ---------- 模式：作业 / 早读 ---------- */
 
-/** 当前模式：'homework' 作业，'read' 早读 */
+/** 早读功能开着没有；关掉后整套早读都藏起来，数据仍然留在 reads 里 */
+export const readOn = () => state().settings.read?.on !== false;
+
+/** 当前模式：'homework' 作业，'read' 早读；早读关掉时一律按作业算 */
 export function mode() {
-  return state().settings.mode === 'read' ? 'read' : 'homework';
+  return readOn() && state().settings.mode === 'read' ? 'read' : 'homework';
 }
 
 export function setMode(m) {
+  if (m === 'read' && !readOn()) return;
   state().settings.mode = m === 'read' ? 'read' : 'homework';
   save();
 }
 
 export const isReadMode = () => mode() === 'read';
+
+/**
+ * 「要交 / 要检查」的那个处置：
+ * 作业看「上交」，早读看「检查」，展示页里都加粗。
+ */
+export const hotMark = () => (isReadMode() ? 'check' : 'submit');
 
 /** 当前模式对应的按天数据；作业在 days，早读在 reads */
 export function dayMap() {
@@ -228,19 +238,19 @@ export function daySummary(date) {
   return { subjects: list.length, items, tonight };
 }
 
-/** 「今日必交」在早读模式下换成「今日必读」 */
-export const hotLabel = () => (isReadMode() ? '今日必读' : '今日必交');
+/** 「今日必交」在早读模式下叫「今日检查」 */
+export const hotLabel = () => (isReadMode() ? '今日检查' : '今日必交');
 
 export function tonightItems(date) {
   const out = [];
   const shown = new Set(enabledSubjects().map((s) => s.id));
-  const read = isReadMode();
+  const mark = hotMark();
   for (const rec of assignmentsDueOn(date)) {
     // 停用科目在首页和展示页都不该出现，今日必交自然也不能算它
     if (!shown.has(rec.subjectId)) continue;
     for (const it of rec.items) {
-      // 早读没有「上交」这一说，今天要读的全都算
-      if (read || itemMarks(it).includes('submit')) out.push({ subject: rec.subject, item: it });
+      // 作业只算「上交」，早读只算「检查」
+      if (itemMarks(it).includes(mark)) out.push({ subject: rec.subject, item: it });
     }
   }
   return out;

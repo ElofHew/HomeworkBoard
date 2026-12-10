@@ -42,14 +42,16 @@ export function softOf(hex) {
   return mix(hex, pageBg(), themeName() === 'dark' ? 0.82 : 0.86);
 }
 
-/** 科目卡片：--c-bg / --c-fg / --c-ac */
-export function subjectVars(subject, rampOf) {
+/** 科目卡片：--c-bg / --c-fg / --c-ac；force 用于强制按某个主题取色（早读经典样式） */
+export function subjectVars(subject, rampOf, force) {
+  const t = force === 'dark' || force === 'light' ? force : themeName();
   if (isHex(subject?.color)) {
     const hex = subject.color;
-    return `--c-bg:${softOf(hex)};--c-fg:${mix(hex, themeName() === 'dark' ? '#FFFFFF' : '#000000', 0.3)};--c-ac:${hex};`;
+    const bg = mix(hex, t === 'dark' ? '#14151A' : '#FFFFFF', t === 'dark' ? 0.82 : 0.86);
+    return `--c-bg:${bg};--c-fg:${mix(hex, t === 'dark' ? '#FFFFFF' : '#000000', 0.3)};--c-ac:${hex};`;
   }
   const ramp = rampOf(subject?.ramp);
-  const [bg, fg, ac] = ramp[themeName()];
+  const [bg, fg, ac] = ramp[t];
   return `--c-bg:${bg};--c-fg:${fg};--c-ac:${ac};`;
 }
 

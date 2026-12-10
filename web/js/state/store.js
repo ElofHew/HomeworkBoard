@@ -81,6 +81,17 @@ export function load() {
   delete S.settings.display.drag;
   S.settings.display.crossDayCutoff = { ...d.settings.display.crossDayCutoff, ...(S.settings.display.crossDayCutoff || {}) };
   if (!Array.isArray(S.settings.display.order)) S.settings.display.order = [];
+  S.settings.read = { ...d.settings.read, ...(S.settings.read || {}) };
+  S.settings.read.pick = { ...d.settings.read.pick, ...(S.settings.read.pick || {}) };
+  if (!['ring', 'bar', 'number'].includes(S.settings.read.cdStyle)) S.settings.read.cdStyle = 'ring';
+  if (!['follow', 'classic'].includes(S.settings.read.theme)) S.settings.read.theme = 'follow';
+  if (!['follow', 'own'].includes(S.settings.read.bgMode)) S.settings.read.bgMode = 'follow';
+  if (!['cover', 'fill', 'contain'].includes(S.settings.read.bgFit)) S.settings.read.bgFit = 'cover';
+  if (!Array.isArray(S.settings.read.pick.seen)) S.settings.read.pick.seen = [];
+  {
+    const y = Number(S.settings.read.enrollYear);
+    S.settings.read.enrollYear = Number.isFinite(y) && y > 2000 && y < 2100 ? y : 0;
+  }
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   S.settings.update = { ...d.settings.update, ...(S.settings.update || {}) };
