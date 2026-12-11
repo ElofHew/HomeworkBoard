@@ -1,7 +1,7 @@
 import { load, applyTheme, setViewDate, viewDate } from './state.js';
 import { todayStr } from './util.js';
 import { maybeShowWelcome } from './help.js';
-import { startAutoCheck } from './update.js';
+import { startAutoCheck, ensureSource } from './update.js';
 import { init as initStorage, getLoadIssue, openDataDir, flush } from './storage.js';
 import { confirmDialog, replayEnter } from './ui.js';
 import * as home from './views/home.js';
@@ -155,6 +155,8 @@ window.addEventListener('hashchange', () => {
 (async () => {
   await initStorage();
   load();
+  // 首次启动按本机地区定更新源（大陆 Gitee，其余 GitHub），之后以设置为准
+  ensureSource();
   applyTheme();
   render();
   const issue = getLoadIssue();

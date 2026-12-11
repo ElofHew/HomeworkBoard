@@ -13,10 +13,61 @@ import { state, save } from './state.js';
 import { announce, toast, openModal } from './ui.js';
 import { esc } from './util.js';
 
-const META_URL = 'https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json';
-const RELEASES = 'https://github.com/ElofHew/HomeworkBoard/releases';
+/**
+ * 两个更新源：国内默认走 Gitee，国外走 GitHub。
+ * 只影响「查版本」和「去 Release 页」，作业数据都在本地，与源无关。
+ */
+const SOURCES = {
+  github: {
+    name: 'GitHub',
+    meta: 'https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json',
+    releases: 'https://github.com/ElofHew/HomeworkBoard/releases',
+    repo: 'https://github.com/ElofHew/HomeworkBoard',
+    label: 'github.com/ElofHew/HomeworkBoard',
+  },
+  gitee: {
+    name: 'Gitee',
+    meta: 'https://raw.giteeusercontent.com/ElofHew/HomeworkBoard/raw/master/meta.json',
+    releases: 'https://gitee.com/ElofHew/HomeworkBoard/releases',
+    repo: 'https://gitee.com/ElofHew/HomeworkBoard',
+    label: 'gitee.com/ElofHew/HomeworkBoard',
+  },
+};
+
+export const SOURCE_IDS = ['github', 'gitee'];
+
 const TIMEOUT = 10000;
 const START_DELAY = 3000;
+
+/** 当前更新源；没设过就先按本机地区猜一个 */
+export function currentSource() {
+  const v = state()?.settings?.update?.source;
+  return v === 'gitee' ? 'gitee' : 'github';
+}
+
+export function sourceInfo() {
+  return SOURCES[currentSource()];
+}
+
+/** 中国大陆的时区（含新疆西藏那套）算国内 */
+function looksLikeMainland() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (/^(Asia\/(Shanghai|Chongqing|Harbin|Urumqi|Kashgar)|PRC)$/i.test(tz)) return true;
+    const lang = String(navigator.language || '').toLowerCase();
+    if (lang === 'zh-cn' || lang === 'zh-hans-cn') return true;
+  } catch { /* 取不到就当国外 */ }
+  return false;
+}
+
+/** 首次启动定源：大陆用 Gitee，其余用 GitHub；定完就落盘，之后只认设置里的值 */
+export function ensureSource() {
+  const u = state().settings.update;
+  if (u.source === 'github' || u.source === 'gitee') return u.source;
+  u.source = looksLikeMainland() ? 'gitee' : 'github';
+  save();
+  return u.source;
+}
 
 const STAGE = { alpha: 1, beta: 2, rc: 2, stable: 0 };
 
@@ -86,7 +137,7 @@ async function fetchRemote() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
-    const res = await fetch(`${META_URL}?_=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
+    const res = await fetch(`${sourceInfo().meta}?_=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const r = json?.release || json?.['pre-release'] || null;
@@ -103,14 +154,15 @@ async function fetchRemote() {
 }
 
 function releaseUrl(tag) {
-  return tag ? `${RELEASES}/tag/${encodeURIComponent(tag)}` : RELEASES;
+  const base = sourceInfo().releases;
+  return tag ? `${base}/tag/${encodeURIComponent(tag)}` : base;
 }
 
 function showNetworkHelp() {
   openModal(
     `<h3>检查更新失败</h3>
-     <p>可能是网络问题。可以尝试使用加速器，或请能访问 GitHub 的同学、同事帮忙下载。</p>
-     <p class="dim">程序本身的作业数据不受影响，可以稍后再试。</p>
+     <p>可能是网络问题。可以在「设置 → 关于」里换一个更新源（GitHub / Gitee）再试。</p>
+     <p class="dim">作业数据都在本机，不受影响。</p>
      <div class="modal-actions">
        <button class="btn primary" data-k="close">知道了</button>
      </div>`,
@@ -182,5 +234,6 @@ export async function checkUpdate({ manual = false } = {}) {
 /** 启动后延迟 3 秒查一次；关掉自动检测就不查 */
 export function startAutoCheck() {
   if (state()?.settings?.update?.auto === false) return;
+  ensureSource();
   setTimeout(() => { checkUpdate(); }, START_DELAY);
 }

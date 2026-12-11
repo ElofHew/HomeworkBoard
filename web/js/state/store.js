@@ -116,6 +116,7 @@ export function load() {
   S.settings.snapshotKeep = [7, 14, 30].includes(Number(S.settings.snapshotKeep)) ? Number(S.settings.snapshotKeep) : 30;
   S.settings.notice = { ...d.settings.notice, ...(S.settings.notice || {}) };
   S.settings.update = { ...d.settings.update, ...(S.settings.update || {}) };
+  if (!['', 'github', 'gitee'].includes(S.settings.update.source)) S.settings.update.source = '';
   S.settings.autoTheme = { ...d.settings.autoTheme, ...(S.settings.autoTheme || {}) };
   S.settings.ui.glass = { ...d.settings.ui.glass, ...(S.settings.ui.glass || {}) };
   S.settings.background = { ...d.settings.background, ...(S.settings.background || {}) };

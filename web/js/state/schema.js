@@ -86,7 +86,8 @@ export function defaults() {
       autoTheme: { on: false, lightFrom: '07:00', darkFrom: '19:00' },
       themeOverride: null,
       notice: { pos: 'top', scale: 1, bg: '', fold: false, carousel: false, carouselSeconds: 8 },
-      update: { auto: true, lastCheck: 0 },
+      // source：更新源，空＝还没定（首次启动按本机地区猜一个），之后只认 github / gitee
+      update: { auto: true, lastCheck: 0, source: '' },
       snapshotKeep: 30,
     },
     days: {},

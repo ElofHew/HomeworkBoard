@@ -19,7 +19,7 @@ import {
 } from '../storage.js';
 import { openBgPicker } from './bgpicker.js';
 import { enrollYear, quoteCats, catCount, catById, poolSize } from '../read.js';
-import { checkUpdate, vercodeOf, vernameOf } from '../update.js';
+import { checkUpdate, vercodeOf, vernameOf, currentSource, sourceInfo } from '../update.js';
 import { openHelp } from '../help.js';
 
 /** 作者的 GitHub 头像；每次打开设置页都重新取一次 */
@@ -841,6 +841,14 @@ function aboutSection() {
         <span class="elabel">自动检测</span>
         <button class="switch ${state().settings.update?.auto === false ? '' : 'on'}" id="auto-update"></button>
         <span class="dim">启动后自动查一次</span>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">更新源</span>
+        <div class="seg" data-seg="updatesrc">
+          <button data-update-src="github" class="${currentSource() === 'github' ? 'on' : ''}">GitHub</button>
+          <button data-update-src="gitee" class="${currentSource() === 'gitee' ? 'on' : ''}">Gitee</button>
+        </div>
+        <span class="dim">国内建议 Gitee</span>
       </div>`)}
     ${group('帮助', '', `
       <div class="setting">
@@ -882,9 +890,9 @@ function aboutSection() {
       <div class="setting">
         <div class="setting-main">
           <div class="setting-title">源码</div>
-          <div class="setting-desc">github.com/ElofHew/HomeworkBoard</div>
+          <div class="setting-desc">${esc(sourceInfo().label)}</div>
         </div>
-        <button class="btn with-ico" data-act="gh">${icon('github', '1.15em')}<span>GitHub项目仓库</span></button>
+        <button class="btn with-ico" data-act="gh">${icon(currentSource() === 'gitee' ? 'globe' : 'github', '1.15em')}<span>${esc(sourceInfo().name)} 项目仓库</span></button>
       </div>`)}`;
 }
 
@@ -1102,7 +1110,8 @@ function rerender(secs) {
     if (!pane) continue;
     const html = sec === 'personal' ? personalSection()
       : sec === 'board' ? boardSection()
-        : sec === 'read' ? readSection() : null;
+        : sec === 'read' ? readSection()
+          : sec === 'about' ? aboutSection() : null;
     if (html) pane.innerHTML = html;
   }
 }
@@ -1614,7 +1623,7 @@ export function onClick(e) {
 
   const gh = e.target.closest('[data-act="gh"]');
   if (gh) {
-    openUrl('https://github.com/ElofHew/HomeworkBoard').then((ok) => {
+    openUrl(sourceInfo().repo).then((ok) => {
       if (!ok) toast('打不开浏览器');
     });
     return;
@@ -1851,6 +1860,17 @@ export function onClick(e) {
     state().settings.update = { ...(state().settings.update || {}), auto: on };
     autoUpd.classList.toggle('on', on);
     save();
+    return;
+  }
+
+  const updSrc = e.target.closest('[data-update-src]');
+  if (updSrc) {
+    state().settings.update = { ...(state().settings.update || {}), source: updSrc.dataset.updateSrc };
+    segPick(updSrc, '[data-update-src]');
+    save();
+    // 源码那一行跟着换
+    later(() => rerender(['about']));
+    toast(`更新源已切到 ${updSrc.dataset.updateSrc === 'gitee' ? 'Gitee' : 'GitHub'}`);
     return;
   }
 
