@@ -1,4 +1,4 @@
-import { assignmentsOf, getDay, dayMap, enabledSubjects, itemMarks, estimateOn, viewDate, setViewDate, subjectById, typeById, markById, isReadMode } from '../state.js';
+import { assignmentsOf, getDay, dayMap, enabledSubjects, itemMarks, estimateOn, viewDate, setViewDate, subjectById, typeById, markById, isReadMode, hotMark } from '../state.js';
 import { addDays, todayStr, dateLabel, weekday, esc } from '../util.js';
 import { estimateMinutes } from '../compose.js';
 import { statsTpl } from './tpl/stats.tpl.js';
@@ -103,7 +103,7 @@ export function render(root) {
         const mm = minsOf(it);
         n += 1;
         m += mm;
-        if (itemMarks(it).includes('submit')) {
+        if (itemMarks(it).includes(hotMark())) {
           hot += 1;
           totalSubmit += 1;
         }
