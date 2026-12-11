@@ -359,6 +359,11 @@ function boardSection() {
       </div>`)}
     ${group('显示', '', `
       <div class="erow pfx">
+        <span class="elabel">全幅显示（实验性）</span>
+        <button class="switch ${d.fullBleed ? 'on' : ''}" data-disp-toggle="fullBleed"></button>
+        <span class="dim">所有科目并成一张大卡片</span>
+      </div>
+      <div class="erow pfx">
         <span class="elabel">今日必交</span>
         <button class="switch ${d.showToday === false ? '' : 'on'}" data-disp-toggle="showToday"></button>
       </div>
@@ -398,22 +403,22 @@ function boardSection() {
        <span class="elabel">${label}</span>
        <input type="time" class="einput w-name" data-cross-time="${key}" value="${esc((d.crossDayCutoff || {})[key] || '07:00')}">
      </div>`).join('')}`)}
-    ${group('布局模式', '', `
-      <div class="erow pfx">
+    ${group('布局模式', d.fullBleed ? '全幅显示时不可用' : '', `
+      <div class="erow pfx${d.fullBleed ? ' is-off' : ''}">
         <div class="seg" data-seg="layoutmode">
           ${[['auto', '自动'], ['duo', '双列'], ['left', '靠左'], ['right', '靠右'], ['trio', '三列']].map(([v, n]) =>
     `<button data-layout-mode="${v}" class="${(d.layoutMode || 'auto') === v ? 'on' : ''}">${n}</button>`).join('')}
         </div>
       </div>
       <div class="dim" style="font-size:.8rem">自动按科目数定列数；靠左＝左宽右窄。</div>`)}
-    ${group('排布方式', '手动排布可直接拖动卡片换位', `
-      <div class="erow pfx">
+    ${group('排布方式', d.fullBleed ? '全幅显示时不可用' : '手动排布可直接拖动卡片换位', `
+      <div class="erow pfx${d.fullBleed ? ' is-off' : ''}">
         <div class="seg" data-seg="layout">
           <button data-layout="manual" class="${(state().settings.display.layout || 'manual') === 'manual' ? 'on' : ''}">手动排布</button>
           <button data-layout="smart" class="${state().settings.display.layout === 'smart' ? 'on' : ''}">智能排布</button>
         </div>
       </div>
-      <div class="erow pfx">
+      <div class="erow pfx${d.fullBleed ? ' is-off' : ''}">
         <span class="elabel">填充</span>
         <button class="switch ${state().settings.display.fill ? 'on' : ''}" id="fill-on"></button>
       </div>`)}
@@ -443,6 +448,11 @@ function readSection() {
       <div class="erow pfx">
         <span class="elabel">显示励志语</span>
         <button class="switch ${r.quote ? 'on' : ''}" data-read-toggle="quote"></button>
+      </div>
+      <div class="erow pfx">
+        <span class="elabel">增强显示</span>
+        <button class="switch ${r.quoteBig ? 'on' : ''}" data-read-toggle="quoteBig"></button>
+        <span class="dim">励志语字号更大</span>
       </div>`)}
     ${group('句库', `${quoteCats().reduce((n, c) => n + catCount(c), 0)} 句 · 启用 ${poolSize()}`, `
       <div class="erow-list" id="ed-quote-cats">${quoteCatRows()}</div>
@@ -2131,6 +2141,8 @@ export function onClick(e) {
     d[key] = !d[key];
     toggle.classList.toggle('on', !!d[key]);
     save();
+    // 全幅显示会连带影响下面「布局模式 / 排布方式」可不可用
+    if (key === 'fullBleed') later(() => rerender(['board']));
     return;
   }
 

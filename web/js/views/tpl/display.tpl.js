@@ -26,7 +26,7 @@ export function displayTpl(p) {
 /* 右上角按钮：锁定时只剩主题和锁；经典样式下不给切主题 */
 export function displayControls(p) {
   return `${p.showTheme === false ? '' : `<button class="lock-btn" data-act="theme" title="切换主题">${p.icon(p.theme === 'dark' ? 'sun' : 'moon')}</button>`}
-        ${p.locked ? '' : `<button class="lock-btn" data-act="layout" title="布局">${p.icon('grid')}</button>
+        ${p.locked ? '' : `${p.showLayout === false ? '' : `<button class="lock-btn" data-act="layout" title="布局">${p.icon('grid')}</button>`}
         <button class="lock-btn" data-act="zoom" title="字号">${p.icon('zoom')}</button>
         <button class="lock-btn" data-act="fs" title="全屏">${p.icon('expand')}</button>
         <button class="lock-btn" data-act="home" title="返回主页">${p.icon('home')}</button>`}

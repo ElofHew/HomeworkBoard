@@ -56,7 +56,7 @@ export function defaults() {
         motion: true,
         glass: { on: false, blur: 14, alpha: 0.62 },
       },
-      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, layoutMode: 'auto', crossDayCutoff: { '': '07:00', '课前': '07:00', '早晨': '08:00', '上午': '12:00', '中午': '14:00', '下午': '18:00', '傍晚': '19:00', '晚上': '22:00' }, bg: '', layout: 'manual', order: [], fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
+      display: { scale: 1, showMinutes: true, showToday: true, showCrossDay: true, onlyUndone: false, compactCards: false, fullBleed: false, layoutMode: 'auto', crossDayCutoff: { '': '07:00', '课前': '07:00', '早晨': '08:00', '上午': '12:00', '中午': '14:00', '下午': '18:00', '傍晚': '19:00', '晚上': '22:00' }, bg: '', layout: 'manual', order: [], fill: false, showClock: true, showPager: false, pagerSeconds: 15 },
       // 早读：总开关、励志语、倒计时、今日检查横幅、页面主题与背景
       read: {
         on: true,
@@ -66,6 +66,7 @@ export function defaults() {
         holidays: false,
         cdStyle: 'ring',
         banner: true,
+        quoteBig: false,
         theme: 'follow',
         bgMode: 'follow',
         bgImage: '',

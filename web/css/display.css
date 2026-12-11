@@ -110,6 +110,41 @@
 }
 .board.cols-2 { column-count: 2; }
 .board.cols-1 { column-count: 1; }
+/* 全幅显示（实验性）：所有科目并成一张大卡片，密度更高、字号能更大 */
+.board.bleed { column-count: 1; }
+.board.bleed .card {
+  height: 100%;
+  margin: 0;
+  padding: 0.7em 0.85em 0.75em;
+}
+.card.bleed .bleed-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  color: var(--c-fg);
+  margin-bottom: 0.3em;
+}
+.card.bleed .bleed-items {
+  flex: 1;
+  min-height: 0;
+  column-count: 2;
+  column-gap: 1.2em;
+}
+.card.bleed .bleed-items .line {
+  break-inside: avoid;
+  margin-bottom: 0.08em;
+}
+.card.bleed .bsubj {
+  font-size: 0.84em;
+  font-weight: 500;
+  margin-right: 0.4em;
+  opacity: 0.92;
+}
+@media (max-width: 1100px) {
+  .card.bleed .bleed-items { column-count: 1; }
+}
+
 /* 极矮屏缩到最小字号仍放不下：退回单列并允许纵向滚动，避免静默裁切 */
 .board.is-overflow {
   display: block;

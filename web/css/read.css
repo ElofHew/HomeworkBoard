@@ -72,10 +72,18 @@
   color: var(--text-3);
 }
 
+/* 增强显示：励志语再大一号，允许四行 */
+.dsp-quote.is-big .q-text {
+  font-size: 2.05em;
+  line-height: 1.34;
+  -webkit-line-clamp: 4;
+}
+
 /* 屏幕矮的时候别让励志语把任务挤没 */
 @media (max-height: 820px) {
   .dsp-quote .q-text { font-size: 1.05em; -webkit-line-clamp: 2; }
   .dsp-quote .q-eyebrow { margin-bottom: 0.3em; }
+  .dsp-quote.is-big .q-text { font-size: 1.5em; -webkit-line-clamp: 3; }
 }
 
 /* ============ 倒计时 ============ */
@@ -228,6 +236,7 @@
 }
 .view-display.is-classic > * { position: relative; z-index: 1; }
 
+.view-display.is-classic .dsp-quote.is-big .q-text { font-size: 2.5em; }
 .view-display.is-classic .dsp-quote .q-text {
   font-size: 1.6em;
   letter-spacing: 0.1em;

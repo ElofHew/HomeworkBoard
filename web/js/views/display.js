@@ -4,7 +4,7 @@ import {
   enabledSubjects, marks as markList, types as typeList, getNotices, readableInk, estimateOn,
 } from '../state.js';
 import { RAMPS } from '../palette.js';
-import { subjectVars } from '../color.js';
+import { subjectVars, subjectAccent } from '../color.js';
 import { todayStr, dateLabel, weekday, dueText, esc } from '../util.js';
 import { askPin, setAwake, goFullscreen, exitFullscreen, toast, replayEnter } from '../ui.js';
 import { icon } from '../icons.js';
@@ -32,6 +32,11 @@ let noticeTimer = null;
 let renderDate = '';
 /* 早读「经典样式」：卡片按深色取色，背景交给 CSS 的暖色渐变 */
 let classicMode = false;
+/* 全幅显示：所有科目并成一张大卡片，背景取一个科目色，整页不再分卡 */
+let bleedMode = false;
+/* 今天用哪个科目色当大卡片底色；同一天不来回跳 */
+let bleedSid = '';
+let bleedDay = '';
 /* 经典样式在早读页强制暗色，离开时把原来的主题放回去 */
 let themeBeforeClassic = null;
 
@@ -69,6 +74,10 @@ function paintCards(root) {
     const i = /--i:[^;]+/.exec(old)?.[0] || '--i:0';
     card.setAttribute('style', `${cardVars(subj)}${i}`);
   });
+  // 全幅显示的那张大卡片用的是「随机挑中的科目」的颜色
+  const bleed = root.querySelector('.card.bleed');
+  const owner = bleed && subs.get(bleedSid);
+  if (bleed && owner) bleed.setAttribute('style', cardVars(owner));
 }
 
 /** 主题变化时只重刷依赖主题的卡片和今日必交，不重绘整页 */
@@ -92,7 +101,7 @@ function markName(id) {
   return markList().find((m) => m.id === id)?.name || '';
 }
 
-function itemLine(it, today) {
+function itemLine(it, today, subj) {
   const ty = typeList().find((t) => t.id === it.type) || typeList()[0];
   const hot = hotMark();
   const flags = itemMarks(it)
@@ -100,9 +109,12 @@ function itemLine(it, today) {
     .join('');
   const late = it.due < today;
   const done = (getChecks(today) || []).includes(it.id);
+  const tag = subj
+    ? `<span class="bsubj" style="color:${subjectAccent(subj, (r) => rampOf(r))}">${esc(subj.name)}</span>`
+    : '';
   return `<div class="line${late ? ' overdue' : ''}${done ? ' done' : ''}" data-item="${esc(it.id)}">
     <span class="badge" data-type="${esc(it.type)}" title="${esc(ty?.name || '')}作业">${esc(ty?.short || '·')}</span>
-    <span class="txt-wrap"><span class="cflags">${flags}</span><span class="txt">${esc(it.text)}</span></span>
+    <span class="txt-wrap"><span class="cflags">${flags}</span>${tag}<span class="txt">${esc(it.text)}</span></span>
   </div>`;
 }
 
@@ -132,14 +144,13 @@ function crossDayExpired(it, today, cfg) {
   return now.getHours() * 60 + now.getMinutes() >= Number(m[1]) * 60 + Number(m[2]);
 }
 
+function itemOrder(a, b) {
+  if (a.due !== b.due) return a.due < b.due ? -1 : 1;
+  return slotWeight(a.slot) - slotWeight(b.slot) || typeWeight(a.type) - typeWeight(b.type);
+}
+
 function cardHTML(subj, items, today, index = 0, carried = []) {
-  const sorted = items.slice().sort((a, b) => {
-    if (a.due !== b.due) return a.due < b.due ? -1 : 1;
-    const sa = slotWeight(a.slot);
-    const sb = slotWeight(b.slot);
-    if (sa !== sb) return sa - sb;
-    return typeWeight(a.type) - typeWeight(b.type);
-  });
+  const sorted = items.slice().sort(itemOrder);
   const groups = [];
   for (const it of sorted) {
     const last = groups[groups.length - 1];
@@ -178,6 +189,42 @@ function cardHTML(subj, items, today, index = 0, carried = []) {
     </div>
     <div class="card-items">${body}${carriedBody}</div>
   </article>`;
+}
+
+/**
+ * 全幅显示的大卡片底色：从「有内容的已启用科目」里随机挑一个，
+ * 同一天固定（不然每重绘一次换一个色，看着像坏了）。
+ */
+function pickBleedSubject(list, today) {
+  if (!list.length) return null;
+  const day = todayStr();
+  if (bleedDay === day && bleedSid) {
+    const hit = list.find((x) => x.subj.id === bleedSid);
+    if (hit) return hit.subj;
+  }
+  const pick = list[Math.floor(Math.random() * list.length)].subj;
+  bleedSid = pick.id;
+  bleedDay = day;
+  return pick;
+}
+
+/** 全幅显示：一张大卡片，条目按设置里的科目顺序排，科目内按截止 / 时点 / 类型 */
+function bleedCardHTML(list, today, carriedBy) {
+  const subj = pickBleedSubject(list, today) || list[0].subj;
+  const rows = [];
+  for (const x of list) {
+    const own = x.a.items.slice().sort(itemOrder);
+    const extra = (carriedBy.get(x.subj.id) || []).slice().sort(itemOrder);
+    for (const it of [...own, ...extra]) rows.push(itemLine(it, today, x.subj));
+  }
+  const title = isReadMode() ? '今日早读' : '今日作业';
+  return `<article class="card bleed" style="${cardVars(subj)}">
+      <div class="bleed-head">
+        <span class="card-name">${title}</span>
+        <span class="card-count">${rows.length} 项</span>
+      </div>
+      <div class="bleed-items">${rows.join('')}</div>
+    </article>`;
 }
 
 /** 手动顺序：先按 display.order，再按科目表顺序；智能：条目多的排前面 */
@@ -235,9 +282,9 @@ function quoteInner(q) {
     ${q.s ? `<div class="q-src">—— ${esc(q.s)}</div>` : ''}`;
 }
 
-function quoteHTML() {
+function quoteHTML(big) {
   const q = todayQuote();
-  return q ? `<div class="dsp-quote">${quoteInner(q)}</div>` : '';
+  return q ? `<div class="dsp-quote${big ? ' is-big' : ''}">${quoteInner(q)}</div>` : '';
 }
 
 /** 圆环周长：r = 44 */
@@ -289,6 +336,7 @@ export function render(root) {
   // 早读经典样式：卡片按深色取色，背景交给 CSS
   classicMode = read && state().settings.read.theme === 'classic';
   forceDark(classicMode);
+  bleedMode = state().settings.display.fullBleed === true;
   const day = getDay(today);
   const sum = daySummary(today);
   const disp = state().settings.display;
@@ -370,12 +418,16 @@ export function render(root) {
   );
 
   const style = `--dsp-scale:${Number(disp.scale) || 1};${disp.bg ? `background:${esc(disp.bg)};` : ''}`;
+  // 全幅显示：科目顺序严格按设置里的那份（base 就是 enabledSubjects 的顺序），不认手动排布
+  const bleedList = base.filter((x) => x.a.items.length || carriedBy.has(x.subj.id));
   const boardHTML = n
-    ? `<main class="board ${cols}${layoutClass ? ` ${layoutClass}` : ''}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
+    ? bleedMode
+      ? `<main class="board bleed" id="board">${bleedCardHTML(bleedList, today, carriedBy)}</main>`
+      : `<main class="board ${cols}${layoutClass ? ` ${layoutClass}` : ''}${disp.fill ? ' fill' : ''}" id="board">${subs.map((x, i) => cardHTML(x.subj, x.a.items, today, i, carriedBy.get(x.subj.id) || [])).join('')}</main>`
     : `<div class="empty-board">今天还没有${read ? '早读任务' : '布置作业'}</div>`;
 
   // 早读页：励志语优先，其次是任务，倒计时排在最后（放不下时先收它）
-  const quote = read && rset.quote ? quoteHTML() : '';
+  const quote = read && rset.quote ? quoteHTML(rset.quoteBig) : '';
   const cd = read && rset.countdown ? countdownHTML() : '';
 
   root.innerHTML = displayTpl({
@@ -390,6 +442,7 @@ export function render(root) {
       locked,
       icon,
       showTheme: !classicMode,
+      showLayout: !bleedMode,
       theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
     }),
     layoutMenu: layoutMenuHTML(mode),
@@ -505,8 +558,8 @@ function bindDrag(root) {
   dragAbort?.abort();
   dragAbort = null;
   const cfg = state().settings.display;
-  // 手动排布就一定能拖；锁屏或智能排布才禁用
-  if (locked || cfg.layout !== 'manual') return;
+  // 手动排布就一定能拖；锁屏、智能排布、全幅显示都不给拖
+  if (locked || cfg.layout !== 'manual' || bleedMode) return;
   const cards = Array.from(root.querySelectorAll('.card'));
   if (cards.length < 2) return;
   boardEl?.classList.add('drag-on');
@@ -849,6 +902,7 @@ export async function onClick(e) {
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'layout') {
+    if (bleedMode) return;
     const menu = document.getElementById('layout-menu');
     if (menu) menu.hidden = !menu.hidden;
     return;
@@ -917,6 +971,7 @@ export async function onClick(e) {
         locked,
         icon,
         showTheme: !classicMode,
+        showLayout: !bleedMode,
         theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       });
     }
