@@ -8,6 +8,7 @@ export function statsTpl(p) {
     </header>
     <div class="stats-wrap">
       <div class="stats-toolbar">
+        <div class="seg" data-seg="kind">${p.kindSeg}</div>
         <span class="toolbar-label">范围</span>
         <div class="seg" data-seg="range">${p.rangeSeg}</div>
         <span class="toolbar-label">排序</span>

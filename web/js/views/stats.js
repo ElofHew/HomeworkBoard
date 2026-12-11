@@ -35,7 +35,7 @@ function csvCell(v) {
 function buildCSV(days) {
   const rows = [['日期', '科目', isReadMode() ? '早读' : '作业', '类型', '处置', '截止', '时点', '用时(分钟)']];
   for (const d of days) {
-    for (const a of assignmentsOf(d)) {
+    for (const a of assignmentsOf(d, set)) {
       const subj = subjectById(a.subjectId);
       if (!subj) continue;
       for (const it of a.items) {
@@ -45,7 +45,7 @@ function buildCSV(days) {
           subj.name,
           it.text,
           typeById(it.type).name,
-          mk.length ? mk.join('、') : (isReadMode() ? '' : '无需处置'),
+          mk.length ? mk.join('、') : (read ? '' : '无需处置'),
           it.due,
           it.slot || '',
           estimateOn() ? minsOf(it) : '',
@@ -62,7 +62,15 @@ function mondayOf(date) {
   return addDays(date, -((d.getDay() + 6) % 7));
 }
 
-function daysOf(kind, today) {
+/** 统计页看哪一套数据：'days' 作业 / 'reads' 早读，默认跟当前模式走 */
+let dataKind = '';
+
+function currentKind() {
+  if (dataKind === 'days' || dataKind === 'reads') return dataKind;
+  return isReadMode() ? 'reads' : 'days';
+}
+
+function daysOf(kind, today, set) {
   if (kind === 'today') return [today];
   if (kind === 'week') {
     const mon = mondayOf(today);
@@ -74,7 +82,7 @@ function daysOf(kind, today) {
     const n = Number(today.slice(8));
     return Array.from({ length: n }, (_, i) => addDays(first, i));
   }
-  const all = Object.keys(dayMap()).filter((d) => d <= today).sort();
+  const all = Object.keys(dayMap(set)).filter((d) => d <= today).sort();
   const from = all[0] || today;
   const n = Math.round((new Date(`${today}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1;
   return Array.from({ length: Math.max(1, n) }, (_, i) => addDays(from, i));
@@ -82,10 +90,11 @@ function daysOf(kind, today) {
 
 export function render(root) {
   lastRoot = root;
-  const read = isReadMode();
+  const set = currentKind();
+  const read = set === 'reads';
   const noun = read ? '早读' : '作业';
   const today = todayStr();
-  const days = daysOf(range, today);
+  const days = daysOf(range, today, set);
 
   let totalItems = 0;
   let totalMins = 0;
@@ -94,16 +103,16 @@ export function render(root) {
   const bySubj = new Map();
 
   for (const d of days) {
-    const day = getDay(d);
+    const day = getDay(d, set);
     let n = 0;
     let m = 0;
     let hot = 0;
-    for (const a of assignmentsOf(d)) {
+    for (const a of assignmentsOf(d, set)) {
       for (const it of a.items) {
         const mm = minsOf(it);
         n += 1;
         m += mm;
-        if (itemMarks(it).includes(hotMark())) {
+        if (itemMarks(it).includes(hotMark(set))) {
           hot += 1;
           totalSubmit += 1;
         }
@@ -180,6 +189,8 @@ export function render(root) {
     body,
     foot: footHTML({ active: 'stats' }),
     icon: (n, sz) => icon(n, sz),
+    kindSeg: [['days', '作业'], ['reads', '早读']].map(([k, label]) =>
+      `<button data-stats-kind="${k}" class="${set === k ? 'on' : ''}">${label}</button>`).join(''),
     rangeSeg: RANGES.map(([k, label]) =>
       `<button data-range="${k}" class="${range === k ? 'on' : ''}">${label}</button>`).join(''),
     sortSeg: [['count', '条目数'], ['mins', '总时长']].map(([k, label]) =>
@@ -217,9 +228,9 @@ export function onClick(e) {
   }
   const csv = e.target.closest('[data-act="csv"]');
   if (csv) {
-    const days = daysOf(range, todayStr());
+    const days = daysOf(range, todayStr(), currentKind());
     const name = `stats-${days[0]}_${days[days.length - 1]}.csv`;
-    saveExport(name, buildCSV(days)).then((p) => {
+    saveExport(name, buildCSV(days, currentKind())).then((p) => {
       if (!p) { toast('导出失败'); return; }
       openExports();
       toast('CSV 已导出，正在打开文件夹');
@@ -231,6 +242,12 @@ export function onClick(e) {
   const d = pickDay(e);
   if (d) {
     if (d !== viewDate()) { setViewDate(d); render(lastRoot); }
+    return;
+  }
+  const k = e.target.closest('[data-stats-kind]');
+  if (k && k.dataset.statsKind !== currentKind()) {
+    dataKind = k.dataset.statsKind;
+    render(lastRoot);
     return;
   }
   const r = e.target.closest('[data-range]');

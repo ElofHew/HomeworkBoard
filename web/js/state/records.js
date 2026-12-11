@@ -55,11 +55,15 @@ export const isReadMode = () => mode() === 'read';
  * 「要交 / 要检查」的那个处置：
  * 作业看「上交」，早读看「检查」，展示页里都加粗。
  */
-export const hotMark = () => (isReadMode() ? 'check' : 'submit');
+export const hotMark = (kind) => ((kind || (isReadMode() ? 'reads' : 'days')) === 'reads' ? 'check' : 'submit');
 
-/** 当前模式对应的按天数据；作业在 days，早读在 reads */
-export function dayMap() {
-  return isReadMode() ? (state().reads || {}) : (state().days || {});
+/**
+ * 某一套按天数据；作业在 days，早读在 reads。
+ * kind 省略时跟当前模式走；统计页要同时看两套，所以显式传。
+ */
+export function dayMap(kind) {
+  const k = kind || (isReadMode() ? 'reads' : 'days');
+  return k === 'reads' ? (state().reads || {}) : (state().days || {});
 }
 
 /** 标记当前模式对应的那一天有改动，交给存储层落盘 */
@@ -69,21 +73,21 @@ function markCurrent(date) {
 
 /* ---------- 按天存取 ---------- */
 
-export function getDay(date) {
-  const day = dayMap()[date];
+export function getDay(date, kind) {
+  const day = dayMap(kind)[date];
   if (!day) return emptyDay(date);
   if (!Array.isArray(day.checks)) day.checks = [];
   return day;
 }
 
 /** 某科某天的作业记录（{ updatedAt, items }），没有就是 null */
-export function assignmentOf(date, subjectId) {
-  return getDay(date).subjects[subjectId] || null;
+export function assignmentOf(date, subjectId, kind) {
+  return getDay(date, kind).subjects[subjectId] || null;
 }
 
 /** 某天所有科目的作业记录，遍历用：... 带 subjects：{ [id]: {updatedAt, items} } */
-export function assignmentsOf(date) {
-  const subs = getDay(date).subjects;
+export function assignmentsOf(date, kind) {
+  const subs = getDay(date, kind).subjects;
   return Object.entries(subs).map(([subjectId, rec]) => ({ subjectId, ...rec }));
 }
 
