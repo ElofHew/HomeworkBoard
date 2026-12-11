@@ -168,10 +168,11 @@ li { margin: .35em 0; }
 <div class="toc-group"><a class="toc-h2" href="#9-周视图">9. 周视图</a>
 <div class="toc-group"><a class="toc-h2" href="#10-统计与导出">10. 统计与导出</a>
 <div class="toc-sub">
-<a class="toc-h3" href="#101-统计范围">10.1 统计范围</a>
-<a class="toc-h3" href="#102-排序与图表">10.2 排序与图表</a>
-<a class="toc-h3" href="#103-导出-csv">10.3 导出 CSV</a>
-<a class="toc-h3" href="#104-其他导出">10.4 其他导出</a>
+<a class="toc-h3" href="#1001-作业与早读">10.1 作业与早读</a>
+<a class="toc-h3" href="#101-统计范围">10.2 统计范围</a>
+<a class="toc-h3" href="#102-排序与图表">10.3 排序与图表</a>
+<a class="toc-h3" href="#103-导出-csv">10.4 导出 CSV</a>
+<a class="toc-h3" href="#105-其他导出">10.5 其他导出</a>
 </div>
 <div class="toc-group"><a class="toc-h2" href="#11-设置详解">11. 设置详解</a>
 <div class="toc-sub">
@@ -374,16 +375,18 @@ https://gitee.com/ElofHew/HomeworkBoard/releases</code></pre>
 <hr>
 <h2 id="10-统计与导出"><a class="anchor" href="#10-统计与导出" aria-label="锚点">#</a>10. 统计与导出</h2>
 <p><img loading="lazy" src="images/stats.webp" alt="统计页"></p>
-<p><em>统计页：范围筛选、每日柱状、科目累计与 CSV 导出。</em></p>
-<h3 id="101-统计范围"><a class="anchor" href="#101-统计范围" aria-label="锚点">#</a>10.1 统计范围</h3>
+<p><em>统计页：作业 / 早读切换、范围筛选、每日柱状、科目累计与 CSV 导出。</em></p>
+<h3 id="1001-作业与早读"><a class="anchor" href="#1001-作业与早读" aria-label="锚点">#</a>10.1 作业与早读</h3>
+<ul><li>工具栏最左边是「作业 / 早读」切换，换一套数据看，标题、概览卡、图表、CSV 都跟着变。</li><li>默认跟着当前模式（首页停在早读就看早读），在这里切换<strong>不会</strong>改动首页和展示页的模式。</li><li>早读的「项已标注」数的是带「检查」处置的条目。</li></ul>
+<h3 id="101-统计范围"><a class="anchor" href="#101-统计范围" aria-label="锚点">#</a>10.2 统计范围</h3>
 <ul><li><code>今天</code>：只统计当天。</li><li><code>本周</code>：从本周一到今天。</li><li><code>本月</code>：从本月 1 日到今天。</li><li><code>全部</code>：从最早记录到今天。</li></ul>
 <p>统计以<strong>电脑当前的日期</strong>为准，不随首页查看日期改变。</p>
-<h3 id="102-排序与图表"><a class="anchor" href="#102-排序与图表" aria-label="锚点">#</a>10.2 排序与图表</h3>
+<h3 id="102-排序与图表"><a class="anchor" href="#102-排序与图表" aria-label="锚点">#</a>10.3 排序与图表</h3>
 <ul><li>排序：<code>条目数</code> 或 <code>总时长</code>，默认按总时长。</li><li>四张概览卡：总项数、总分钟、项 / 天、要上交项数。</li><li>每日柱状图：最多显示最近 30 天。</li><li>各科累计：按科目显示条数和总分钟，按当前排序方式排列。</li></ul>
-<h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.3 导出 CSV / 图片</h3>
+<h3 id="103-导出-csv"><a class="anchor" href="#103-导出-csv" aria-label="锚点">#</a>10.4 导出 CSV / 图片</h3>
 <p>点右上角「导出图片」可以生成统计图；点「导出 CSV」：</p>
 <ul><li>导出当前统计范围内的作业。</li><li>字段：日期、科目、作业、类型、处置、截止、时点、用时。</li><li>文件存到 <code>exports\</code>，并自动打开文件夹。</li><li>使用 UTF-8 BOM，Excel 打开不会乱码。</li></ul>
-<h3 id="104-其他导出"><a class="anchor" href="#104-其他导出" aria-label="锚点">#</a>10.4 其他导出</h3>
+<h3 id="105-其他导出"><a class="anchor" href="#105-其他导出" aria-label="锚点">#</a>10.5 其他导出</h3>
 <ul><li>首页「导出」：图片 / HTML / 文字。</li><li>设置 → 数据 →「恢复备份」：从最近 5 份 JSON 备份中选择恢复。</li><li>设置 → 数据 →「导出备份」：生成 JSON 备份。</li><li>设置 → 数据 →「导出数据包」：生成 ZIP，适合换电脑。</li></ul>
 <hr>
 <h2 id="11-设置详解"><a class="anchor" href="#11-设置详解" aria-label="锚点">#</a>11. 设置详解</h2>

@@ -58,10 +58,10 @@ target-dir = "target"
 - 卸载时问一句要不要一并删掉用户数据（`%APPDATA%\top.danevan.hwb`），`/S` 静默卸载则保留；
 - 支持 `setup.exe /S` 静默安装与 `uninstall.exe /S` 静默卸载。
 
-版本号由构建脚本从 `Cargo.toml` 读出来，用 `/D` 传给 NSIS（`1.6.0-alpha.1` → 显示版本 `1.6.0-alpha.1`、文件版本 `1.6.0.1`）。也可以手动调 `makensis`：
+版本号由构建脚本从 `Cargo.toml` 读出来，用 `/D` 传给 NSIS（`2.2.0-stable` → 显示版本 `2.2.0-stable`、文件版本 `2.2.0.0`）。也可以手动调 `makensis`：
 
 ```bash
-makensis /DAPP_SRC=target/release/homework-board.exe /DAPP_VERSION=1.6.0-alpha.1 /DAPP_FILEVERSION=1.6.0.1 installer/installer.nsi
+makensis /DAPP_SRC=target/release/homework-board.exe /DAPP_VERSION=2.2.0-stable /DAPP_FILEVERSION=2.2.0.0 installer/installer.nsi
 ```
 
 输出：`target/<包名>-<版本>-setup.exe`。
@@ -176,36 +176,30 @@ HomeworkBoard/
 
 ---
 
-## 踩过的坑
+## 注意事项
 
-- **大背景图渲染不出来、回退成纯色**：data URL 塞进 CSS 自定义属性（`--app-bg-image`）会被 Chromium 截断到约 1.9MB，2MB 以上的图就废了；直接写到元素的 `background-image` 上则完整保留，所以全局背景改用 `#bg-layer` 元素。
-- **WebView2 自定义协议（`register_uri_scheme_protocol`）在本项目里没生效**：`hwbg://localhost/<name>` 取不到图（试过 CORS 头也不行），最后放弃这条路，回到 data URL + 元素级样式。
-- **字体是否存在不能靠 `document.fonts.check`**：它对系统字体不可靠；改用 canvas 量「指定字体 + 兜底」与「纯兜底」的宽度差（`state.fontAvailable`）。
-- **窗口 `visible: false` 不保险**：开机自启要缩托盘时，只靠 conf 里 `visible:false` 不够（窗口仍可能被显示），setup 里必须显式 `w.hide()`；判断窗口是否真的隐藏看 `app_info().windowVisible`（`WebviewWindow::is_visible()`）。
-- **`refresh(selector, html)` 是整体替换 `outerHTML`**：传进去的 HTML 必须自带容器（如 `<div class="tpl-manage" id="ntpl-manage">…</div>`），只传内部片段会把容器连同 id 一起换掉。
-- **改默认词表不写迁移**：本项目只认当前 `schema`，版本对不上就当没有数据；改 `DEFAULT_*` 时同步 `isBuiltin*` 判定（否则内置项会被当成用户项），不需要留 `LEGACY_*`。
-- **canvas 缩略图会因跨源被污染**：只有 data URL 源才不会污染画布；换成协议地址就必须加 `crossOrigin` 且服务端回 CORS 头。
+二次开发时最容易踩的几处，一句话一条：
 
-1. **`closest('[data-theme]')` 一定命中 `<html>`**：主题写在 `documentElement` 上，任何点击都会先匹配到它，导致分支提前 return、按钮像坏了一样。设置在 `<html>`/`<body>` 上的 data 属性不能当按钮选择器。
-2. **媒体查询覆盖要放文件末尾**：`@media (max-width:1100px)` 里的 `#build-area { flex:none }` 会被后面同特异性的 `flex:1` 盖掉。
-3. **`.chip.slot` 会盖掉 `.chip.on`**：同类特异性时后写的赢，选中态要写 `.chip.slot.on`。
-4. **重绘后重复绑事件**：展示页拖动每次 render 都绑一遍 pointer 监听，交换一次后会触发两次。现在统一用 `AbortController`，重绑前 abort。
-5. **`animation: both` 会覆盖内联 transform**：卡片入场动画带 fill 模式，拖动时卡片不跟手，加 `animation: none` 才正常。
-6. **Python 写文件会带 CRLF**：仓库 `.gitattributes` 要求 LF，改完记得 `open(...,'wb')` + 替换 `\r\n`。
-7. **首次 `cargo build` 会超时**：用增量续跑，或临时关 LTO。
-8. **不要用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
+- **`<html>` / `<body>` 上的 data 属性不能当按钮选择器**：`closest('[data-theme]')` 会命中 `<html>`，分支提前 return，按钮像坏了一样。
+- **媒体查询要写在文件末尾**：同特异性时后写的赢，写在前面会被后面的基础样式盖掉。
+- **重绘后不要重复绑事件**：展示页拖动每次 render 都绑一遍，用 `AbortController`，重绑前先 abort。
+- **`animation: both` 会覆盖内联 transform**：拖动元素要临时 `animation: none`，否则不跟手。
+- **大图别塞进 CSS 变量**：Chromium 会截断超长的自定义属性值，背景图直接写到元素的 `background-image`。
+- **整体替换 `outerHTML` 时要自带容器和 id**：只传内部片段会把容器一起换掉。
+- **改默认词表不改迁移**：只认当前 `schema`，版本对不上就当没有数据；改 `DEFAULT_*` 时同步 `isBuiltin*` 判定。
+- **别用 `file://` 打开 `web/index.html`**：会提示「请从桌面应用启动」，这是故意的。
 
 ## 版本号与 meta.json
 
-版本字符串是 `1.6.0-alpha.1` 这种 semver，界面显示成「Alpha 1.6」。另有一套**五位版本代码**用来比大小：
+版本字符串是 `2.2.0-stable` 这种 semver，界面显示成「Stable 2.2」。另有一套**五位版本代码**用来比大小：
 
-| 位 | 含义 | 例（1.6.0-alpha.1） |
+| 位 | 含义 | 例（2.2.0-stable） |
 |---|---|---|
-| 第 1–3 位 | 主.次.修 | `160` |
-| 第 4 位 | 0 正式 / 1 Alpha / 2 Beta | `1` |
-| 第 5 位 | 测试版序号最后一位 | `1` |
+| 第 1–3 位 | 主.次.修 | `220` |
+| 第 4 位 | 0 正式 / 1 Alpha / 2 Beta | `0` |
+| 第 5 位 | 测试版序号最后一位 | `0` |
 
-合起来 `16011`。`web/js/update.js` 的 `vercodeOf()` 负责换算，`vernameOf()` / `tagOf()` 一起给出「Alpha 1.6」「Alpha-1.6」。
+合起来 `22000`。`web/js/update.js` 的 `vercodeOf()` 负责换算，`vernameOf()` / `tagOf()` 一起给出「Stable 2.2」「V2.2」。
 
 `meta.json` 在仓库根目录，是给更新检测用的元数据：
 
@@ -213,7 +207,7 @@ HomeworkBoard/
 {
   "name": "班级作业板",
   "repo": "https://github.com/ElofHew/HomeworkBoard",
-  "release":     { "version": "1.7.0-beta.1", "vername": "Beta 1.7", "vercode": 17021, "date": "...", "tag": "Beta-1.7" },
+  "release":     { "version": "2.2.0-stable", "vername": "Stable 2.2", "vercode": 22000, "date": "...", "tag": "V2.2" },
   "pre-release": { ... 或全 null ... },
   "last-release": { ... 或全 null ... }
 }
@@ -246,22 +240,16 @@ Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
 
 ## 测试
 
-- Rust 侧有单元测试（数据包的导入/校验/打包）：`cargo test --manifest-path src/Cargo.toml`。
-- `.workbuddy/` 整个不进仓库，本地脚本在 `.workbuddy/scripts/`：
-  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置九个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路，以及双源切换与 meta 地址）、数量上限、落盘与早读（切换、默认类型、`reads/` 落盘、展示页切换与重放动画、今日检查、励志语、三种倒计时、经典样式、总开关、句库分类与自建类别）、主题色与入场动画范围。默认会备份 `app.json`/`days`/`reads`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
-    ```bash
-    HW_DATA_DIR=/tmp/hwb-test-data node .workbuddy/scripts/check-run-tests.mjs --exe target/release/homework-board.exe
-    ```
-  - `manual-test.md`：安装包、原生对话框、托盘、热键、自启、全屏、防息屏这些**自动化测不到**的，按那份清单手工过。
-  - `check-modules.mjs` / `check-imports.mjs`：拆模块后的两道保险——前者把模块在 Node 里 stub 掉 `window`/`document` 后全部 import 一遍并跑几个纯函数（查漏导出、循环依赖），后者静态扫出「用了某个名字却没导入」的地方。**拆完模块先跑这两个，再开浏览器。**
-
-新增功能时，优先往 `check-run-tests.mjs` 里补一条断言，别只靠肉眼点。
+- **Rust 侧**：`cargo test --manifest-path src/Cargo.toml`，覆盖数据包的导入校验与打包。
+- **界面侧**：仓库里没有内置的端到端测试。改完前端建议手动过一遍：七条路由、编辑器（拼句子 / 直接写 / 未保存拦截）、展示页（含全幅显示与早读页）、设置九个分区、通知、周视图、统计（作业 / 早读切换）、导出。
+- 原生能力（托盘、热键、开机自启、全屏、防息屏、文件对话框）无法自动化，只能手工验证。
+- 改完先确认没有「用了却没导入」的名字，再启动应用；拆模块时漏导出只在运行时才炸。
 
 ## 发版
 
-1. 改 `src/Cargo.toml`、`src/tauri.conf.json`、`src/Cargo.lock`（`homework-board` 那一条）与 README 的版本；
-2. 更新根目录 `meta.json` 的 `release` 块（version / vername / vercode / date / tag），旧的那份挪到 `last-release`；
+1. 改 `src/Cargo.toml`、`src/tauri.conf.json`、`meta.json` 的 `release` 块（`src/Cargo.lock` 由编译自动更新）；
+2. 旧版本信息挪到 `meta.json` 的 `last-release`；
 3. `./build.sh --installer`（或 `build.ps1 -Installer`），拿到 `target/release/homework-board.exe` 与安装包；
 4. 冒烟：带 `--remote-debugging-port` 跑七条路由，确认 `app_info().version` 与新版本号一致；
-5. 提交 `chore(release): ...` + 打标签（附注标签，不能带空格，用 `Alpha-1.1` 这种写法）；
-6. `master` 快进合并，切回 `tauri`；**推送只在用户明确要求时做**。
+5. 提交 `chore(release): ...`，打附注标签（不能带空格，用 `V2.2` 这种写法）；
+6. `master` 快进合并，切回开发分支，推送到两个远程（GitHub 与 Gitee 都要推，否则国内用户的更新检测会停在旧版本）。
