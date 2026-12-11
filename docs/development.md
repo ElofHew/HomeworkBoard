@@ -115,7 +115,7 @@ HomeworkBoard/
 │       ├── read.js           早读页数据：句库分类与句子池、今日选句、倒计时
 │       ├── palette.js        色板与全部默认值（可被设置覆盖）
 │       ├── icons.js          SVG 图标
-│       ├── update.js         检测更新：比对远程 meta.json 的 vercode
+│       ├── update.js         检测更新：双源（GitHub/Gitee）、地区定源、比对 vercode
 │       ├── export-image.js   把一天作业画成 PNG（canvas）
 │       ├── util.js           日期、转义、中文连写规则
 │       ├── ui.js             toast / 右上角通知卡 / 弹窗 / PIN / 全屏 / 防息屏 / 重放进场动画
@@ -231,15 +231,24 @@ Windows 里右键 →「属性 → 详细信息」看到的字段来自两处：
 
 `Cargo.toml` 里的 `authors` / `license` 只是元数据，不写进 exe 资源。
 
-程序启动 3 秒后（或设置页点「检测更新」时）拉
-`https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json`，
-**只比 `vercode`**：远程比本地大就在右上角弹通知，点击打开 `releases/tag/<tag>`。不做下载与静默安装。
+程序启动 3 秒后（或设置页点「检测更新」时）拉一次 `meta.json`，**只比 `vercode`**：远程比本地大就在右上角弹通知，点击打开 `releases/tag/<tag>`。不做下载与静默安装。
+
+两个更新源（`settings.update.source`）：
+
+| 源 | meta.json | Release 页 |
+|---|---|---|
+| GitHub | `https://raw.githubusercontent.com/ElofHew/HomeworkBoard/refs/heads/master/meta.json` | `https://github.com/ElofHew/HomeworkBoard/releases` |
+| Gitee | `https://raw.giteeusercontent.com/ElofHew/HomeworkBoard/raw/master/meta.json` | `https://gitee.com/ElofHew/HomeworkBoard/releases` |
+
+首次启动由 `ensureSource()` 定一次并落盘：时区是中国大陆那套（Asia/Shanghai 等）或 `zh-CN` 走 Gitee，其余走 GitHub；之后只认设置里的值（设置 → 关于 → 更新源可切）。「源码」按钮打开的仓库也跟随这个设置。
+
+仓库有**两个远程**：`origin`（GitHub）与 `gitee`（https://gitee.com/ElofHew/HomeworkBoard.git）。发版推送时两边都要推，`master` 与标签都不能漏，否则 Gitee 那边的 `meta.json` 会停在旧版本。
 
 ## 测试
 
 - Rust 侧有单元测试（数据包的导入/校验/打包）：`cargo test --manifest-path src/Cargo.toml`。
 - `.workbuddy/` 整个不进仓库，本地脚本在 `.workbuddy/scripts/`：
-  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置九个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路）、数量上限、落盘与早读（切换、默认类型、`reads/` 落盘、展示页切换与重放动画、今日检查、励志语、三种倒计时、经典样式、总开关、句库分类与自建类别）、主题色与入场动画范围。默认会备份 `app.json`/`days`/`reads`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
+  - `check-run-tests.mjs`：用 WebView2 远程调试端口（CDP）驱动界面，覆盖七条路由、设置九个分区、跨分区搜索、编辑器（拼句子/直接写/未保存拦截）、展示页、通知、统计、背景图库、更新检测（替身 fetch 跑「有新版/已最新/断网」三条路，以及双源切换与 meta 地址）、数量上限、落盘与早读（切换、默认类型、`reads/` 落盘、展示页切换与重放动画、今日检查、励志语、三种倒计时、经典样式、总开关、句库分类与自建类别）、主题色与入场动画范围。默认会备份 `app.json`/`days`/`reads`/`snapshots` 并在测后还原；**推荐用 `HW_DATA_DIR` 指定独立目录**，这样应用与脚本读写都在该目录，彻底不碰真实数据。
     ```bash
     HW_DATA_DIR=/tmp/hwb-test-data node .workbuddy/scripts/check-run-tests.mjs --exe target/release/homework-board.exe
     ```
